@@ -1178,7 +1178,7 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
     web.mode, web.optimizer_host = mode, optimizer_host
     server = _Server(web, "", mode=mode)
     threading.Thread(target=server.serve_forever, name=f"{NAME}-web", daemon=True).start()
-    names = sorted(mode.allowed_hosts, key=lambda h: (h.startswith(("localhost:", "127.0.0.1:")), h))
+    names = mode.addresses()
     announce(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
     login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
              else f"{NAME}'s own password")
