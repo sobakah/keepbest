@@ -1186,6 +1186,7 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
     announce(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
     sys.stdout.flush()
     code = 130
+    interrupted = False
     try:
         while not server.visited.wait(0.5):
             pass
@@ -1197,8 +1198,8 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
         except Cancelled:
             code = 130
             announce("Stopped at the open question. Saved progress is kept.")
-        except KeyboardInterrupt:  # Ctrl+C or the container's stop
-            code = 130
+        except KeyboardInterrupt:  # Ctrl+C or the container's stop: no waiting for Start again
+            code, interrupted = 130, True
             announce("\nProgram aborted by user.")
         except Exception as exc:  # shown on the page and here, not lost
             code = 1
@@ -1207,7 +1208,7 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
         finally:
             front_mod.use(None)
             web.finish(code)
-        while not server.stop.wait(1.0):
+        while not interrupted and not server.stop.wait(1.0):
             pass
     except KeyboardInterrupt:
         pass

@@ -254,3 +254,31 @@ def test_server_mode_stops_on_sigint_even_when_started_with_it_ignored(share, tm
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+
+
+def test_server_mode_ends_at_once_when_stopped_in_the_flow(share):
+    # A container's stop (SIGINT) ended the flow, then keepbest waited for
+    # "Start again" until the container was killed.
+    def flow():
+        raise KeyboardInterrupt
+    result = []
+    mode = _mode(share)
+    thread = threading.Thread(target=lambda: result.append(web.serve_network(flow, mode, announce=lambda m: None,
+                                                                             echo=False)), daemon=True)
+    made = []
+    real = web._Server
+
+    def capture(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+    web._Server = capture
+    try:
+        thread.start()
+        deadline = time.monotonic() + 5
+        while not made and time.monotonic() < deadline:
+            time.sleep(0.02)
+        _net(made[0], "GET", "/api/state")           # the first visit starts the flow
+        thread.join(5)
+    finally:
+        web._Server = real
+    assert not thread.is_alive() and result == [130]
