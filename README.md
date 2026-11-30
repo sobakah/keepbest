@@ -358,6 +358,44 @@ alias keepbest='~/keepbest/.venv/bin/python ~/keepbest/run.py'
 
 On Windows (not tested yet): `py -m venv .venv`, `.venv\Scripts\pip install Pillow send2trash`, `.venv\Scripts\python run.py C:\Pictures`.
 
+## Server mode (a NAS)
+
+```bash
+KEEPBEST_PROXY_KEY_FILE=/run/secrets/proxy_key MEDIA_OPTIMIZER_PROXY_KEY_FILE=/run/secrets/proxy_key \
+  keepbest --listen 0.0.0.0:8081 --root /photos --allow-host nas.local:8444 --optimizer-host nas.local:8445
+```
+
+With `--listen`, keepbest runs as a server, for example in a container on a NAS that holds your
+pictures: the page answers the other devices at home. Without `--listen` nothing changes.
+
+* **Always behind a login**: a reverse proxy that logs in and adds a secret key to every request
+  (`KEEPBEST_PROXY_KEY_FILE`, a file holding the key), or keepbest's own password
+  (`KEEPBEST_PASSWORD_FILE`, at most five wrong tries a minute per address). Exactly one of the
+  two; without either it doesn't start.
+* **`--root FOLDER`** is the only folder the page may open; the folder picker starts there and
+  doesn't go above it. `--allow-host NAME[:PORT]` names the address the browsers use (the
+  proxy's); `--behind-https` goes with the password behind a proxy that speaks HTTPS.
+* **media-optimizer after a run** runs as a server too, on a port of its own behind the same proxy:
+  `--optimizer-host NAME:PORT` is the proxy's address for its page, `--optimizer-listen` where it
+  listens (default `0.0.0.0:8082`). Its login comes from the environment
+  (`MEDIA_OPTIMIZER_PROXY_KEY_FILE` or `MEDIA_OPTIMIZER_PASSWORD_FILE`); its *Back to keepbest*
+  returns to the address your browser uses for keepbest. Without `--optimizer-host` it isn't offered.
+* **Closing the tab cancels nothing**: another device carries on with the open question. When a
+  run is over, the end stays on the page until **Start again**; then keepbest ends, and a container
+  set to restart (compose's `restart: unless-stopped`) starts a fresh one, which the page loads by
+  itself. Quit ends it the same way. Ctrl+C (SIGINT, a container's stop) ends keepbest at any time,
+  saving progress as usual.
+* **What's different on the page**: no *Show in folder* (the file manager would open on the
+  server), no update check (a server is updated with a new image), no D-Bus and no app menu entry.
+* **Trash**: a NAS's recycle bin doesn't hold what a container moves to the trash, so the page has
+  a **Trash** button: the files keepbest and media-optimizer moved there from inside `--root`, with
+  **Restore** (back where they were, never over a file that is there again) and **Delete for
+  good**, on the start screen, the end screen or the folder question.
+* One page for everyone: every device sees the same run. Don't forward the port from your router,
+  and don't run keepbest on the same folder from your computer and the server at once.
+
+`--listen` doesn't go with `--auto`, `--groups`, D-Bus or the app menu entry.
+
 ## Known limitations
 
 - An upscaled copy counts as the better one, because it has the higher resolution.

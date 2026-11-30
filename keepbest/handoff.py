@@ -24,10 +24,18 @@ from .core_logic import format_size
 COMMAND = "media-optimizer"
 _child: subprocess.Popen | None = None   # the media-optimizer running now, for interrupt()
 _stopped = False                         # Ctrl+C or a closed terminal reached the last run()
+# Server mode (cli sets these): media-optimizer runs as a server too, behind the
+# same proxy on a port of its own. server_mode without a name for it: not offered,
+# its page would have no address the browser reaches.
+server_mode = False
+server: tuple[str, str, str] | None = None   # (its --listen, its name for the browser, the root)
 
 
 def available() -> str | None:
-    """The path of media-optimizer if it is installed, else None."""
+    """The path of media-optimizer if it is installed (and in server mode
+    reachable), else None."""
+    if server_mode and server is None:
+        return None
     return shutil.which(COMMAND)
 
 
@@ -66,6 +74,11 @@ def run(target: Path, output, return_url: str, recursive: bool = True, excluded=
             "--return-name", "keepbest"]
     if results_file is not None:
         argv += ["--results", str(results_file)]
+    if server is not None:
+        # Its login comes from the environment (MEDIA_OPTIMIZER_PROXY_KEY_FILE or
+        # _PASSWORD_FILE, compose's); its "Back to" leads to keepbest's page there.
+        listen, host, root = server
+        argv += ["--listen", listen, "--root", root, "--allow-host", host, "--allow-return", return_url]
     captured = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
     # Ctrl+C and a closed terminal (where keepbest was started) reach
     # media-optimizer directly (same process group); it stops its encoders cleanly. keepbest must neither stop nor kill

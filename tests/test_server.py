@@ -1,0 +1,256 @@
+"""Server mode (--listen): the page for the home network behind a login,
+inside one folder, the hand-over to media-optimizer as a server, and the
+Trash view. servermode.py is lyrembed's and trashview.py media-optimizer's,
+copied unchanged (their own tests are there); these check how keepbest uses
+them. No browser, no network; the trash is a folder under tmp_path."""
+
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import threading
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+import pytest
+
+from keepbest import handoff, servermode, trashview, web
+from keepbest import cli
+
+NAS = "nas.example:8444"
+KEY = "the-proxy-key"
+
+
+def _mode(root: Path, **kwargs) -> servermode.ServerMode:
+    values = dict(program="keepbest", host="127.0.0.1", port=0, root=root.resolve(),
+                  allowed_hosts=frozenset({NAS}), proxy_key=KEY)
+    values.update(kwargs)
+    return servermode.ServerMode(**values)
+
+
+@pytest.fixture
+def share(tmp_path, monkeypatch):
+    top = tmp_path / "share"
+    root = top / "Photos"
+    (root / "2024").mkdir(parents=True)
+    (top / "Private").mkdir()
+    monkeypatch.setattr(trashview, "mount_point", lambda path: top)
+    return root
+
+
+def _start(root: Path, **mode) -> web._Server:
+    front = web.WebFront(echo=False)
+    srv = web._Server(front, "", mode=_mode(root, **mode))
+    front.mode = srv.mode
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    return srv
+
+
+@pytest.fixture
+def proxied(share):
+    srv = _start(share)
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+def _net(srv, method, path, body=None, headers=None, key=KEY, cookie=""):
+    conn = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=10)
+    sent = {"Host": NAS}
+    if key:
+        sent[servermode.PROXY_HEADER] = key
+    if cookie:
+        sent["Cookie"] = cookie
+    if body is not None:
+        body = json.dumps(body).encode()
+        sent.update({"Content-Type": "application/json", "Origin": f"{srv.mode.scheme}://{NAS}"})
+    sent.update(headers or {})
+    conn.request(method, path, body=body, headers=sent)
+    response = conn.getresponse()
+    data = response.read()
+    conn.close()
+    return response, data
+
+
+def _ask_in_thread(front: web.WebFront, ask):
+    result = []
+    thread = threading.Thread(target=lambda: result.append(ask()), daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while front.question is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return thread, result
+
+
+def test_server_mode_refuses_everything_without_the_proxy_key(proxied):
+    for path in ("/", "/static/app.js", "/api/state", "/api/trash"):
+        for key in ("", "wrong"):
+            response, _ = _net(proxied, "GET", path, key=key)
+            assert response.status == 403, (path, key)
+    response, html = _net(proxied, "GET", "/")
+    assert response.status == 200 and b"app.js" in html
+    assert _net(proxied, "GET", "/api/state", headers={"Host": "evil.example:8444"})[0].status == 400
+    assert _net(proxied, "POST", "/api/ping", {}, headers={"Origin": "http://nas.example:8444"})[0].status == 403
+    response, data = _net(proxied, "GET", "/api/state?since=0")
+    assert json.loads(data)["server"] == {"logout": False, "trash": False}
+    # The address media-optimizer's page leads back to: the one this browser uses.
+    assert proxied.web.page_url == f"https://{NAS}/"
+
+
+def test_server_mode_has_no_desktop_actions(proxied):
+    for path in ("/api/reveal", "/api/update"):
+        assert _net(proxied, "POST", path, {"id": "x"})[0].status == 404, path
+
+
+def test_server_mode_folders_stay_inside_the_root(proxied, share):
+    listing = json.loads(_net(proxied, "GET", "/api/folders")[1])
+    assert listing["path"] == str(share.resolve()) and listing["parent"] == ""
+    assert listing["home"] == listing["pictures"] == str(share.resolve())
+    for outside in (str(share.parent / "Private"), str(share / ".." / "Private"), "/"):
+        assert _net(proxied, "GET", f"/api/folders?path={quote(outside)}")[0].status == 403, outside
+    thread, result = _ask_in_thread(proxied.web, lambda: proxied.web.ask_path("Folder"))
+    qid = proxied.web.question["id"]
+    response, _ = _net(proxied, "POST", "/api/answer", {"id": qid, "value": str(share.parent / "Private")})
+    assert response.status == 403
+    response, _ = _net(proxied, "POST", "/api/answer", {"id": qid, "value": str(share / "2024")})
+    assert response.status == 200
+    thread.join(5)
+    assert result == [str(share / "2024")]
+
+
+def test_server_mode_trash_only_where_an_update_could_go(proxied, share):
+    trash = share.parent / f".Trash-{os.getuid()}"
+    (trash / "files").mkdir(parents=True)
+    (trash / "info").mkdir()
+    (trash / "files" / "x.jpg").write_bytes(b"jpg")
+    (trash / "info" / "x.jpg.trashinfo").write_text("[Trash Info]\nPath=Photos/2024/x.jpg\nDeletionDate=2026-11-30T10:00:00\n")
+    listed = json.loads(_net(proxied, "GET", "/api/trash")[1])
+    assert [e["path"] for e in listed["entries"]] == ["2024/x.jpg"]
+    entry = listed["entries"][0]["id"]
+    assert _net(proxied, "POST", "/api/trash/restore", {"ids": [entry]})[0].status == 409   # no question open
+    thread, _ = _ask_in_thread(proxied.web, lambda: proxied.web.ask_path("Folder"))
+    response, data = _net(proxied, "POST", "/api/trash/restore", {"ids": [entry]})
+    assert response.status == 200 and json.loads(data)["count"] == 1
+    assert (share / "2024" / "x.jpg").read_bytes() == b"jpg"
+    proxied.web.cancel()
+    thread.join(5)
+
+
+def test_server_mode_password_login(share):
+    srv = _start(share, proxy_key="", password="pw")
+    try:
+        response, html = _net(srv, "GET", "/", key="")
+        assert response.status == 200 and b"login.js" in html
+        for name in ("login.js", "base.css", "style.css", "logo.svg", "icon.svg"):
+            assert _net(srv, "GET", f"/static/{name}", key="")[0].status == 200, name
+        assert _net(srv, "GET", "/static/app.js", key="")[0].status == 403
+        assert _net(srv, "POST", "/api/login", {"password": "no"}, key="")[0].status == 403
+        response, _ = _net(srv, "POST", "/api/login", {"password": "pw"}, key="")
+        cookie = response.getheader("Set-Cookie").split(";")[0]
+        assert json.loads(_net(srv, "GET", "/api/state", key="", cookie=cookie)[1])["server"]["logout"] is True
+        assert _net(srv, "POST", "/api/logout", {}, key="", cookie=cookie)[0].status == 200
+        assert _net(srv, "GET", "/api/state", key="", cookie=cookie)[0].status == 403
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_server_page_closing_cancels_nothing_and_start_again_ends(share, monkeypatch):
+    made = []
+    real = web._Server
+    monkeypatch.setattr(web, "_Server", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    asked = []
+
+    def flow():
+        asked.append(web.front_mod.current().confirm("Go on?"))
+        return 0
+    result = []
+    thread = threading.Thread(target=lambda: result.append(web.serve_network(flow, _mode(share), announce=lambda m: None,
+                                                                             echo=False)), daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while not made and time.monotonic() < deadline:
+        time.sleep(0.02)
+    srv = made[0]
+    _net(srv, "GET", "/api/state")                   # the first visit starts the flow
+    while srv.web.question is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    srv.closing_at = time.monotonic() - web.CLOSE_GRACE - 5
+    srv.last_contact = time.monotonic() - web.HEARTBEAT_TIMEOUT - 5
+    time.sleep(1.5)
+    assert srv.web.question is not None and not srv.web.gone     # still waiting for an answer
+    _net(srv, "POST", "/api/answer", {"id": srv.web.question["id"], "value": True})
+    while srv.web.finished is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    time.sleep(1.2)
+    assert asked == [True] and thread.is_alive()                 # the end stays shown
+    _net(srv, "POST", "/api/close", {})                          # "Start again"
+    thread.join(5)
+    assert result == [0]
+
+
+def test_handoff_starts_media_optimizer_as_a_server(fake_command, monkeypatch, tmp_path):
+    cmd = fake_command("media-optimizer", script="echo 'media-optimizer is running at https://nas.example:8445/'")
+    monkeypatch.setattr(handoff, "server_mode", True)
+    monkeypatch.setattr(handoff, "server", None)
+    assert handoff.available() is None                           # no address for its page: not offered
+    monkeypatch.setattr(handoff, "server", ("0.0.0.0:8082", "nas.example:8445", str(tmp_path)))
+    lines = []
+    assert handoff.run(tmp_path, lines.append, "https://nas.example:8444/") == 0
+    call = cmd.calls()[0]
+    for pair in (["--listen", "0.0.0.0:8082"], ["--root", str(tmp_path)], ["--allow-host", "nas.example:8445"],
+                 ["--allow-return", "https://nas.example:8444/"], ["--return-url", "https://nas.example:8444/"]):
+        i = call.index(pair[0])
+        assert call[i:i + 2] == pair, pair
+
+
+def test_server_mode_follows_only_the_optimizer_it_started(share):
+    front = web.WebFront(echo=False)
+    front.mode, front.optimizer_host = _mode(share), "nas.example:8445"
+    front.show("tool_start", {"name": "media-optimizer", "command": "x", "handoff": True})
+    front.show("tool_line", {"text": "media-optimizer is running at https://evil.example:8445/"})
+    assert front._tool["url"] is None
+    front.show("tool_line", {"text": "media-optimizer is running at https://nas.example:8445/"})
+    assert front._tool["url"] == "https://nas.example:8445/"
+
+
+@pytest.mark.parametrize("argv, message", [
+    (["--root", "/x"], "--root only applies together with --listen"),
+    (["--listen", "0.0.0.0:8081", "--auto"], "--auto doesn't go with --listen"),
+    (["--listen", "0.0.0.0:8081", "--install"], "--install doesn't go with --listen"),
+])
+def test_server_mode_options(argv, message, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(argv)
+    assert message in capsys.readouterr().err
+
+
+def test_server_mode_does_not_start_without_a_login(share, monkeypatch, capsys):
+    monkeypatch.delenv("KEEPBEST_PROXY_KEY_FILE", raising=False)
+    monkeypatch.delenv("KEEPBEST_PASSWORD_FILE", raising=False)
+    assert cli.main(["--listen", "127.0.0.1:18998", "--root", str(share)]) == 2
+    assert "needs a login" in capsys.readouterr().out
+
+
+def test_server_mode_stops_on_sigint_even_when_started_with_it_ignored(share, tmp_path):
+    # Started in the background of a script, SIGINT arrived ignored and the
+    # container's stop signal did nothing.
+    import signal
+    import subprocess
+    import sys
+    key = tmp_path / "key"
+    key.write_text("k\n")
+    env = {**os.environ, "KEEPBEST_PROXY_KEY_FILE": str(key), "PYTHONPATH": os.pathsep.join(sys.path)}
+    proc = subprocess.Popen([sys.executable, "-m", "keepbest", "--listen", "127.0.0.1:18997", "--root", str(share)],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+                            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
+    try:
+        assert "is running at" in proc.stdout.readline()
+        proc.send_signal(signal.SIGINT)
+        assert proc.wait(timeout=10) == 130
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()

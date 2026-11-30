@@ -87,6 +87,64 @@ function Label({ text, k }) {
 }
 const keyTitle = (k) => (k === '' ? 'Key: Enter' : k ? `Key: ${k}` : undefined);
 
+// Server mode (--listen): set from the state; the file manager would open on the server.
+let SERVER = null;
+const fmtBytes = (n) => {
+  for (const unit of ['B', 'KB', 'MB', 'GB']) {
+    if (n < 1024) return unit === 'B' ? `${n} B` : `${n.toFixed(1)} ${unit}`;
+    n /= 1024;
+  }
+  return `${n.toFixed(1)} TB`;
+};
+
+// The trash (server mode): on a NAS the removed copies lie in a trash folder its
+// recycle bin doesn't know, and there is no desktop to open it.
+function TrashView({ onClose, onError, ready }) {
+  const [data, setData] = useState(null);
+  const [chosen, setChosen] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => { api('/trash').then(setData).catch((err) => onError(err.message)); }, []);
+  const toggle = (id) => setChosen((old) => {
+    const next = new Set(old);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const act = async (what) => {
+    const ids = [...chosen];
+    if (what === 'delete' && !confirm(`Delete ${ids.length} file${ids.length === 1 ? '' : 's'} for good? They can't be brought back.`)) return;
+    setBusy(true);
+    try {
+      const r = await api(`/trash/${what}`, { ids });
+      setData(r);
+      setChosen(new Set());
+      setNote([`${r.count} file${r.count === 1 ? '' : 's'} ${what === 'restore' ? 'restored' : 'deleted for good'}.`, ...r.problems].join(' '));
+    } catch (err) { onError(err.message); }
+    setBusy(false);
+  };
+  const entries = data ? data.entries : [];
+  const all = entries.length > 0 && chosen.size === entries.length;
+  return html`<section class="section stack">
+    <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> Back</button></div>
+    <h1>Trash</h1>
+    <p class="muted">Files keepbest and media-optimizer moved to the trash from ${data ? data.root : 'this folder'}.
+      The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good.</p>
+    ${!ready && html`<p class="note note-warn">The trash can be changed on the start screen, the end screen or the folder question.</p>`}
+    ${note && html`<p class="note note-info">${note}</p>`}
+    ${!data ? html`<p class="muted">Looking in the trash…</p>` : entries.length === 0 ? html`<p class="muted">The trash is empty.</p>` : html`
+      <div class="row">
+        <label><input type="checkbox" checked=${all} onChange=${() => setChosen(all ? new Set() : new Set(entries.map((e) => e.id)))} /> All (${entries.length})</label>
+        <button class="btn btn-primary" disabled=${busy || !ready || !chosen.size} onClick=${() => act('restore')}><${Icon} name="undo" /> Restore</button>
+        <button class="btn btn-danger" disabled=${busy || !ready || !chosen.size} onClick=${() => act('delete')}><${Icon} name="trash" /> Delete for good</button>
+      </div>
+      <div class="card">${entries.map((e) => html`<label class="list-row" key=${e.id}>
+        <input type="checkbox" checked=${chosen.has(e.id)} onChange=${() => toggle(e.id)} />
+        <span class="grow"><span class="mono">${e.path}</span><br />
+          <span class="small muted">${e.deleted.replace('T', ' ')}${e.folder ? ' · a folder' : ` · ${fmtBytes(e.size)}`}</span></span>
+      </label>`)}</div>`}
+  </section>`;
+}
+
 // Buttons for a file that is still on disk: open it in a new tab (pictures the
 // browser can't show are rendered), or show it in its folder. In a group's
 // table (onToggle) Open shows the picture, or plays the video, below its row
@@ -106,7 +164,7 @@ function FileActions({ id, video = false, open = false, onToggle = null, noOpen 
           <${Icon} name=${open ? 'x' : 'image'} size=${14} /> ${open ? 'Hide' : 'Open'}</button>`
       : html`<a class="btn btn-small" href=${`/api/file/${encodeURIComponent(id)}`} target="_blank" rel="noopener"
           title=${video ? 'Play it in a new tab' : 'Open it in a new tab'}><${Icon} name="link" size=${14} /> Open</a>`}
-    <button class="btn btn-small" onClick=${reveal} title="Open its folder in the file manager"><${Icon} name="folder" size=${14} /> Show in folder</button>
+    ${!SERVER && html`<button class="btn btn-small" onClick=${reveal} title="Open its folder in the file manager"><${Icon} name="folder" size=${14} /> Show in folder</button>`}
     ${note && html`<span class="small k-error">${note}</span>`}
   </span>`;
 }
@@ -967,6 +1025,8 @@ function App() {
   const [closed, setClosed] = useState(false);
   const [folder, setFolder] = useState('');
   const [update, setUpdate] = useState(null);
+  const [server, setServer] = useState(null);      // server mode: {logout, trash}
+  const [trashing, setTrashing] = useState(false);
   const stick = useRef(true);
   const lastHeight = useRef(0);
   const ownScroll = useRef(false);
@@ -992,6 +1052,8 @@ function App() {
           rev = state.rev;
           restarting = !!state.update && state.update.state === 'restarting';
           setUpdate(state.update);
+          SERVER = state.server;
+          setServer(state.server);
           if (restarting) { await new Promise((r) => setTimeout(r, 300)); continue; }
           // media-optimizer's page takes the tab: go there once; coming back,
           // the same run is not followed again (without sessionStorage, never
@@ -1083,7 +1145,12 @@ function App() {
   };
   const close = async () => {
     await api('/close', {}).catch(() => {});
-    setClosed(true);
+    // A server ends here and is started again: this page reloads when it answers (a new boot).
+    if (!server) setClosed(true);
+  };
+  const logout = async () => {
+    await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+    location.replace('/');
   };
 
   // The log grouped under the banners the flow printed.
@@ -1125,12 +1192,18 @@ function App() {
         })}
       </ol>
       <div class="topbar-end">
+        ${server && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title="What went to the trash"
+          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">Trash</span></button>`}
         ${finished === null && html`<button class="btn" title="Quit (key: q)" onClick=${quit}><${Icon} name="power" />
           <span class="btn-text"><${Label} text="Quit" k="q" /></span></button>`}
+        ${server && server.logout && html`<button class="btn" title="Log out of keepbest" onClick=${logout}>
+          <${Icon} name="power" /><span class="btn-text">Log Out</span></button>`}
       </div>
     </header>
     <${UpdateNotice} update=${update} onError=${setError} /></div>
     <main class="wide">
+      ${trashing && server && html`<${TrashView} onClose=${() => setTrashing(false)} onError=${setError} ready=${server.trash} />`}
+      <div hidden=${trashing && !!server}>
       ${sections.map((s, i) => html`<section class=${'section' + (i < sections.length - 1 ? ' old' : '')} key=${i}>
         ${s.title && html`<h2><span class="dot"><${StepIcon} name=${STEP_ICONS[s.step] || 'flag'} /></span>${s.title.replace(/^Stage \d · /, '')}</h2>`}
         ${s.items.map((e) => html`<${Item} key=${e.id} event=${e} />`)}
@@ -1141,9 +1214,11 @@ function App() {
       ${finished !== null && !question && html`<section class="section status">
         <img class="status-icon" src="/static/icon.svg" alt="" />
         <h1>${finished === 0 ? 'keepbest has finished' : finished === 130 ? 'keepbest was stopped' : `keepbest ended with exit code ${finished}`}</h1>
-        <p class="muted">${finished === 0 ? 'Everything above is done.' : 'Saved progress is kept; start keepbest on the folder again to continue.'}</p>
-        <div class="row"><button class="btn btn-primary" onClick=${close}><${Icon} name="check" /> Close</button></div>
+        <p class="muted">${finished === 0 ? 'Everything above is done.' : 'Saved progress is kept; start keepbest on the folder again to continue.'}
+          ${server && ' keepbest starts again in a moment, and this page with it.'}</p>
+        <div class="row"><button class="btn btn-primary" onClick=${close}><${Icon} name=${server ? 'refresh' : 'check'} /> ${server ? 'Start again' : 'Close'}</button></div>
       </section>`}
+      </div>
     </main>
     ${error && html`<div class="toasts"><div class="toast toast-error" role="alert"><span>${error}</span></div></div>`}
     <div class="overlay" hidden=${!closed}><div class="card status">

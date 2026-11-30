@@ -79,6 +79,21 @@ def build_parser() -> argparse.ArgumentParser:
     # For dbus_service's pages: end when nobody opens the page.
     page.add_argument("--unvisited-timeout", type=float, default=0, metavar="SECONDS", help=argparse.SUPPRESS)
 
+    server = parser.add_argument_group("server mode (the page for the home network, e.g. in a container on a NAS)")
+    server.add_argument("--listen", metavar="ADDRESS:PORT",
+                        help="answer other devices at this address (0.0.0.0:8081), behind a login: "
+                             "KEEPBEST_PROXY_KEY_FILE (a reverse proxy logs in) or KEEPBEST_PASSWORD_FILE")
+    server.add_argument("--root", metavar="FOLDER", help="with --listen, the only folder the page may open")
+    server.add_argument("--allow-host", action="append", metavar="NAME[:PORT]",
+                        help="with --listen, a name the browser uses for this server (repeatable)")
+    server.add_argument("--behind-https", action="store_true",
+                        help="with --listen and the password, a reverse proxy in front speaks HTTPS")
+    server.add_argument("--optimizer-host", metavar="NAME:PORT",
+                        help="with --listen, the name the browser uses for media-optimizer's page "
+                             "(the proxy's, e.g. nas.local:8445); without it media-optimizer isn't offered")
+    server.add_argument("--optimizer-listen", metavar="ADDRESS:PORT", default="0.0.0.0:8082",
+                        help="with --optimizer-host, where media-optimizer listens (default: 0.0.0.0:8082)")
+
     setup = parser.add_argument_group("app menu and D-Bus (Linux)")
     install = setup.add_mutually_exclusive_group()
     install.add_argument("--install", action="store_true",
@@ -207,6 +222,23 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--permanent and --dry-run don't go together")
     if args.groups and (args.path or args.recursive):
         parser.error("--groups names the files itself: no folder or -r with it")
+    if args.listen:
+        refused = [flag for flag, on in (
+            ("--auto", args.auto), ("--groups", args.groups), ("--unvisited-timeout", args.unvisited_timeout),
+            ("--install", args.install), ("--uninstall", args.uninstall),
+            ("--install-desktop-entry", args.install_desktop_entry),
+            ("--remove-desktop-entry", args.remove_desktop_entry),
+            ("--install-dbus-service", args.install_dbus_service),
+            ("--remove-dbus-service", args.remove_dbus_service), ("--dbus", args.dbus)) if on]
+        if refused:
+            parser.error(f"{refused[0]} doesn't go with --listen: server mode is the page for the home "
+                         "network, without desktop actions")
+    else:
+        given = [flag for flag, on in (("--root", args.root), ("--allow-host", args.allow_host),
+                                       ("--behind-https", args.behind_https),
+                                       ("--optimizer-host", args.optimizer_host)) if on]
+        if given:
+            parser.error(f"{given[0]} only applies together with --listen")
     configure_logging(args.verbose)
 
     moved, migration_warnings = migrate_old_locations()  # before the config is looked for
@@ -277,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
             ui.error(str(exc))
             return 2
 
+    if args.listen:
+        return _serve_network(args, app, config, settings)
     if not args.auto:  # questions: the page asks them
         from . import web
         initial = Path(args.path) if args.path else None  # from the app menu: the page asks
@@ -292,6 +326,36 @@ def main(argv: list[str] | None = None) -> int:
     if update is not None:
         update.report()
     return code
+
+
+def _serve_network(args, app, config: dict, settings: dict) -> int:
+    """--listen: the page for the home network (web.serve_network)."""
+    from . import handoff, servermode, web
+
+    try:
+        mode = servermode.from_options(NAME, args.listen, args.root, args.allow_host, args.behind_https)
+        if args.optimizer_host:
+            servermode.parse_listen(args.optimizer_listen)
+            if ":" not in args.optimizer_host:
+                raise servermode.SetupError("--optimizer-host takes NAME:PORT, the proxy's address for "
+                                            "media-optimizer's page, such as nas.local:8445")
+    except servermode.SetupError as exc:
+        ui.error(str(exc))
+        return 2
+    # SIGINT is server mode's stop (a container's STOPSIGNAL). Started in the
+    # background of a non-interactive shell it arrives ignored, and Python then
+    # installs no handler: take it back, as Ctrl+C.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    handoff.server_mode = True
+    if args.optimizer_host:
+        handoff.server = (args.optimizer_listen, args.optimizer_host, str(mode.root))
+    initial = Path(args.path) if args.path and mode.is_inside(Path(args.path)) else None
+    try:
+        return web.serve_network(lambda: app.run(initial, config, settings, auto=False, exclude=args.exclude),
+                                 mode, optimizer_host=args.optimizer_host or "")
+    except OSError as exc:
+        ui.error(f"Cannot listen at {args.listen}: {exc.strerror or exc}")
+        return 2
 
 
 class _UpdateCheck:

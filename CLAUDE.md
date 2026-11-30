@@ -117,7 +117,9 @@ Terms used in all seven:
   Conventions), `selfupdate.py`, `viewer.py` (comparison apps for `v`, `show_in_folder`),
   `handoff.py` (media-optimizer), `desktop.py` (app-menu entry, `Exec=… --web %f`),
   `dbus_service.py` (see below), `container.py`
-  (toolbox and distrobox, lyrembed's, unchanged; see the family block), `running.py`
+  (toolbox and distrobox, lyrembed's, unchanged; see the family block), `servermode.py` (server
+  mode: lyrembed's, unchanged), `trashview.py` (its Trash view: media-optimizer's twin, unchanged),
+  `running.py`
   (the lock: one JSON file per process in `state_dir()/running/`; overlapping folders are refused
   in `resolve_directory` and with `--auto`; does nothing on Windows).
 - `migrate.py` moves the config and state folders kept under the old name img_dedupe on every
@@ -199,6 +201,21 @@ Terms used in all seven:
     D-Bus compare real paths); `_in_system_folder` exempts the home folders and `USER_PLACES`
     (`/run/media`, Atomic's `/var/home` and `/var/mnt`, `/Volumes`) before the prefix test. A real
     run's renames (`ctx.renamed`) go into the hints and `settings["groups"]` (`renamed_groups`).
+
+- **Server mode** (`--listen`, `web.serve_network`, `cli._serve_network`): without `--listen`
+  nothing changes. Every request: `Host`, then the proxy's key (static files included) or the
+  password login's cookie, then `Origin` (`https://` behind the proxy) in `_body`. The flow runs
+  once from the first visit; **no watch thread**, so a closed page never cancels it (another
+  device answers); after it the end stays until `/api/close` (*Start again*), then the process
+  ends and the container's restart policy starts a fresh one (the page reloads on the new
+  `boot`). Folder answers and `list_folders` only inside the root (`WebFront.answer`).
+  `_DESKTOP_ONLY`: `/api/reveal`, `/api/update`. `web.page_url` is the address the browser used
+  (`scheme://Host/`), media-optimizer's way back. The hand-over: `handoff.server` (its
+  `--listen`, the proxy's name for it, the root) adds `--listen --root --allow-host
+  --allow-return`; `WebFront._handoff` follows only `_SERVER_HANDOFF` lines naming
+  `optimizer_host`; without `--optimizer-host` `handoff.available()` is None. The Trash view
+  (`/api/trash…`) changes only where `_update_ready()` holds. `cli._serve_network` installs
+  Python's SIGINT handler: started in a script's background it arrives ignored (tested).
 
 ## Commands
 
