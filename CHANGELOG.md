@@ -4,7 +4,7 @@ All notable changes to keepbest are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] — 2026-12-02
 
 ### Added
 
@@ -120,7 +120,9 @@ a page in your browser; `--auto` runs in the terminal without questions.
   `pipx install "keepbest[jxl] @ git+https://github.com/sobakah/keepbest.git"`. Needs Python 3.9 or
   newer, and ffmpeg for remuxed videos.
 
-[Unreleased]: https://github.com/sobakah/keepbest/compare/1.0.2...HEAD
+[Unreleased]: https://github.com/sobakah/keepbest/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/sobakah/keepbest/compare/1.1.0...1.2.0
+[1.1.0]: https://github.com/sobakah/keepbest/compare/1.0.2...1.1.0
 [1.0.2]: https://github.com/sobakah/keepbest/compare/1.0.1...1.0.2
 [1.0.1]: https://github.com/sobakah/keepbest/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/sobakah/keepbest/releases/tag/1.0.0
