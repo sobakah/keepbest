@@ -1036,6 +1036,9 @@ function App() {
   const lastForm = useRef(null);
   const changing = useRef(false);
   const holdLast = useRef(false);
+  // Server mode: keepbest ends after Quit or Start again and is started again; meanwhile the proxy
+  // answers 502, which is the restart, not an error.
+  const leaving = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -1080,10 +1083,11 @@ function App() {
           setQuestion(state.question);
           if (state.question && state.question.screen === 'StartScreen') setFolder(state.question.targetShort);
           setFinished(state.finished);
+          if (state.server && state.finished !== null) leaving.current = true;
           setError('');
           if (state.finished !== null && !state.question) await new Promise((r) => setTimeout(r, 2000));
         } catch (err) {
-          if (restarting) { await new Promise((r) => setTimeout(r, 300)); continue; }
+          if (restarting || leaving.current) { await new Promise((r) => setTimeout(r, 500)); continue; }
           setError(err.message);
           await new Promise((r) => setTimeout(r, 2000));
         }
@@ -1137,13 +1141,16 @@ function App() {
   // is saved as in the terminal; elsewhere it stops at the open question.
   const quit = async () => {
     if (question && question.kind === 'screen' && question.keys.includes('q')) {
+      if (server) leaving.current = true;
       answer(question.id, 'q');
       return;
     }
     if (!confirm('Stop keepbest here? Saved progress is kept.')) return;
-    try { await api('/quit', {}); } catch (err) { setError(err.message); }
+    if (server) leaving.current = true;
+    try { await api('/quit', {}); } catch (err) { leaving.current = false; setError(err.message); }
   };
   const close = async () => {
+    if (server) leaving.current = true;
     await api('/close', {}).catch(() => {});
     // A server ends here and is started again: this page reloads when it answers (a new boot).
     if (!server) setClosed(true);
