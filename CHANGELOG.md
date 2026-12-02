@@ -12,7 +12,8 @@ All notable changes to keepbest are documented here. The format follows
   from a container on a NAS that holds your pictures. Always behind a login (a reverse proxy's or
   keepbest's own password), only inside `--root`; closing the tab cancels nothing, and
   media-optimizer after a run runs as a server too (`--optimizer-host`). A **Trash** view brings
-  back what was moved to the trash there, or deletes it for good.
+  back what was moved to the trash there, or deletes it for good, also from shares mounted
+  below `--root` (each has its own trash).
 
 ## [1.1.0] — 2026-11-19
 
