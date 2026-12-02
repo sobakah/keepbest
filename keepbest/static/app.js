@@ -23,6 +23,9 @@ async function api(path, body) {
   return data;
 }
 
+// Server mode: how long the page waits for keepbest to start again before it says it hasn't.
+const RESTART_WAIT_MS = 30000;
+
 const STEPS = [['settings', 'Settings', 'settings'], ['1', 'Identical', 'layers'], ['2', 'Remux', 'film'],
   ['3', 'Visual', 'image'], ['summary', 'Summary', 'flag']];
 const OPTIMIZE_STEP = ['optimize', 'media-optimizer', 'tools'];  // shown once it was started from the end menu
@@ -1045,6 +1048,7 @@ function App() {
     let rev = 0;
     let boot = null;
     let restarting = false;
+    let downSince = 0;   // when a server that ended stopped answering (0: it answers)
     (async () => {
       while (alive) {
         try {
@@ -1084,10 +1088,20 @@ function App() {
           if (state.question && state.question.screen === 'StartScreen') setFolder(state.question.targetShort);
           setFinished(state.finished);
           if (state.server && state.finished !== null) leaving.current = true;
+          downSince = 0;
           setError('');
           if (state.finished !== null && !state.question) await new Promise((r) => setTimeout(r, 2000));
         } catch (err) {
-          if (restarting || leaving.current) { await new Promise((r) => setTimeout(r, 500)); continue; }
+          if (restarting) { await new Promise((r) => setTimeout(r, 300)); continue; }
+          if (leaving.current) {
+            // Started again within seconds normally; after half a minute something keeps it down.
+            if (!downSince) downSince = Date.now();
+            if (Date.now() - downSince > RESTART_WAIT_MS) {
+              setError("keepbest hasn't started again. Its log (on a NAS, the container's) says why.");
+            }
+            await new Promise((r) => setTimeout(r, 500));
+            continue;
+          }
           setError(err.message);
           await new Promise((r) => setTimeout(r, 2000));
         }
