@@ -1280,6 +1280,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
     index = start
     revisit = start > 0    # arrived via overview/prev/resume: show handled groups too
     interactive = False    # at least one decision screen was shown
+    tried = set()          # resolved without asking: not again in this walk if nothing could be removed
     reopened = set()       # undone decisions: always asked again, never resolved automatically
     preset = None          # a changed decision's new answer, for the decision screen
     opened = False         # the group was opened from the overview: back there once it is done
@@ -1292,7 +1293,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
     while True:
         if index >= total:
             ctx.save(groups, total - 1)
-            first = _next_open(groups, -1)
+            first = next((i for i, g in enumerate(groups) if g.status == "pending" and i not in tried), None)
             if first is not None and not interactive and not finished:
                 index, revisit = first, False   # resumed past them: not shown yet, and nothing asked since
                 continue
@@ -1306,7 +1307,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
                 return True
             left = sum(g.is_open for g in groups)
             if left and ctx.store is not None:
-                return confirm(f"Keep the saved session to come back to the {left} skipped group(s) later?")
+                return confirm(f"Keep the saved session to come back to the {left} open group(s) later?")
             return False
 
         group = groups[index]
@@ -1324,6 +1325,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             show("group_line", group=group, position=position)
             show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")
             _resolve(group, 0, config, stats, rel, ctx, automatic=True)
+            tried.add(index)
             index += 1
             ctx.save(groups, min(index, total - 1), throttle=True)
             continue

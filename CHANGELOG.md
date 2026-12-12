@@ -8,6 +8,9 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Fixed
 
+- **A run never ended when a file couldn't be removed** (the trash refused it, or its folder is
+  read-only) and no question had been asked, always so with `--auto`: keepbest tried the group
+  again and again and filled the log. Each group is tried once now and stays open for a later run.
 - **JPEG XL on Fedora Silverblue, Bluefin and other image-based systems:** the README's commands
   for building the plugin failed when pipx wasn't in `~/.local/bin` (layered with `rpm-ostree`, or
   from Homebrew) or the toolbox didn't have the default name. They now use a toolbox with its own

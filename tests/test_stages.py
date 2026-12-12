@@ -210,6 +210,23 @@ def test_a_group_nothing_could_be_removed_from_stays_open(library, run_cli, lock
     assert asked(run_cli(library.path, keys=["q"]), "StartScreen")[0]["primary"] == "Resume saved session (1 open group(s))"
 
 
+@pytest.mark.parametrize("how", ["auto", "page"])
+def test_a_group_that_cant_be_removed_is_tried_once(library, run_cli, locked, how):
+    """The group stays open, but a run without questions doesn't start over with it for ever."""
+    library.photo("photo.png", 1, size=(640, 480))
+    library.variant("photo.png", "locked/photo.jpg", pictures.downscaled, quality=90)
+    locked.chmod(0o555)
+    if how == "auto":
+        result = run_cli(library.path, "-r", "--auto")
+    else:   # start, keep the session for the open group, quit
+        result = run_cli(library.path, "-r", keys=["", "y", "q"])
+    assert summary(result)["failed"] == 1 and result.returncode == 1
+    assert library.files() == ["locked/photo.jpg", "photo.png"]
+    if how == "page":
+        again = asked(run_cli(library.path, keys=["q"]), "StartScreen")[0]
+        assert again["primary"] == "Resume saved session (1 open group(s))"
+
+
 def test_the_folders_above_home_and_system_folders_are_refused(isolated, monkeypatch):
     from keepbest.app import is_protected
     home = isolated / "home"

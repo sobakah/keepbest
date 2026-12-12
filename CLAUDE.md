@@ -169,7 +169,7 @@ found.
 - Before resuming or carrying out, every file is checked against the disk (size and mtime); changed
   or missing files are left alone.
 - When nothing of a group could be removed, there is no rename, and in a real run the group stays
-  open.
+  open. `review_groups` tries it only once without asking (`tried`), or the run never ends.
 - Copy numbers "(n)" are removed only when another file of the group shares the base name
   (`Holiday (12).jpg` stays), never over an existing file.
 
@@ -365,10 +365,6 @@ upgrade` nor the update check sees a change.
 
 ## Open items
 
-- **Bug:** when a file can't be removed (the trash refuses it) and no question was asked in the run,
-  `review_groups` never ends: the group stays `pending`, so the walk starts again at the first open
-  group. It fills the log, about 50 MB a minute. Seen with `--auto`; by the code, the page does it too
-  when nothing needed a decision.
 - **Small fixes:** don't group 0-byte files; warn on `--exclude` without `-r`; a friendlier goodbye
   than "Program terminated."; the summary label "Visually identical images" (with `_SUMMARY_FIELDS`
   in `tests/conftest.py`); pytest should stop early when Pillow or send2trash are missing, and
