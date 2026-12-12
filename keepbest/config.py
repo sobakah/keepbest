@@ -28,8 +28,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "include_videos": True,       # also find identical and remuxed copies of videos
     "prefer_jxl": False,          # keep a JPEG XL copy instead of a lossless original (PNG, TIFF, ...)
     "rename_numbered": True,      # strip "(1)" from a kept copy when the group shows it is a copy number
-    "save_sessions": True,        # save review progress so it can be resumed (not for dry runs)
-    "log_file": None,             # null = project folder or state dir (see README), false = off, or a path
+    "save_sessions": True,        # save review progress so it can be resumed (not with --auto)
+    "log_file": None,             # null = project folder or state dir (docs/CONFIGURATION.md), false = off, or a path
     "journal_file": None,         # null = journal.jsonl in the state dir, false = off, or a path
     "check_for_updates": True,    # look for a newer keepbest at every start (git asks GitHub)
     "format_ranks": {
@@ -107,7 +107,7 @@ def _merge(user_config: dict, path: Path, warnings: list[str]) -> dict:
     config = copy.deepcopy(DEFAULT_CONFIG)
     for key, value in user_config.items():
         if key in DEPRECATED_KEYS:
-            warnings.append(f"'{key}' in {path.name} is no longer used and is ignored (see README).")
+            warnings.append(f"'{key}' in {path.name} is no longer used and is ignored.")
         elif key not in DEFAULT_CONFIG:
             warnings.append(f"Unknown key '{key}' in {path.name} ignored.")
         elif isinstance(value, str) and (key, value) in REMOVED_CHOICES:
