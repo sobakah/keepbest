@@ -97,6 +97,24 @@ def test_a_pinned_install_moves_to_the_new_release_and_injects_again(tmp_path, m
     assert how.command.splitlines()[1] == "pipx inject keepbest pillow-jxl-plugin"
 
 
+def test_a_pinned_install_keeps_the_pip_options_of_each_package(tmp_path, monkeypatch):
+    """A plugin built in a toolbox comes from a folder of wheels: injected again
+    without that option, pip would try to compile it on the host."""
+    monkeypatch.setattr(selfupdate.shutil, "which", lambda name: f"/bin/{name}")
+    url = "git+https://github.com/sobakah/keepbest.git"
+    venv = write_metadata(tmp_path / "venv", f"{url}@1.0.0", injected=["numpy", "pillow-jxl-plugin"])
+    meta = json.loads((venv / "pipx_metadata.json").read_text())
+    meta["main_package"]["pip_args"] = ["--pre"]
+    meta["injected_packages"]["pillow-jxl-plugin"]["pip_args"] = ["--only-binary=pillow-jxl-plugin",
+                                                                  "--find-links=/home/me/wheels"]
+    (venv / "pipx_metadata.json").write_text(json.dumps(meta))
+    assert selfupdate.how_installed(NEWER, venv).commands == [
+        ["/bin/pipx", "install", "--force", "--pip-args=--pre", f"{url}@{NEWER}"],
+        ["/bin/pipx", "inject", "keepbest", "numpy"],
+        ["/bin/pipx", "inject", "keepbest", "pillow-jxl-plugin",
+         "--pip-args=--only-binary=pillow-jxl-plugin --find-links=/home/me/wheels"]]
+
+
 def test_an_install_held_back_with_pipx_pin_only_gets_the_command(tmp_path):
     how = selfupdate.how_installed(NEWER, write_metadata(tmp_path / "venv", "keepbest", pinned=True))
     assert how.commands is None and "pipx unpin keepbest" in how.command

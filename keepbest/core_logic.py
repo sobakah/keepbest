@@ -163,8 +163,9 @@ def jxl_install_hint() -> list[str]:
     else:
         command = f"{sys.executable} -m pip install pillow-jxl-plugin"
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
-    compilers = (", which an image-based system such as Fedora Silverblue doesn't have: install keepbest in "
-                 "a toolbox for it" if container.image_based_host() else " (Fedora: sudo dnf install gcc-c++ cmake)")
+    compilers = (", which an image-based system such as Fedora Silverblue doesn't have: the README's section on "
+                 "these systems shows how to build it in a toolbox" if container.image_based_host()
+                 else " (Fedora: sudo dnf install gcc-c++ cmake)")
     return [f"JPEG XL needs the optional plugin: {command}",
             f"If there is no ready-made package for Python {version} yet, pip builds it, which needs a "
             f"C++ compiler and cmake{compilers}."]

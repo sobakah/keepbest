@@ -131,6 +131,12 @@ def pipx_metadata(prefix: str | Path | None = None) -> dict | None:
     return meta if isinstance(meta, dict) else None
 
 
+def _pip_args(package: dict) -> list[str]:
+    """The pip options pipx saved for *package*, as its option. In one word: a
+    lone "--pre" after "--pip-args" would be taken for an option of pipx."""
+    return [f"--pip-args={shlex.join(package['pip_args'])}"] if package.get("pip_args") else []
+
+
 def how_installed(version: str, prefix: str | Path | None = None,
                   package_dir: Path = Path(__file__).resolve().parent) -> Install:
     """The way to *version* for this install (*prefix*: its venv, ``sys.prefix``)."""
@@ -146,12 +152,15 @@ def how_installed(version: str, prefix: str | Path | None = None,
         pinned = re.fullmatch(r"(.*git\+\S+?\.git)@[^/@\s]+", url)
         if pinned:
             commands = [[pipx, "install", "--force", *meta.get("venv_args", []),
-                         *(["--pip-args", shlex.join(main["pip_args"])] if main.get("pip_args") else []),
+                         *_pip_args(main),
                          f"{pinned.group(1)}@{version}"]]
-            injected = [(info or {}).get("package_or_url") or package
-                        for package, info in sorted((meta.get("injected_packages") or {}).items())]
-            if injected:                # --force starts a new venv: what was injected goes in again
-                commands.append([pipx, "inject", name, *injected])
+            # --force starts a new venv: what was injected goes in again, with its own pip
+            # options (a folder of wheels, as the README has it for image-based systems).
+            injected: dict[tuple[str, ...], list[str]] = {}
+            for package, info in sorted((meta.get("injected_packages") or {}).items()):
+                info = info or {}
+                injected.setdefault(tuple(_pip_args(info)), []).append(info.get("package_or_url") or package)
+            commands += [[pipx, "inject", name, *packages, *options] for options, packages in injected.items()]
         else:
             commands = [[pipx, "upgrade", name]]
         return Install("pipx", "\n".join(shlex.join(["pipx", *c[1:]]) for c in commands), commands)

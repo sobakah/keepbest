@@ -96,5 +96,5 @@ def test_on_an_image_based_system_the_jxl_hint_names_a_toolbox(tmp_path, monkeyp
     from keepbest import container, core_logic
     (tmp_path / "ostree-booted").touch()
     monkeypatch.setattr(container, "OSTREE_BOOTED", tmp_path / "ostree-booted")
-    assert "install keepbest in a toolbox" in core_logic.jxl_install_hint()[1]
+    assert "build it in a toolbox" in core_logic.jxl_install_hint()[1]
     assert "dnf" not in core_logic.jxl_install_hint()[1]

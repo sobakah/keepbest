@@ -44,14 +44,22 @@ python3 pipx.pyz install pipx && rm pipx.pyz
 
 (`rpm-ostree install pipx` and a restart work too.)
 
-- **JPEG XL**: pip has to build `pillow-jxl-plugin` for Python 3.15, and the image has no
-  compiler. Build it once in a toolbox: pipx's folders are in the home folder, which the host
-  and its toolboxes share, so the plugin lands in the host's keepbest.
+- **JPEG XL**: for Python 3.15 there is no ready-made `pillow-jxl-plugin` yet, and the image has
+  no compiler to build it. Build the package once in a toolbox of its own, then add it with the
+  host's pipx, wherever that is installed:
 
   ```bash
-  toolbox create
-  toolbox run sh -c 'sudo dnf install -y gcc-c++ cmake && ~/.local/bin/pipx inject keepbest pillow-jxl-plugin'
+  toolbox create --distro fedora --release "$(rpm -E %fedora)" keepbest-build
+  toolbox run --container keepbest-build sh -c 'sudo dnf install -y gcc-c++ cmake python3-pip && python3 -m pip wheel --no-deps --wheel-dir ~/.local/share/keepbest-wheels pillow-jxl-plugin'
+  pipx inject keepbest pillow-jxl-plugin --pip-args="--only-binary=pillow-jxl-plugin --find-links=$HOME/.local/share/keepbest-wheels"
+  toolbox rm --force keepbest-build
   ```
+
+  A toolbox you already have works too, if it has the host's Fedora release (the Python versions
+  must match): leave out the first and last line and put its name after `--container`
+  (`toolbox list` shows it). Keep the folder `keepbest-wheels`: pipx takes the plugin from there
+  again when it reinstalls keepbest. After an upgrade to a Fedora release with a newer Python,
+  build it again, then run `pipx reinstall keepbest`.
 - **In a toolbox** (or a distrobox) instead, the app menu entry and the D-Bus service made
   there (`keepbest --install`) start keepbest in the container (`toolbox run --container NAME
   …`), and the page, the viewers and the file manager are the host's. media-optimizer and picktag start keepbest or are started by it, so

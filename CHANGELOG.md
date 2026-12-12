@@ -4,6 +4,19 @@ All notable changes to keepbest are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **JPEG XL on Fedora Silverblue, Bluefin and other image-based systems:** the README's commands
+  for building the plugin failed when pipx wasn't in `~/.local/bin` (layered with `rpm-ostree`, or
+  from Homebrew) or the toolbox didn't have the default name. They now use a toolbox with its own
+  name and the host's Fedora release, and add the plugin with the host's pipx.
+- The JPEG XL hint on an image-based system points to these commands, instead of advising to
+  install keepbest itself in a toolbox.
+- *Update* on an install pinned to a release forgot the pip options of injected packages, such as
+  the folder a plugin built in a toolbox comes from.
+
 ## [1.2.0] — 2026-12-02
 
 ### Added
