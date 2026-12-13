@@ -20,6 +20,7 @@ import subprocess
 from pathlib import Path
 
 from .core_logic import format_size
+from .front import stopping
 
 COMMAND = "media-optimizer"
 _child: subprocess.Popen | None = None   # the media-optimizer running now, for interrupt()
@@ -110,6 +111,8 @@ def run(target: Path, output, return_url: str, recursive: bool = True, excluded=
             return 127
         for signum in pending:
             child.send_signal(signum)
+        if stopping():   # Quit while it was being started, when interrupt() found no child
+            child.send_signal(signal.SIGINT)
         _pass_on(child, output)
         return child.wait()
     finally:

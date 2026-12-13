@@ -1161,10 +1161,21 @@ function App() {
       answer(question.id, 'q');
       return;
     }
-    if (!confirm('Stop keepbest here? Groups already found are kept for next time; an unfinished analysis starts over.')) return;
+    if (!confirm('Stop keepbest here? What it has done stays done, and the summary says whether the run can be resumed.')) return;
     if (server) leaving.current = true;
     try { await api('/quit', {}); } catch (err) { leaving.current = false; setError(err.message); }
   };
+  // Its key while keepbest works; a question has its own keys.
+  const quitKey = useRef(null);
+  quitKey.current = (e) => {
+    if (e.key !== 'q' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+    if (!question && finished === null && !stopping) { e.preventDefault(); quit(); }
+  };
+  useEffect(() => {
+    const handler = (e) => quitKey.current(e);
+    addEventListener('keydown', handler);
+    return () => removeEventListener('keydown', handler);
+  }, []);
   const close = async () => {
     if (server) leaving.current = true;
     await api('/close', {}).catch(() => {});

@@ -22,7 +22,7 @@ from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_im
                          difference_spot, has_copy_number, ignore_sigint,
                          rename_target, score_image, sha256_file)
 from .front import (DecisionScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank, check_stop,
-                    confirm, dim, error, info, outcome, progress, show, stopping, success, transient, warn)
+                    confirm, dim, error, info, outcome, progress, show, success, transient, warn)
 from .journal import Journal
 from .ui import truncate
 from .video import describe as describe_video
@@ -78,9 +78,19 @@ class RunContext:
         self.planned: dict[Path, Path] = {}   # dry runs: renames a real run would make
         self.dropping: set[Path] = set()      # dry runs: files a real run would remove
         self.renamed: dict[Path, Path] = {}   # real runs: renames made (old -> new), for --groups
+        self.now: dict[Path, Path | None] = {}   # real runs: what files became (None: removed), by first path
+        self._first: dict[Path, Path] = {}       # a renamed file's present path -> its first one
         self.stats: Stats | None = None   # totals of the whole session, saved with it
         self._last_save = 0.0
         self._pending = False     # a throttled save is still due
+
+    def became(self, path: Path, new: Path | None) -> None:
+        """Note a rename or removal (None). By the file's first path, because a kept
+        "a (1).png" takes the name of the "a.png" removed before it."""
+        first = self._first.pop(path, path)
+        self.now[first] = new
+        if new is not None:
+            self._first[new] = first
 
     def record(self, kind: str, path: Path, kept: Path | None = None, detail: str = "") -> None:
         if self.log is not None:
@@ -202,11 +212,13 @@ def execute_deletion(keep: Path, others: list[tuple[Path, int]], delete_mode: st
                 ctx.dropping.add(path)
             elif delete_mode == "trash":
                 send2trash(path)
+                ctx.became(path, None)
                 outcome("✗", "Trashed", "bad", rel(path))
                 ctx.record("TRASHED", path, keep, reason)
                 ctx.journal.removed(path, before, "trash", keep, kind, hard_link)
             elif delete_mode == "permanent":
                 path.unlink()
+                ctx.became(path, None)
                 outcome("✗", "Deleted", "bad", rel(path))
                 ctx.record("DELETED", path, keep, reason)
                 ctx.journal.removed(path, before, "permanent", keep, kind, hard_link)
@@ -263,6 +275,7 @@ def rename_kept(keep: Path, group_paths: list[Path], delete_mode: str, stats: St
     ctx.record("RENAMED", keep, detail=f"new name {target}")
     ctx.journal.renamed(keep, target, "copy_number")
     ctx.renamed[keep] = target
+    ctx.became(keep, target)
     stats.renamed += 1
     return target
 
@@ -603,6 +616,7 @@ class Group:
     rename: bool = True           # strip "(1)" from the kept file's name
     decision: str | None = None   # 'automatic' or 'user', for the log
     undo: dict | None = None      # dry runs: the group before its decision, to decide again
+    failed: int = 0               # failures of attempts that removed nothing, in the totals until it is done
 
     @property
     def worst(self) -> int:
@@ -629,7 +643,7 @@ class Group:
             "images": [_image_to_dict(m) for m in self.images],
             "diffs": self.diffs, "limit": self.limit, "borderline_above": self.borderline_above,
             "status": self.status, "kept": self.kept, "removed": self.removed, "rename": self.rename,
-            "decision": self.decision, "undo": undo,
+            "decision": self.decision, "undo": undo, "failed": self.failed,
         }
 
     @classmethod
@@ -640,7 +654,7 @@ class Group:
         return cls(images=[_image_from_dict(m) for m in data["images"]], diffs=list(data["diffs"]),
                    limit=data["limit"], borderline_above=data["borderline_above"], status=data["status"],
                    kept=data.get("kept"), removed=data.get("removed", 0), rename=data.get("rename", True),
-                   decision=data.get("decision"), undo=undo)
+                   decision=data.get("decision"), undo=undo, failed=data.get("failed", 0))
 
 
 def _image_to_dict(meta: dict) -> dict:
@@ -706,6 +720,7 @@ def _candidate_pairs(hashes: list[int], n_bits: int, max_dist: int) -> set[tuple
                 buckets[(h >> start) & mask].append(idx)
             for members in buckets.values():
                 for a in range(len(members)):
+                    check_stop()
                     for b in range(a + 1, len(members)):
                         pair = (members[a], members[b])
                         if pair in checked:
@@ -991,11 +1006,13 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
     group.decision = "automatic" if automatic else "user"
     if reason is None:
         reason = f"visual match (worst diff {group.worst}/{group.limit}), {_how(automatic, keep_index)}"
+    failed_before = stats.failed
     group.removed = execute_deletion(keep, others, config["delete_mode"], stats, "similar", rel, ctx, reason)
     if not group.removed and not dry:
         # Nothing could be removed: the group stays open, so a resumed session can
         # try again, and the kept file keeps its "(1)" while the copies are there.
         group.decision = None
+        group.failed += stats.failed - failed_before
         if group.status == "done":  # carrying out a dry run's decision
             group.status = "pending"
         warn("  Nothing was removed - the group stays open.")
@@ -1004,6 +1021,8 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
         group.images[keep_index]["path"] = rename_kept(keep, group.paths, config["delete_mode"], stats, rel, ctx)
     group.kept = keep_index
     group.status = "done"
+    stats.failed -= group.failed   # what couldn't be removed before is kept now, or was tried again
+    group.failed = 0
     if dry:
         added = {name: value - totals[name] for name, value in asdict(stats).items() if value != totals[name]}
         group.undo = {**before, "stats": added}
@@ -1343,9 +1362,11 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             ctx.save(groups, index)
             navigation = _handled_screen(group, position, rel, back=opened)
         elif group.status == "pending" and not needs_prompt:
-            if stopping():   # perhaps before the first save: don't lose the groups found
+            try:
+                check_stop()
+            except KeyboardInterrupt:   # perhaps before the first save: don't lose the groups found
                 ctx.save(groups, index)
-            check_stop()
+                raise
             show("group_line", group=group, position=position)
             show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")
             _resolve(group, 0, config, stats, rel, ctx, automatic=True)
@@ -1615,6 +1636,33 @@ def apply_dry_run(exact_groups: list[ExactGroup], groups: list[Group], config: d
     if skipped:
         stats.groups_skipped += sum(g.status != "ignored" for g in skipped)
         dim(f"\n{len(skipped)} group(s) skipped or marked as not duplicates in the dry run were left as they are.")
+
+
+def remaining_dry_run(data: dict, now: dict[Path, Path | None]) -> dict | None:
+    """A saved dry run without what a stopped carry-out already did (*now*:
+    RunContext.now), the other files by their present names; None if nothing is left."""
+    def present(entries: list[dict]) -> list[dict]:
+        found = [{**e, "path": now.get(e["path"], e["path"])} for e in entries]
+        return [e for e in found if e["path"] is not None]
+
+    exact_groups, groups = dry_run_from_session(data)
+    for group in exact_groups:
+        group.files = present(group.files)
+    for group in groups:
+        here = [i for i, m in enumerate(group.images) if now.get(m["path"], m["path"]) is not None]
+        if len(here) < len(group.images):   # partly carried out: no going back to the group as found
+            if group.kept is not None:
+                group.kept = here.index(group.kept) if group.kept in here else None
+            group.removed, group.undo = len(here) - 1, None
+        elif group.undo is not None:
+            group.undo["images"] = present(group.undo["images"])
+        group.diffs = [group.diffs[i] for i in here]
+        group.images = present(group.images)
+    exact_groups = [g for g in exact_groups if len(g.files) > 1]
+    groups = [g for g in groups if len(g.images) > 1 and (g.status != "done" or g.kept is not None)]
+    if not any(g.status == "done" for g in [*exact_groups, *groups]):
+        return None
+    return {**data, "exact_groups": [g.to_dict() for g in exact_groups], "groups": [g.to_dict() for g in groups]}
 
 
 def planned_changes(exact_groups: list[ExactGroup], groups: list[Group], rename: bool) -> tuple[int, int]:

@@ -6,13 +6,19 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.2] — 2026-12-13
+
 ### Fixed
 
 - **Quit now stops a run while it works**: during the analysis, while files are hashed or compared,
   and between two groups. Before, it only worked at a question, and the process had to be ended.
-  Groups already found are saved. Stopped before that, the summary says that the next run starts
-  over.
+  Groups already found are saved. Stopped before that, the next run starts over, and the summary
+  says so.
 - *Quit* also stops a media-optimizer started from keepbest's page.
+- **Carrying out a dry run, stopped halfway:** decisions about files that had already been renamed were
+  lost. The saved dry run now keeps exactly what is left to do.
+- A file that couldn't be removed at first no longer counts as failed once its group is resolved
+  another way.
 - A group that couldn't be removed without asking now opens when you pick it in the list of groups,
   so you can choose another file to keep. Before, keepbest tried it again without showing it.
 - The README's commands for Fedora Silverblue and Bluefin now run `pipx ensurepath`, so the later
@@ -150,7 +156,8 @@ a page in your browser; `--auto` runs in the terminal without questions.
   `pipx install "keepbest[jxl] @ git+https://github.com/sobakah/keepbest.git"`. Needs Python 3.9 or
   newer, and ffmpeg for remuxed videos.
 
-[Unreleased]: https://github.com/sobakah/keepbest/compare/1.2.1...HEAD
+[Unreleased]: https://github.com/sobakah/keepbest/compare/1.2.2...HEAD
+[1.2.2]: https://github.com/sobakah/keepbest/compare/1.2.1...1.2.2
 [1.2.1]: https://github.com/sobakah/keepbest/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/sobakah/keepbest/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/sobakah/keepbest/compare/1.0.2...1.1.0

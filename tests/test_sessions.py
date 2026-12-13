@@ -7,7 +7,7 @@ import pytest
 
 import pictures
 from conftest import asked, shown, summary
-from keepbest import front
+from keepbest import core_logic, front
 from keepbest import session as session_mod
 from keepbest.config import DEFAULT_CONFIG
 from keepbest.core_logic import (Group, RunContext, Stats, UserQuit, resume_review, review_groups,
@@ -197,6 +197,62 @@ def test_a_group_that_failed_without_asking_opens_from_the_overview(library):
     assert screens == ["DecisionScreen", "OverviewScreen", "DecisionScreen"]
     assert answers.asked[-1].group is clear and clear.status == "pending"
     assert ctx.stats.failed == 1
+
+
+def test_a_group_resolved_after_a_failure_no_longer_counts_as_failed(library, monkeypatch):
+    clear = real_groups(library, 1)[0]
+    keeper, other = clear.paths
+    ctx = review_context(library.path, dry=False)
+    trash = core_logic.send2trash
+
+    def refuse_one(path):
+        if path == other:
+            raise OSError("refused")
+        trash(path)
+    monkeypatch.setattr(core_logic, "send2trash", refuse_one)
+    config = {**DEFAULT_CONFIG, "delete_mode": "trash"}
+    core_logic._resolve(clear, 0, config, ctx.stats, str, ctx, automatic=True)
+    assert ctx.stats.failed == 1 and clear.is_open
+    clear = Group.from_dict(clear.to_dict())             # also after resuming
+    core_logic._resolve(clear, 1, config, ctx.stats, str, ctx, automatic=False)
+    assert ctx.stats.failed == 0 and clear.status == "done" and not keeper.exists()
+
+
+def test_groups_found_are_saved_when_the_run_stops_before_the_first(library):
+    """Quit can come at any moment: the flag is looked at once."""
+    class Quit(Scripted):
+        def check_stop(self):
+            raise KeyboardInterrupt
+    store = SessionStore(library.path)
+    ctx = review_context(library.path, dry=False, store=store)
+    front.use(Quit([]))
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            review_groups(real_groups(library, 2), {**DEFAULT_CONFIG, "delete_mode": "trash"}, "never",
+                          ctx.stats, str, ctx)
+    finally:
+        front.use(None)
+    assert len(store.load()["groups"]) == 2
+
+
+def test_what_is_left_of_a_dry_run(tmp_path):
+    """A kept "a (1).png" that took the name of the removed "a.png" is not paired with it again:
+    with the same size and time, the kept file would be taken for its own copy."""
+    a1, a, b, small, gone = (tmp_path / n for n in ("a (1).png", "a.png", "b.png", "b small.png", "b tiny.png"))
+    ctx = review_context(tmp_path, dry=False)
+    ctx.became(a, None)
+    ctx.became(a1, a)
+    ctx.became(gone, None)
+    first = group(5, status="done", images=[{**FIELDS, "path": a1}, {**FIELDS, "path": a}])
+    second = group(7, 9, status="done", images=[{**FIELDS, "path": p} for p in (gone, b, small)])
+    first.kept, second.kept = 0, 1
+    later = core_logic.ExactGroup([{"path": a1, "size": 1, "mtime_ns": 1}, {"path": small, "size": 1, "mtime_ns": 1}])
+    data = {"groups": [first.to_dict(), second.to_dict()], "exact_groups": [later.to_dict()], "scanned": 5}
+    exact_groups, groups = core_logic.dry_run_from_session(core_logic.remaining_dry_run(data, ctx.now))
+    assert [g.paths for g in exact_groups] == [[a, small]]
+    assert [(g.paths, g.kept, g.diffs) for g in groups] == [([b, small], 0, [7, 9])]
+    ctx.became(small, None)
+    assert core_logic.remaining_dry_run(data, ctx.now) is None
 
 
 def test_statistics_continue_from_the_session():

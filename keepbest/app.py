@@ -14,7 +14,7 @@ from . import container, handoff, running
 from .config import NAME, __version__
 from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_from_session,
                         apply_dry_run, find_exact_duplicates, find_remuxes, find_similar_images,
-                        dry_run_from_session, planned_changes,
+                        dry_run_from_session, planned_changes, remaining_dry_run,
                         resolve_limit, resume_review)
 from .front import (AfterDryRunScreen, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen, Note,
                     SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
@@ -854,6 +854,18 @@ def _summary_text(stats: Stats) -> str:
             f"{stats.groups_skipped} skipped, {stats.groups_ignored} marked not duplicates, {stats.failed} failed")
 
 
+def _keep_the_rest(store: SessionStore | None, ctx: RunContext) -> None:
+    """Carrying out a dry run stopped early: its saved copy keeps what is left to do."""
+    saved = store.load() if store is not None and ctx.now else None
+    if saved is None:
+        return
+    rest = remaining_dry_run(saved, ctx.now)
+    if rest is None:
+        store.delete()
+    else:
+        store.save(rest)
+
+
 def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
              store: SessionStore | None, resume: dict | None = None,
              from_dry: DryRun | None = None, open_overview: bool = False) -> tuple[Stats, bool, DryRun | None]:
@@ -971,6 +983,8 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
         return stats, True, None
     except KeyboardInterrupt:
         ctx.flush()
+        if applying:
+            _keep_the_rest(store, ctx)
         journal.end(130, interrupted=True)
         action_log.end(f"interrupted · {_summary_text(stats)}")
         note = None
@@ -979,13 +993,15 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
         elif applying and store is not None and store.load() is not None:
             note = ("The saved dry run is still there - carry it out again to finish; "
                     "files already handled are skipped.")
-        elif fresh and ctx.groups is None:
-            note = "Stopped before all groups were found: there is nothing to resume, the next run starts over."
+        elif fresh:
+            note = "Stopped early, and there is nothing to resume: the next run starts over."
         blank()
         show_summary(stats, config["delete_mode"], action_log, note, totals_note)
         raise
     except Exception:  # the page stays to show it, so the run must not look unfinished
         ctx.flush()
+        if applying:
+            _keep_the_rest(store, ctx)
         journal.end(1, interrupted=False)
         action_log.end(f"stopped on an error · {_summary_text(stats)}")
         raise
@@ -1216,6 +1232,7 @@ OPTIMIZER_BANNER = "Next · media-optimizer"
 
 
 def run_optimizer(target: Path, settings: dict, freed: int = 0) -> None:
+    check_stop()
     banner(OPTIMIZER_BANNER)  # a step of its own on the page, as keepbest's stages
     info(f"Starting media-optimizer on {target}.")
     if not settings["recursive"]:

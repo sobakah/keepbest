@@ -183,7 +183,7 @@ class SessionStore:
         return None
 
     def save(self, data: dict) -> None:
-        payload = {"version": SESSION_VERSION, "target": str(self.target), **data,
+        payload = {**data, "version": SESSION_VERSION, "target": str(self.target),
                    "updated": datetime.now().isoformat(timespec="seconds")}
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)

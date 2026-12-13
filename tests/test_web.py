@@ -913,6 +913,32 @@ def test_quit_also_stops_media_optimizer(library, cli_page, fake_command, tmp_pa
     assert proc.wait(timeout=20) == 130
 
 
+def test_a_carry_out_that_was_quit_goes_on_where_it_stopped(library, serve, run_cli, monkeypatch):
+    """Also for a file Stage 1 had renamed by then: the groups after it know it by its old name."""
+    from keepbest import core_logic
+    library.photo("b (1).png", 1, size=(640, 480))
+    library.copy_of("b (1).png", "b (2).png")
+    library.variant("b (1).png", "b small.jpg", change=pictures.downscaled)
+    assert run_cli(library.path, "--dry-run", keys=["", "", ""]).returncode == 0
+    pages, delete = [], core_logic.execute_deletion
+
+    def quit_first(*args, **kwargs):
+        if pages:
+            pages.pop().post("/api/quit")
+        return delete(*args, **kwargs)
+    monkeypatch.setattr(core_logic, "execute_deletion", quit_first)
+    page, result = serve(library.path)
+    pages.append(page)
+    page.walk("a", True)
+    while page.get("/api/state")["finished"] is None:
+        time.sleep(0.02)
+    assert "still there" in page.events("summary")[0]["note"]
+    assert finish(page, result) == 130 and library.files() == ["b small.jpg", "b.png"]
+    page, result = serve(library.path)
+    page.walk("a", True, "q")
+    assert finish(page, result) == 0 and library.files() == ["b.png"]
+
+
 # --- one keepbest per folder ------------------------------------------------------------------
 def _other_keepbest(tmp_path, folder, pid, address=None):
     registry = tmp_path / "state" / "running"

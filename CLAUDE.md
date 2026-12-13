@@ -212,6 +212,8 @@ found.
 - Stage 1 renames are mapped into later groups. In a dry run, `ctx.planned` (renames) and
   `ctx.dropping` (files removed) make stages 2 and 3 rank and count like a real run;
   `replay_dry_run` rebuilds both on resume.
+- A carry-out stopped early saves what is left (`remaining_dry_run`), by what each file became
+  (`ctx.became`, called at every removal and rename): a kept file can have the name of a removed one.
 - A dry run resumes as a dry run. Settings that decided a session's groups are locked; a stricter
   strictness works without a scan (`tighten_groups`), a looser one can't.
 

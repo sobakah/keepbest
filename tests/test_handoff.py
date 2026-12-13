@@ -3,6 +3,7 @@ takes over keepbest's tab and leads back, and its results are shown next to
 keepbest's numbers."""
 
 import re
+import time
 
 import pytest
 
@@ -314,3 +315,19 @@ def test_the_summary_of_a_preview_and_of_a_stopped_run():
     alone = handoff.summary(RESULTS)
     assert alone["together"] is None and "Freed together" not in dict(alone["tiles"]), "keepbest freed nothing"
     assert handoff.summary(None) is None
+
+
+def test_quit_while_media_optimizer_is_being_started_stops_it(optimizer, tmp_path):
+    from keepbest import front, handoff
+    from test_front import Scripted
+
+    class Quit(Scripted):
+        stopping = True                       # set before there was a child to interrupt
+    optimizer(script="exec sleep 20")
+    front.use(Quit([]))
+    began = time.monotonic()
+    try:
+        assert handoff.run(tmp_path, lambda line: None, "http://127.0.0.1:1/") != 0
+    finally:
+        front.use(None)
+    assert time.monotonic() - began < 10
