@@ -46,6 +46,8 @@ Silverblue, Bluefin and other image-based systems* under its installation.
   release is fixed with a new version.
 - **Commit messages**: English; a subject of at most 72 characters saying what changed; a body
   wrapped at 72 saying why and what was verified. Written directly, no draft files.
+  How commits are cut, and how long a body is: [docs/COMMITS.md](docs/COMMITS.md); read it before
+  committing.
 - **Before pushing**, check the diff for personal data: the owner's name, home paths, file and
   folder names or contents from the owner's libraries, details of the owner's machine. Those
   belong in `CLAUDE.local.md`.
@@ -127,7 +129,8 @@ keepbest/           The package; all imports inside are relative
   container.py, servermode.py   lyrembed's, unchanged
   viewer.py, desktop.py, migrate.py   Comparison apps, app-menu entry, the old name's folders
   static/           The page
-docs/               COMPARING, CONFIGURATION, INTERFACES, SERVER (for users), DOCUMENTATION (how to write)
+docs/               COMPARING, CONFIGURATION, INTERFACES, SERVER (for users), DOCUMENTATION (how to write),
+                    COMMITS (how to write commits)
 tests/              See Testing
 ```
 
