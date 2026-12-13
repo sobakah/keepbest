@@ -55,10 +55,13 @@ keepbest runs on the host. The image has Python, git and ffmpeg; only pipx is mi
 ```bash
 curl -LO https://github.com/pypa/pipx/releases/latest/download/pipx.pyz
 python3 pipx.pyz install pipx && rm pipx.pyz
+~/.local/bin/pipx ensurepath
 ~/.local/bin/pipx install git+https://github.com/sobakah/keepbest.git
 ```
 
-**JPEG XL**: the image has no compiler. If `pipx inject` fails because of that, build the plugin once in a toolbox:
+Open a new terminal afterwards, so that `pipx` and `keepbest` are found.
+
+**JPEG XL**: the image has no compiler. If `pipx inject` fails because of that, build the plugin once in a toolbox. The commands are for Fedora-based images; on others, use a toolbox or distrobox with the host's release and its package manager:
 
 ```bash
 toolbox create --distro fedora --release "$(rpm -E %fedora)" keepbest-build

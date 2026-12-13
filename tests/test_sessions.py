@@ -173,6 +173,32 @@ def test_groups_passed_over_before_a_resume_are_not_called_skipped(library):
     assert library.files() == ["a.png", "b.png", "c.png"]
 
 
+def test_a_group_that_failed_without_asking_opens_from_the_overview(library):
+    """Picked from the overview, it shows its screen instead of failing again out of sight."""
+    locked = library / "locked"
+    locked.mkdir()
+    keeper, copy = library.photo("a.png", 1), library.photo("locked/a copy.png", 2)
+    clear = group(5, images=[{**FIELDS, **meta(keeper)}, {**FIELDS, **meta(copy)}])
+    asked_about = real_groups(library, 2)[1]
+    asked_about.diffs = [None, 18]                       # above 0.8 of the limit: borderline
+    groups = [clear, asked_about]
+    answers = Scripted(["", "1", "q"])                   # decide b, open group 1 from the overview
+    front.use(answers)
+    ctx = review_context(library.path, dry=False)
+    ctx.groups = groups
+    locked.chmod(0o555)
+    try:
+        with pytest.raises(UserQuit):
+            review_groups(groups, {**DEFAULT_CONFIG, "delete_mode": "trash"}, "uncertain", ctx.stats, str, ctx)
+    finally:
+        locked.chmod(0o755)
+        front.use(None)
+    screens = [type(s).__name__ for s in answers.asked]
+    assert screens == ["DecisionScreen", "OverviewScreen", "DecisionScreen"]
+    assert answers.asked[-1].group is clear and clear.status == "pending"
+    assert ctx.stats.failed == 1
+
+
 def test_statistics_continue_from_the_session():
     stats = stats_from_session({"stats": {"scanned": 51, "exact_deleted": 1, "similar_deleted": 7}}, 0)
     assert (stats.scanned, stats.exact_deleted, stats.similar_deleted) == (51, 1, 7)

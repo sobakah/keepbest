@@ -4,6 +4,15 @@ All notable changes to keepbest are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A group that couldn't be removed without asking now opens when you pick it in the list of groups,
+  so you can choose another file to keep. Before, keepbest tried it again without showing it.
+- The README's commands for Fedora Silverblue and Bluefin now run `pipx ensurepath`, so the later
+  `pipx` commands are found, and say that they are for Fedora-based images.
+
 ## [1.2.1] — 2026-12-12
 
 ### Fixed

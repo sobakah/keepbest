@@ -169,7 +169,8 @@ found.
 - Before resuming or carrying out, every file is checked against the disk (size and mtime); changed
   or missing files are left alone.
 - When nothing of a group could be removed, there is no rename, and in a real run the group stays
-  open. `review_groups` tries it only once without asking (`tried`), or the run never ends.
+  open. `review_groups` tries it only once without asking (`tried`), or the run never ends;
+  reached again (overview, back), it gets its decision screen.
 - Copy numbers "(n)" are removed only when another file of the group shares the base name
   (`Holiday (12).jpg` stays), never over an existing file.
 

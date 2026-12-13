@@ -1313,7 +1313,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
         group = groups[index]
         position = f"{index + 1}/{total}"
         needs_prompt = (confirm_mode == "always" or (confirm_mode == "uncertain" and group.borderline)
-                        or index in reopened)
+                        or index in reopened or index in tried)   # failed without asking: ask now
 
         if not group.is_open:
             if not revisit:
