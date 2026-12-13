@@ -804,6 +804,115 @@ def test_web_and_auto_dont_go_together(library, run_cli):
     assert result.returncode == 2 and "--web and --auto" in result.stderr
 
 
+# --- Quit while keepbest works ------------------------------------------------------------------
+def quit_during(page, label):
+    """Press Quit while the counter *label* runs; the run's summary once it has stopped."""
+    deadline = time.monotonic() + 20
+    while not any(e["label"] == label and e["running"] for e in page.events("progress")):
+        assert time.monotonic() < deadline, f"{label!r} never ran"
+        time.sleep(0.02)
+    page.post("/api/quit")
+    pressed = time.monotonic()
+    while page.get("/api/state")["finished"] is None:
+        assert time.monotonic() - pressed < 5, "Quit didn't stop the run"
+        time.sleep(0.02)
+    state = page.get("/api/state")
+    assert state["finished"] == 130 and state["stopping"] and state["question"] is None
+    (summary,) = page.events("summary")
+    return summary
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a named pipe")
+def test_quit_stops_the_analysis(library, serve):
+    """Also while a worker is busy with one picture: here one that never ends."""
+    visual_pair(library)
+    stuck = library.path / "stuck.png"
+    os.mkfifo(stuck)
+    page, result = serve(library.path)
+    page.walk("")
+    try:
+        summary = quit_during(page, "Analyzing images")
+    finally:
+        for _ in range(100):   # let the worker go
+            try:
+                os.close(os.open(stuck, os.O_WRONLY | os.O_NONBLOCK))
+                break
+            except OSError:
+                time.sleep(0.05)
+    assert "nothing to resume" in summary["note"]
+    assert finish(page, result) == 130
+    assert library.files() == ["a small.jpg", "a.png"]
+
+
+def test_quit_stops_the_hashing_within_a_file(library, serve, monkeypatch):
+    from keepbest import core_logic
+
+    def endless(path, check):
+        while True:
+            check()
+            time.sleep(0.01)
+    monkeypatch.setattr(core_logic, "sha256_file", endless)
+    library.photo("a.png", 1)
+    library.copy_of("a.png", "b.png")
+    page, result = serve(library.path)
+    page.walk("")
+    quit_during(page, "Hashing same-size files")
+    assert finish(page, result) == 130 and library.files() == ["a.png", "b.png"]
+
+
+def test_quit_stops_reading_videos(library, serve, fake_command):
+    fake_command("ffprobe", script="exec sleep 30")
+    fake_command("ffmpeg")
+    for name in ("a.mp4", "b.mkv"):
+        (library.path / name).write_bytes(name.encode())
+    page, result = serve(library.path)
+    page.walk("")
+    quit_during(page, "Reading video details")
+    assert finish(page, result) == 130
+
+
+def test_quit_between_groups_finishes_the_open_one_and_saves(library, serve, monkeypatch):
+    from keepbest import core_logic
+    for n, name in enumerate("abc"):
+        library.photo(f"{name}.png", n + 1, size=(640, 480))
+        library.variant(f"{name}.png", f"{name} small.jpg", change=pictures.downscaled)
+    pages, resolve = [], core_logic._resolve
+
+    def quit_first(*args, **kwargs):
+        pages[0].post("/api/quit")
+        return resolve(*args, **kwargs)
+    monkeypatch.setattr(core_logic, "_resolve", quit_first)
+    page, result = serve(library.path, confirm="never")
+    pages.append(page)
+    page.walk("")
+    while page.get("/api/state")["finished"] is None:
+        time.sleep(0.02)
+    (summary,) = page.events("summary")
+    assert "Progress saved" in summary["note"]
+    assert finish(page, result) == 130
+    assert library.files() == ["a.png", "b small.jpg", "b.png", "c small.jpg", "c.png"]
+    page, result = serve(library.path)
+    assert page.question()["panel"]["open"] == 2   # offered again
+    page.post("/api/quit")
+    assert finish(page, result) == 130
+
+
+def test_quit_also_stops_media_optimizer(library, cli_page, fake_command, tmp_path):
+    library.photo("a.png", 1)
+    library.copy_of("a.png", "a copy.png")
+    got = tmp_path / "got-int"
+    fake_command("media-optimizer", script=f"trap 'echo INT > \"{got}\"; exit 130' INT\necho started\nsleep 20 & wait")
+    page, proc = cli_page(library.path)
+    page.walk("", "m")
+    tool_event(page, running=True)
+    page.post("/api/quit")
+    assert tool_event(page, timeout=5)["code"] == 130 and got.read_text().strip() == "INT"
+    while page.get("/api/state")["finished"] is None:
+        time.sleep(0.02)
+    page.post("/api/close")
+    assert proc.wait(timeout=20) == 130
+
+
 # --- one keepbest per folder ------------------------------------------------------------------
 def _other_keepbest(tmp_path, folder, pid, address=None):
     registry = tmp_path / "state" / "running"

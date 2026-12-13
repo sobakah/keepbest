@@ -106,8 +106,8 @@ def cookie_name(port: int) -> str:
 
 
 class Cancelled(KeyboardInterrupt):
-    """The page was closed, or quit, while the flow waited for an answer: the
-    flow stops as on Ctrl+C at that question (progress saved, summary)."""
+    """The page was closed while the flow waited for an answer, or quit at any
+    time: the flow stops as on Ctrl+C (progress saved, summary)."""
 
 
 class Restart(Cancelled):
@@ -319,6 +319,7 @@ class _Counter:
         return self
 
     def advance(self, amount: int = 1) -> None:
+        self._web.check_stop()
         self.event["done"] += amount
         now = time.monotonic()
         if now - self._last >= PROGRESS_INTERVAL or self.event["done"] >= self.event["total"]:
@@ -366,6 +367,7 @@ class WebFront(Front):
         self._next_question = 0
         self.finished: int | None = None
         self.gone = False
+        self._quit = False              # Quit on the page: the flow stops at its next safe point
         self.boot = secrets.token_urlsafe(6)  # a new one after an update: the page loads itself again
         self.update: dict | None = None       # a newer keepbest (offer_update)
         self._update_commands: list | None = None
@@ -471,6 +473,14 @@ class WebFront(Front):
     def transient(self, text: str):
         return _Status(self, text)
 
+    @property
+    def stopping(self) -> bool:
+        return self._quit
+
+    def check_stop(self) -> None:
+        if self._quit:
+            raise Cancelled()
+
     # questions
     # a newer keepbest
     def offer_update(self, version: str, how: selfupdate.Install) -> None:
@@ -529,7 +539,7 @@ class WebFront(Front):
 
     def _ask(self, kind: str, payload: dict, screen=None) -> object:
         with self._cond:
-            if self.gone:
+            if self.gone or self._quit:
                 raise Cancelled()
             self._next_question += 1
             qid = self._next_question
@@ -680,6 +690,18 @@ class WebFront(Front):
             self._cond.notify_all()
             return True
 
+    def quit(self) -> None:
+        """Quit on the page: stop at the open question, or else the running work at
+        its next safe point (check_stop), media-optimizer included."""
+        with self._cond:
+            if self.finished is not None:
+                return
+            self._quit = True
+            self._bump()
+        if not self.cancel():
+            from . import handoff
+            handoff.interrupt()
+
     def page_gone(self) -> None:
         """Nobody can answer any more: the open question and every later one stop the flow."""
         with self._cond:
@@ -699,7 +721,7 @@ class WebFront(Front):
                       "trash": self._update_ready()} if self.mode is not None else None
             return {"rev": self._rev, "events": [e for e in self.events if e["rev"] > since],
                     "question": self.question, "finished": self.finished, "boot": self.boot, "update": update,
-                    "server": server}
+                    "server": server, "stopping": self._quit}
 
     # the trash (server mode)
     def trash(self) -> dict:
@@ -1123,8 +1145,7 @@ class _Handler(BaseHTTPRequestHandler):
             web.start_update()
             return {"ok": True}
         if method == "POST" and path == "/api/quit":
-            if web.finished is None and not web.cancel():
-                raise ApiError(409, f"{NAME} is busy; it stops at its next question.")
+            web.quit()
             return {"ok": True}
         if method == "POST" and path in ("/api/ping", "/api/closing", "/api/close"):
             return {"ok": True}
@@ -1197,7 +1218,7 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
             code = _exit_code(exc)
         except Cancelled:
             code = 130
-            announce("Stopped at the open question. Saved progress is kept.")
+            announce("Stopped on the page.")
         except KeyboardInterrupt:  # Ctrl+C or the container's stop: no waiting for Start again
             code, interrupted = 130, True
             announce("\nProgram aborted by user.")
@@ -1277,7 +1298,8 @@ def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: b
             code, restart = 0, True
         except Cancelled:
             code = 130
-            announce("The page was closed: stopped at the open question. Saved progress is kept.")
+            announce("Stopped on the page." if web.stopping else
+                     "The page was closed: stopped at the open question. Saved progress is kept.")
         except KeyboardInterrupt:  # Ctrl+C or a SIGTERM here, not on the page
             code, interrupted = 130, True
             announce("\nProgram aborted by user.")

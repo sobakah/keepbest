@@ -228,6 +228,10 @@ found.
   threads.
 - A closed page stops the flow at its next question with `web.Cancelled`, a `KeyboardInterrupt`, so
   progress is saved. Work in progress is never cut off.
+- **Quit stops running work too**, by `front.check_stop()` raising `Cancelled`, never by a signal,
+  which could hit between removing a file and recording it. New long work calls it (a counter's
+  `advance` does; waiting for threads or processes goes through `_finished`). Files are never
+  changed inside a `progress`.
 - Ctrl+C or SIGTERM in the terminal ends keepbest after `INTERRUPT_GRACE`, also when the tab stays
   open.
 - Answers are screen keys, checked against `screen_keys()`.

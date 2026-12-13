@@ -98,7 +98,7 @@ Buttons have keyboard shortcuts: the bold letter in their label.
 
 **Over SSH**, keepbest prints the page's address and how to forward its port.
 
-**Stopping**: closing the page stops keepbest at its next question. Open the same folder again to go on. Settings that decided the groups are locked then, until you choose **Start over**.
+**Stopping**: *Quit* stops keepbest at any time, closing the page at its next question. Open the same folder again to go on. Once the groups are found they are saved; stopped before that, the analysis starts over. Settings that decided the groups are locked then, until you choose **Start over**.
 
 **Dry runs** change no pictures. A finished one is saved, and you can look at it again, change decisions and carry it out later. Files that changed in the meantime are left alone. Started with `--dry-run`, keepbest can't remove anything: start it again without the option to carry the dry run out.
 

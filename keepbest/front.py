@@ -38,12 +38,22 @@ class Front:
         raise NotImplementedError
 
     def progress(self, label: str, total: int):
-        """Context manager with advance(): a counter for long work."""
+        """Context manager with advance(): a counter for long work. advance()
+        may raise as check_stop does, so files are never changed inside one."""
         raise NotImplementedError
 
     def transient(self, text: str):
         """Context manager: a status line while short work runs."""
         raise NotImplementedError
+
+    @property
+    def stopping(self) -> bool:
+        """Whether the run was asked to stop (Quit on the page)."""
+        return False
+
+    def check_stop(self) -> None:
+        """Raise a KeyboardInterrupt when the run was asked to stop. Long work calls
+        it where it can end safely: never between changing a file and recording that."""
 
 
 _front: Front | None = None
@@ -130,6 +140,14 @@ def progress(label: str, total: int):
 
 def transient(text: str):
     return current().transient(text)
+
+
+def stopping() -> bool:
+    return current().stopping
+
+
+def check_stop() -> None:
+    current().check_stop()
 
 
 # --- screens -------------------------------------------------------------------

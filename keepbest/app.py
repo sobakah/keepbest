@@ -17,8 +17,8 @@ from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_f
                         dry_run_from_session, planned_changes,
                         resolve_limit, resume_review)
 from .front import (AfterDryRunScreen, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen, Note,
-                    SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, confirm, error, exit_script,
-                    info, page_address, show, success, transient, warn)
+                    SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
+                    error, exit_script, info, page_address, show, success, transient, warn)
 from .image_utils import IMAGE_EXTENSIONS, STRICTNESS_PRESETS
 from .video import VIDEO_EXTENSIONS, is_video
 from .video import tools_available as video_tools_available
@@ -75,6 +75,7 @@ def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: b
     extensions = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS if videos else IMAGE_EXTENSIONS
     found: list[Path] = []
     for root, dirs, files in os.walk(base_dir, followlinks=False):
+        check_stop()
         dirs[:] = sorted(d for d in dirs if not d.startswith(".")) if recursive else []
         root_path = Path(root)
         rel = root_path.relative_to(base_dir).as_posix()
@@ -978,6 +979,8 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
         elif applying and store is not None and store.load() is not None:
             note = ("The saved dry run is still there - carry it out again to finish; "
                     "files already handled are skipped.")
+        elif fresh and ctx.groups is None:
+            note = "Stopped before all groups were found: there is nothing to resume, the next run starts over."
         blank()
         show_summary(stats, config["delete_mode"], action_log, note, totals_note)
         raise

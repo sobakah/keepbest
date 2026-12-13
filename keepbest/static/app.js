@@ -377,7 +377,7 @@ function Item({ event }) {
         ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span><span>${event.label}…</span>
             <span class="bar"><span style=${{ width: `${event.total ? (100 * event.done) / event.total : 100}%` }}></span></span>
             <span class="mono small">${event.done}/${event.total}</span></div>`
-        : html`<p class="line k-dim">${event.label}: ${event.total} done</p>`;
+        : html`<p class="line k-dim">${event.label}: ${event.done < event.total ? `${event.done} of ${event.total}` : event.total} done</p>`;
     case 'status':
       return event.running ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span>${event.text}</div>` : null;
     case 'answer':
@@ -1024,6 +1024,7 @@ function App() {
   const [events, setEvents] = useState([]);
   const [question, setQuestion] = useState(null);
   const [finished, setFinished] = useState(null);
+  const [stopping, setStopping] = useState(false);  // Quit was pressed, the running work ends
   const [error, setError] = useState('');
   const [closed, setClosed] = useState(false);
   const [folder, setFolder] = useState('');
@@ -1087,6 +1088,7 @@ function App() {
           setQuestion(state.question);
           if (state.question && state.question.screen === 'StartScreen') setFolder(state.question.targetShort);
           setFinished(state.finished);
+          setStopping(state.stopping);
           if (state.server && state.finished !== null) leaving.current = true;
           downSince = 0;
           setError('');
@@ -1152,14 +1154,14 @@ function App() {
     }
   };
   // Quitting is the flow's own "q" where the question offers it, so progress
-  // is saved as in the terminal; elsewhere it stops at the open question.
+  // is saved as in the terminal; elsewhere keepbest stops at once, or between two files.
   const quit = async () => {
     if (question && question.kind === 'screen' && question.keys.includes('q')) {
       if (server) leaving.current = true;
       answer(question.id, 'q');
       return;
     }
-    if (!confirm('Stop keepbest here? Saved progress is kept.')) return;
+    if (!confirm('Stop keepbest here? Groups already found are kept for next time; an unfinished analysis starts over.')) return;
     if (server) leaving.current = true;
     try { await api('/quit', {}); } catch (err) { leaving.current = false; setError(err.message); }
   };
@@ -1215,8 +1217,8 @@ function App() {
       <div class="topbar-end">
         ${server && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title="What went to the trash"
           onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">Trash</span></button>`}
-        ${finished === null && html`<button class="btn" title="Quit (key: q)" onClick=${quit}><${Icon} name="power" />
-          <span class="btn-text"><${Label} text="Quit" k="q" /></span></button>`}
+        ${finished === null && html`<button class="btn" title="Quit (key: q)" disabled=${stopping} onClick=${quit}><${Icon} name="power" />
+          <span class="btn-text">${stopping ? 'Stopping…' : html`<${Label} text="Quit" k="q" />`}</span></button>`}
         ${server && server.logout && html`<button class="btn" title="Log out of keepbest" onClick=${logout}>
           <${Icon} name="power" /><span class="btn-text">Log Out</span></button>`}
       </div>
@@ -1235,7 +1237,7 @@ function App() {
       ${finished !== null && !question && html`<section class="section status">
         <img class="status-icon" src="/static/icon.svg" alt="" />
         <h1>${finished === 0 ? 'keepbest has finished' : finished === 130 ? 'keepbest was stopped' : `keepbest ended with exit code ${finished}`}</h1>
-        <p class="muted">${finished === 0 ? 'Everything above is done.' : 'Saved progress is kept; start keepbest on the folder again to continue.'}
+        <p class="muted">${finished === 0 ? 'Everything above is done.' : 'Start keepbest on the folder again to go on.'}
           ${server && ' keepbest starts again in a moment, and this page with it.'}</p>
         <div class="row"><button class="btn btn-primary" onClick=${close}><${Icon} name=${server ? 'refresh' : 'check'} /> ${server ? 'Start again' : 'Close'}</button></div>
       </section>`}

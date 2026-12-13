@@ -8,6 +8,11 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Fixed
 
+- **Quit now stops a run while it works**: during the analysis, while files are hashed or compared,
+  and between two groups. Before, it only worked at a question, and the process had to be ended.
+  Groups already found are saved. Stopped before that, the summary says that the next run starts
+  over.
+- *Quit* also stops a media-optimizer started from keepbest's page.
 - A group that couldn't be removed without asking now opens when you pick it in the list of groups,
   so you can choose another file to keep. Before, keepbest tried it again without showing it.
 - The README's commands for Fedora Silverblue and Bluefin now run `pipx ensurepath`, so the later

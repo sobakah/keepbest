@@ -21,8 +21,8 @@ from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_im
                          aspect_ratio_close, coarse, coarse_apart, comparison_thumbnail,
                          difference_spot, has_copy_number, ignore_sigint,
                          rename_target, score_image, sha256_file)
-from .front import (DecisionScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank, confirm,
-                    dim, error, info, outcome, progress, show, success, transient, warn)
+from .front import (DecisionScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank, check_stop,
+                    confirm, dim, error, info, outcome, progress, show, stopping, success, transient, warn)
 from .journal import Journal
 from .ui import truncate
 from .video import describe as describe_video
@@ -34,6 +34,9 @@ from .video import tools_available as video_tools_available
 from .viewer import open_image_viewer
 
 log = logging.getLogger(__name__)
+
+CHUNK = 8             # pictures a worker process gets at once
+STOP_INTERVAL = 0.2   # seconds between two looks at whether the run was asked to stop
 
 
 class UserQuit(Exception):
@@ -362,7 +365,7 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel,
     with progress("Hashing same-size files", len(to_hash)) as bar:
         for f in to_hash:
             try:
-                by_hash[sha256_file(f)].append(f)
+                by_hash[sha256_file(f, check=check_stop)].append(f)
             except OSError as exc:
                 error(f"Cannot read {rel(f)}: {exc}")
             bar.advance()
@@ -390,6 +393,7 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel,
     if not groups:
         dim("No exact duplicates found.")
     for number, group in enumerate(groups, 1):
+        check_stop()
         remaining.append(_apply_exact(group, number, len(groups), config, stats, rel, ctx))
 
     return sorted(remaining), groups
@@ -427,8 +431,17 @@ def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, re
         return keep_index
 
 
+def _finished(futures):
+    """The futures' results in order. Waiting for one notices a stop on the page."""
+    for future in futures:
+        while not future.done():
+            check_stop()
+            concurrent.futures.wait([future], timeout=STOP_INTERVAL)
+        yield future.result()
+
+
 def _threaded(fn, items: list, workers: int, label: str) -> list:
-    """fn over items in threads, with a progress bar. On Ctrl+C or SIGTERM the
+    """fn over items in threads, with a progress bar. On Ctrl+C, SIGTERM or Quit the
     running ffprobe/ffmpeg are stopped and queued work is dropped, so the program
     ends at once instead of waiting until every file in progress is read to the end."""
     if not items:
@@ -437,7 +450,7 @@ def _threaded(fn, items: list, workers: int, label: str) -> list:
     results = []
     try:
         with progress(label, len(items)) as bar:
-            for result in pool.map(fn, items):
+            for result in _finished([pool.submit(fn, item) for item in items]):
                 results.append(result)
                 bar.advance()
     except BaseException:
@@ -518,6 +531,7 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
     remaining = [f for f in files if f not in in_groups]
     groups: list[ExactGroup] = []
     for number, members in enumerate(found, 1):
+        check_stop()
         # Only byte-identical tracks in the same order count as the same; otherwise
         # recommend a file that contains every track of the others, if there is one.
         covering = covering_copy(members)
@@ -727,12 +741,19 @@ def _safe_thumbnail(path: Path, size: int):
         return None
 
 
+def _chunk(fn, items: list, extra: tuple) -> list:
+    """fn over a few items in one worker process."""
+    return [fn(item, *extra) for item in items]
+
+
 def _parallel(executor, fn, items: list, label: str, *extra) -> list:
     results = []
     with progress(label, len(items)) as bar:
-        for result in executor.map(fn, items, *[[e] * len(items) for e in extra], chunksize=8):
-            results.append(result)
-            bar.advance()
+        for chunk in _finished([executor.submit(_chunk, fn, items[i:i + CHUNK], extra)
+                                for i in range(0, len(items), CHUNK)]):
+            for result in chunk:
+                results.append(result)
+                bar.advance()
     return results
 
 
@@ -1322,6 +1343,9 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             ctx.save(groups, index)
             navigation = _handled_screen(group, position, rel, back=opened)
         elif group.status == "pending" and not needs_prompt:
+            if stopping():   # perhaps before the first save: don't lose the groups found
+                ctx.save(groups, index)
+            check_stop()
             show("group_line", group=group, position=position)
             show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")
             _resolve(group, 0, config, stats, rel, ctx, automatic=True)
@@ -1548,6 +1572,7 @@ def _apply_all_exact(exact_groups: list[ExactGroup], config: dict, stats: Stats,
         if of_kind:
             banner(title)
         for number, group in enumerate(of_kind, 1):
+            check_stop()
             for f in group.files:  # Stage 1 may have renamed a file of a remux group
                 f["path"] = renamed.get(f["path"], f["path"])
             old_path = group.paths[0]
@@ -1580,6 +1605,7 @@ def apply_dry_run(exact_groups: list[ExactGroup], groups: list[Group], config: d
     if decided or skipped:
         banner("Stage 3 · Visually identical images")
     for number, group in enumerate(decided, 1):
+        check_stop()
         how = "automatic" if group.decision == "automatic" else "chosen by user"
         reason = f"visual match (worst diff {group.worst}/{group.limit}), {how} in the dry run"
         show("group_line", group=group, position=f"{number}/{len(decided)}")

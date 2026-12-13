@@ -27,7 +27,7 @@ keepbest FOLDER -r --no-browser
 | 0 | Done, or quit |
 | 1 | Some files could not be removed |
 | 2 | An unusable folder, config or option, or with `--auto` or `--groups` a folder another keepbest works on |
-| 130 | Stopped with Ctrl+C, or the page was closed at a question |
+| 130 | Stopped with Ctrl+C or *Quit* during the run, or the page was closed at a question |
 
 Without `--auto`, keepbest asks for another folder when one can't be used.
 

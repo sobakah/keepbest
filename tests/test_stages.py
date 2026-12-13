@@ -350,7 +350,7 @@ def test_a_file_that_vanishes_while_hashing_is_left_out(library, monkeypatch):
     library.copy_of("a.png", "c.png")
     real = core_logic.sha256_file
 
-    def hash_then_vanish(path):
+    def hash_then_vanish(path, check):
         digest = real(path)
         if path.name == "c.png":
             path.unlink()                                           # gone before the group is made
