@@ -366,6 +366,27 @@ The version lives only in `__version__` in `keepbest/config.py` (`pyproject.toml
 follow the release steps in the shared block above. Without a higher version, neither `pipx
 upgrade` nor the update check sees a change.
 
+### The image on the NAS
+
+keepbest also runs as a container on the owner's NAS (server mode), from the image `media-tools`
+(shared with media-optimizer). It is built by the `nas-services` repository, beside this one (its
+CLAUDE.md and `images/`), and the NAS doesn't update it by itself. So a release isn't finished
+with the GitHub release; after it:
+
+```bash
+cd ../nas-services
+images/build.sh media-tools   # from the highest release tags of the local checkouts
+podman run --rm localhost/media-tools keepbest --version   # must print the new version
+images/push.sh media-tools    # to the NAS's registry
+```
+
+Then tell the owner that the project `nas-services` needs a *Redeploy* in the NAS's Docker app:
+that step is the owner's. If the push fails (NAS off, login expired), say so; don't work around
+it. Never push an image built from an unreleased `main`, and never to a public registry: it holds
+the source. A release that changes server mode's options, environment variables, ports or what the
+image must contain also needs a change in `nas-services` (`deploy/compose.yaml`,
+`images/media-tools/`): name it to the owner instead of changing that repository.
+
 ## Gotchas
 
 - Printing a file name that isn't valid UTF-8 crashes on Python before 3.15 (check with
