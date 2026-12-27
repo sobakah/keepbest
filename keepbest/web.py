@@ -1200,16 +1200,16 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
     web.mode, web.optimizer_host = mode, optimizer_host
     server = _Server(web, "", mode=mode)
     threading.Thread(target=server.serve_forever, name=f"{NAME}-web", daemon=True).start()
-    names = mode.addresses()
-    announce(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
-    login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
-             else f"{NAME}'s own password")
-    announce(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
-    announce(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
-    sys.stdout.flush()
     code = 130
     interrupted = False
-    try:
+    try:   # from here on: the stop can come as soon as the address is printed
+        names = mode.addresses()
+        announce(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
+        login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
+                 else f"{NAME}'s own password")
+        announce(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
+        announce(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+        sys.stdout.flush()
         while not server.visited.wait(0.5):
             pass
         front_mod.use(web)

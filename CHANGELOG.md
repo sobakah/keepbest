@@ -24,6 +24,7 @@ All notable changes to keepbest are documented here. The format follows
   such as Enter starting the scan.
 - **Server mode:** a folder typed in quotes could lead outside `--root`, if keepbest was started from a
   folder inside it.
+- **Server mode:** stopped just as it starts, keepbest ends without an error message.
 - A config file that isn't UTF-8, and a path such as `~name/Pictures` without a user of that name, are
   reported instead of ending keepbest with an error.
 - **Black-and-white scans, GIFs and PNGs with a colour palette** match their copies more reliably, and

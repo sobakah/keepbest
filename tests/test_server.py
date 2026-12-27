@@ -263,6 +263,12 @@ def test_server_mode_stops_on_sigint_even_when_started_with_it_ignored(share, tm
             proc.wait()
 
 
+def test_server_mode_stopped_while_it_prints_its_address(share):
+    def stopped(message):
+        raise KeyboardInterrupt
+    assert web.serve_network(lambda: 0, _mode(share), announce=stopped, echo=False) == 130
+
+
 def test_server_mode_ends_at_once_when_stopped_in_the_flow(share):
     # A container's stop (SIGINT) ended the flow, then keepbest waited for
     # "Start again" until the container was killed.
