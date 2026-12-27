@@ -37,6 +37,18 @@ def test_small_edits_do_not_match(library, seed):
         assert diff(original, edited) > LIMIT, change.__name__
 
 
+@pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")   # pytest undoes keepbest's filter
+def test_pictures_of_a_200_megapixel_camera_are_read(library):
+    Image.new("1", (16320, 12240), 1).save(library / "big.png")
+    meta = analyze_image(library / "big.png", 8, {})
+    assert meta.get("error") is None and meta["resolution"] == 16320 * 12240
+
+
+def test_a_picture_that_would_fill_the_memory_is_refused(library):
+    Image.new("1", (20000, 20000), 1).save(library / "bomb.png")
+    assert "DecompressionBomb" in analyze_image(library / "bomb.png", 8, {})["error"]
+
+
 def test_unrelated_pictures_do_not_match(library):
     assert diff(library.photo("a.png", 1), library.photo("b.png", 2)) > 100
 

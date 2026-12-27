@@ -145,6 +145,7 @@ keepbest can run on a NAS that holds your pictures, so you can open its page fro
 - An enlarged copy counts as the better one, because its resolution is higher.
 - A very small watermark on a very large picture can be missed. [Adjusting the comparison](docs/COMPARING.md#adjusting-the-comparison) helps.
 - A video that was converted again isn't recognised as a copy.
+- Pictures with more than 300 megapixels are skipped, and named.
 - Thousands of similar-looking pictures can need several GB of memory.
 - The home folder itself and system folders are refused, and so is a folder another keepbest is working on. Hidden folders are skipped.
 - macOS and Windows are untested.

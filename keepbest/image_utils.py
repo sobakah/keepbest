@@ -8,6 +8,7 @@ import math
 import re
 import signal
 import threading
+import warnings
 from typing import NamedTuple
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
@@ -25,6 +26,12 @@ try:
     JXL_SUPPORTED = True
 except ImportError:
     JXL_SUPPORTED = False
+
+# Pillow refuses pictures with more than twice this, as a small file can unpack to many
+# GB, and by default warns from 89 megapixels. Phone cameras take 200, and stitched
+# panoramas more: up to 300 are read.
+Image.MAX_IMAGE_PIXELS = 150_000_000
+warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
 
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.jxl',
                     '.bmp', '.tif', '.tiff'}

@@ -29,6 +29,8 @@ All notable changes to keepbest are documented here. The format follows
   their previews are smoother.
 - **A picture that takes too much memory or crashes the picture library** is skipped and named. Before,
   it ended the whole run.
+- **Pictures of up to 300 megapixels** are compared. Before, those with more than 179 were skipped,
+  such as photos from phones with 200 megapixels.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.
