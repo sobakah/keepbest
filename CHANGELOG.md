@@ -8,6 +8,9 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Fixed
 
+- **White pictures on a transparent background**, such as icons and logos, no longer count as
+  duplicates of each other. keepbest compared them on white, where they all look the same, and could
+  remove different ones without a question.
 - **File and folder names with digits like `²` or `①`** no longer end keepbest with an error when it
   looks for pictures.
 - **A picture you change while keepbest asks about it** is left alone. Before, keepbest removed the

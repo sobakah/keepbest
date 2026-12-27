@@ -36,6 +36,7 @@ Some files are special:
 - Pictures whose shape differs by more than 2% are never compared.
 - Animated pictures take part only in stage 1.
 - Files that hold several pictures (MPO from some cameras, TIFF with several pages) are compared by their first one. They may be kept, but are never removed for another file.
+- Of transparent pictures, the shape counts too: two white icons on a transparent background are different pictures. A transparent picture still matches its copy on white, such as a JPEG, unless nothing of it can be seen there.
 - Greyscale pictures with 16 bits are compared on one brightness scale. A dark one matches its 8-bit copy, but not a brighter version of itself.
 
 ## Which copy is kept

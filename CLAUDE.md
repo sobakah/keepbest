@@ -192,6 +192,8 @@ found.
 - **Greyscale with more than 8 bits is never scaled per file**: `pixel_difference` brings both
   pictures to one scale. Scaled each on its own, a brighter version would match. `_to_8_bit` is
   only for the fingerprint.
+- Pictures are compared flattened onto white, and their transparency as a fourth channel
+  (`_shapes_count`), or white icons all match. Colours hidden under transparent pixels never count.
 - `find_groups` settles clusters in threads: results must not depend on timing. `stop` ends every
   thread at its next comparison.
 

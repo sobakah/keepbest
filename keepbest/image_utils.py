@@ -1,4 +1,6 @@
 """Image loading, hashing and pixel-level comparison. Depends only on Pillow."""
+from __future__ import annotations
+
 import hashlib
 import importlib
 import io
@@ -6,6 +8,7 @@ import math
 import re
 import signal
 import threading
+from typing import NamedTuple
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
@@ -134,7 +137,8 @@ _ANIMATION_FORMATS = {"GIF", "PNG", "WEBP", "AVIF", "JXL"}
 
 def _normalize(img, max_side):
     """Return an RGB image, orientation-corrected, colour-managed, with transparency
-    flattened, downscaled so its longest side is at most `max_side`."""
+    flattened onto white, downscaled so its longest side is at most `max_side`; and its
+    transparency as an "L" image of the same size (None without any)."""
     if img.format in ("JPEG", "MPO"):
         img.draft("RGB", (max_side, max_side))  # fast DCT-domain downscaling
     icc = img.info.get("icc_profile")
@@ -147,8 +151,12 @@ def _normalize(img, max_side):
 
     # Flatten transparency onto white; otherwise hidden RGB values under transparent
     # pixels (often black) decide the comparison.
+    alpha = None
     if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
         rgba = img.convert("RGBA")
+        alpha = rgba.getchannel("A")
+        if alpha.getextrema()[0] == 255:
+            alpha = None
         img = Image.alpha_composite(Image.new("RGBA", rgba.size, (255, 255, 255, 255)), rgba)
         img = img.convert("RGB")
 
@@ -158,10 +166,15 @@ def _normalize(img, max_side):
             src = ImageCms.ImageCmsProfile(io.BytesIO(icc))
             if img.mode not in ("RGB", "L", "CMYK"):
                 img = img.convert("RGB")
-            return ImageCms.profileToProfile(img, src, _SRGB, outputMode="RGB")
+            return ImageCms.profileToProfile(img, src, _SRGB, outputMode="RGB"), alpha
         except Exception:
             pass
-    return img.convert("RGB")
+    return img.convert("RGB"), alpha
+
+
+def _blank(rgb):
+    """Whether nothing of a picture is to be seen on white: a white icon, for example."""
+    return min(low for low, _ in rgb.getextrema()) >= 250
 
 
 def _dhash(gray, size):
@@ -244,7 +257,7 @@ def analyze_image(path, hash_size, format_ranks, prefer_jxl=False):
             compression = img.info.get("compression")
             if orientation in (5, 6, 7, 8):  # displayed rotated by 90 degrees
                 width, height = height, width
-            norm = _normalize(img, 256)
+            norm, alpha = _normalize(img, 256)
         lossless = is_lossless(path, fmt, compression)
         resolution = width * height
         # An MPO is a JPEG with more pictures appended; ".jpg" without a format is JPEG.
@@ -265,7 +278,7 @@ def analyze_image(path, hash_size, format_ranks, prefer_jxl=False):
             'numbered': has_copy_number(path),
             'animated': False,
             'frames': frames,
-            'hash': _dhash(norm.convert("L"), hash_size),
+            'hash': _dhash(alpha if alpha is not None and _blank(norm) else norm.convert("L"), hash_size),
         }
     except Exception as e:
         return {'path': path, 'error': f"{type(e).__name__}: {e}"}
@@ -275,18 +288,24 @@ def _square_side(width, height, max_side):
     return max(64, min(max_side, width, height)) // _CELL * _CELL
 
 
+class Thumbnail(NamedTuple):
+    side: int
+    rgb: bytes | None                           # None for greyscale with more than 8 bits, which has:
+    high: tuple[bytes, float] | None = None     # the values as stored on a 16-bit scale (floats), the brightest
+    alpha: bytes | None = None                  # the transparency, if there is any
+
+
 def comparison_thumbnail(path, max_side):
-    """Square thumbnail used for pixel verification: (side, RGB bytes, None), or for
-    greyscale with more than 8 bits (side, None, (float bytes, brightest value)),
-    with the values as stored, on a 16-bit scale. Never upscales beyond the image's
-    own short side."""
+    """Square thumbnail used for pixel verification. Never upscales beyond the
+    image's own short side."""
     with Image.open(path) as img:
         if img.mode in _HIGH_BIT_MODES:
             return _high_bit_thumbnail(img, max_side)
-        norm = _normalize(img, max_side * 2)
+        norm, alpha = _normalize(img, max_side * 2)
     side = _square_side(norm.width, norm.height, max_side)
-    thumb = norm.resize((side, side), Image.LANCZOS, reducing_gap=3.0)
-    return side, thumb.tobytes(), None
+    rgb, alpha = (None if i is None else i.resize((side, side), Image.LANCZOS, reducing_gap=3.0).tobytes()
+                  for i in (norm, alpha))
+    return Thumbnail(side, rgb, alpha=alpha)
 
 
 def _high_bit_thumbnail(img, max_side):
@@ -301,24 +320,22 @@ def _high_bit_thumbnail(img, max_side):
     grey.thumbnail((max_side * 2, max_side * 2), Image.LANCZOS, reducing_gap=3.0)
     side = _square_side(grey.width, grey.height, max_side)
     grey = grey.resize((side, side), Image.LANCZOS)
-    return side, None, (grey.tobytes(), max(high, 1.0))
+    return Thumbnail(side, None, (grey.tobytes(), max(high, 1.0)))
 
 
 def _peak(thumb):
     """The brightest value of a thumbnail on a 16-bit scale (8-bit values x 257)."""
-    side, rgb, high = thumb
-    if high is not None:
-        return high[1]
-    return max(band[1] for band in Image.frombytes("RGB", (side, side), rgb).getextrema()) * 257
+    if thumb.high is not None:
+        return thumb.high[1]
+    return max(high for _, high in _rgb(thumb).getextrema()) * 257
 
 
 def _as_rgb(thumb, scale):
     """The thumbnail as an 8-bit RGB image, its 16-bit-scale values times *scale*."""
-    side, rgb, high = thumb
-    if high is not None:
-        grey = Image.frombytes("F", (side, side), high[0]).point(lambda v: v * scale).convert("L")
+    if thumb.high is not None:
+        grey = Image.frombytes("F", (thumb.side,) * 2, thumb.high[0]).point(lambda v: v * scale).convert("L")
         return Image.merge("RGB", (grey, grey, grey))
-    bands = Image.frombytes("RGB", (side, side), rgb).split()
+    bands = _rgb(thumb).split()
     return Image.merge("RGB", [b.convert("F").point(lambda v: v * 257 * scale).convert("L") for b in bands])
 
 
@@ -351,11 +368,13 @@ def _cells(thumb_a, thumb_b, blurred=None):
     scale first and stretched together so the brighter one's brightest value is
     white: then a picture and a copy of it twice as bright never look alike, a dark
     16-bit picture still matches its 8-bit copy, and edits in 10- or 12-bit data
-    stored in 16-bit files are not squeezed into a few dark levels."""
-    (sa, _, ha), (sb, _, hb) = thumb_a, thumb_b
-    side = min(sa, sb)
-    if ha is None and hb is None:
-        a, b = (blurred.get(t) if blurred is not None and t[0] == side else _blur(_rgb(t), side)
+    stored in 16-bit files are not squeezed into a few dark levels.
+
+    The pictures are on white, where a white shape on a transparent background can't
+    be seen. So the transparency is compared like a fourth channel (_shapes_count)."""
+    side = min(thumb_a.side, thumb_b.side)
+    if thumb_a.high is None and thumb_b.high is None:
+        a, b = (blurred.get(t) if blurred is not None and t.side == side else _blur(_rgb(t), side)
                 for t in (thumb_a, thumb_b))
     else:
         scale = 255 / max(_peak(thumb_a), _peak(thumb_b), 1.0)
@@ -363,7 +382,23 @@ def _cells(thumb_a, thumb_b, blurred=None):
     diff = ImageChops.difference(a, b)
     r, g, bl = diff.split()
     worst_channel = ImageChops.lighter(ImageChops.lighter(r, g), bl)
+    if _shapes_count(thumb_a, thumb_b):
+        worst_channel = ImageChops.lighter(worst_channel, ImageChops.difference(
+            _blur(_alpha(thumb_a), side), _blur(_alpha(thumb_b), side)))
     return worst_channel.resize((side // _CELL, side // _CELL), Image.BOX)
+
+
+def _shapes_count(thumb_a, thumb_b):
+    """Whether the transparency of two thumbnails is compared: when both have some. A
+    transparent picture also matches its copy on white (a JPEG), unless nothing of it
+    is to be seen there."""
+    transparent = [t for t in (thumb_a, thumb_b) if t.alpha is not None]
+    return len(transparent) == 2 or any(_blank(_rgb(t)) for t in transparent)
+
+
+def _alpha(thumb):
+    size = (thumb.side, thumb.side)
+    return Image.new("L", size, 255) if thumb.alpha is None else Image.frombytes("L", size, thumb.alpha)
 
 
 def preview_jpeg(path, max_side, quality=85):
@@ -371,7 +406,7 @@ def preview_jpeg(path, max_side, quality=85):
     on white, greyscale with more than 8 bits scaled), as a JPEG for a browser:
     browsers can't show every format keepbest reads (JPEG XL, TIFF, 16 bit, CMYK)."""
     with Image.open(path) as img:
-        norm = _normalize(img, max_side)
+        norm, _ = _normalize(img, max_side)
     out = io.BytesIO()
     norm.save(out, "JPEG", quality=quality, optimize=True)
     return out.getvalue()
@@ -383,7 +418,7 @@ COARSE_SIDE = 16             # the pre-check's pictures: averaged down to 16 x 1
 def coarse(thumb):
     """The comparison thumbnail averaged down to ``COARSE_SIDE``² (8-bit ones only;
     None for greyscale with more than 8 bits, which is always compared in full)."""
-    if thumb is None or thumb[2] is not None:
+    if thumb is None or thumb.high is not None:
         return None
     return _rgb(thumb).resize((COARSE_SIDE, COARSE_SIDE), Image.BOX)
 
@@ -438,8 +473,7 @@ def deciding_criterion(keeper: dict, other: dict) -> str | None:
 
 
 def _rgb(thumb):
-    side, rgb, _ = thumb
-    return Image.frombytes("RGB", (side, side), rgb)
+    return Image.frombytes("RGB", (thumb.side, thumb.side), thumb.rgb)
 
 
 def _blur(image, side):
@@ -462,7 +496,7 @@ class Blurred:
             kept = self._kept.get(id(thumb))
         if kept is not None:
             return kept[1]
-        image = _blur(_rgb(thumb), thumb[0])
+        image = _blur(_rgb(thumb), thumb.side)
         with self._lock:
             if len(self._kept) < self.size:
                 self._kept.setdefault(id(thumb), (thumb, image))   # the thumb keeps its id taken

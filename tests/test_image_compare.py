@@ -3,7 +3,7 @@
 import struct
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw, features
 
 import pictures
 from keepbest.image_utils import (analyze_image, aspect_ratio_close, comparison_thumbnail,
@@ -64,6 +64,52 @@ def test_hidden_colours_under_transparency_are_ignored(library):
     c = square((0, 0, 0), (30, 30, 200), "c.png")                # visibly different
     assert diff(a, b) == 0
     assert diff(a, c) > LIMIT
+
+
+def icon(path, shape, colour=(255, 255, 255), size=256):
+    """A shape on a transparent background, with a soft edge."""
+    mask = Image.new("L", (1024, 1024), 0)
+    getattr(ImageDraw.Draw(mask), shape)((200, 200, 824, 824), fill=255)
+    img = Image.new("RGBA", (size, size), colour + (0,))
+    img.putalpha(mask.resize((size, size), Image.LANCZOS))
+    img.save(path, **({"quality": 80} if path.suffix == ".webp" else {}))
+    return path
+
+
+def on_white(source, target):
+    with Image.open(source) as img:
+        Image.alpha_composite(Image.new("RGBA", img.size, "white"), img).convert("RGB").save(target, quality=90)
+    return target
+
+
+def test_white_shapes_on_transparency_are_told_apart(library):
+    circle, square = icon(library / "circle.png", "ellipse"), icon(library / "square.png", "rectangle")
+    assert diff(circle, square) > LIMIT
+    assert diff(circle, icon(library / "small.png", "ellipse", size=128)) <= LIMIT
+    if features.check("webp"):
+        assert diff(circle, icon(library / "circle.webp", "ellipse")) <= LIMIT
+    blank = on_white(circle, library / "blank.jpg")             # shows nothing of the circle
+    assert diff(circle, blank) > LIMIT and diff(blank, circle) > LIMIT
+
+
+def test_a_transparent_picture_matches_its_copy_on_white(library):
+    red = icon(library / "red.png", "ellipse", (200, 30, 30))
+    assert diff(red, on_white(red, library / "red.jpg")) <= LIMIT
+
+
+def test_white_shapes_have_their_own_fingerprint(library):
+    """All blank on white, they would be candidates for each other, each pair of a large icon set."""
+    circle, square, small = (analyze_image(icon(library / name, shape, size=size), 8, {})["hash"] for name, shape, size
+                             in (("a.png", "ellipse", 256), ("b.png", "rectangle", 256), ("c.png", "ellipse", 128)))
+    assert bin(circle ^ small).count("1") <= 9 and circle != square and circle != 0
+
+
+def test_white_icons_all_stay(library, run_cli):
+    icon(library / "circle.png", "ellipse")
+    icon(library / "square.png", "rectangle")
+    icon(library / "small circle.png", "ellipse", size=128)
+    run_cli(library.path, "--auto")
+    assert library.files() == ["circle.png", "square.png"]
 
 
 def test_different_16_bit_pictures_do_not_look_alike(library):
