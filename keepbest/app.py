@@ -20,7 +20,7 @@ from .front import (AfterDryRunScreen, EndScreen, FolderEntry, FolderHeader, Fol
                     SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
                     error, exit_script, info, page_address, show, success, transient, warn)
 from .image_utils import IMAGE_EXTENSIONS, STRICTNESS_PRESETS
-from .video import VIDEO_EXTENSIONS, is_video
+from .video import VIDEO_EXTENSIONS, is_other_file, is_video
 from .video import tools_available as video_tools_available
 from .journal import Journal, resolve_journal_path
 from .session import ActionLog, IgnoreList, SessionStore, resolve_log_path, state_dir
@@ -85,7 +85,7 @@ def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: b
             if name.startswith("."):
                 continue
             path = root_path / name
-            if path.suffix.lower() in extensions and not path.is_symlink():
+            if path.suffix.lower() in extensions and not path.is_symlink() and not is_other_file(path):
                 found.append(path)
     return sorted(found, key=natural_key)
 
@@ -126,7 +126,7 @@ def load_groups(path: Path) -> tuple[list[list[Path]], str]:
                 continue
             file = Path(os.path.normpath(name))
             if (file.name.startswith(".") or file.suffix.lower() not in extensions or file.is_symlink()
-                    or not file.is_file() or _in_system_folder(file)):
+                    or not file.is_file() or _in_system_folder(file) or is_other_file(file)):
                 continue
             # The folder part resolved, as everywhere else in keepbest (the journal's paths,
             # --exclude, the folder lock): a symlinked folder or Fedora Atomic's /home -> /var/home.

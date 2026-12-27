@@ -41,7 +41,7 @@ from .core_logic import format_size
 from .front import (AfterDryRunScreen, DecisionScreen, EndScreen, FolderRow, FolderScreen, Front, HandledScreen,
                     Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen)
 from .image_utils import IMAGE_EXTENSIONS, deciding_criterion, preview_jpeg
-from .video import VIDEO_EXTENSIONS
+from .video import VIDEO_EXTENSIONS, is_other_file
 
 log = logging.getLogger(__name__)
 
@@ -821,7 +821,7 @@ def list_folders(raw: str, mode: servermode.ServerMode | None = None) -> dict:
             if entry.is_dir():
                 # Full paths, so the page never joins them (Windows uses "\").
                 dirs.append({"name": entry.name, "path": str(entry), "protected": is_protected(entry)})
-            elif entry.suffix.lower() in extensions:
+            elif entry.suffix.lower() in extensions and not is_other_file(entry):
                 media += 1
         except OSError:
             continue

@@ -43,6 +43,34 @@ def test_names_with_other_digits_are_sorted_like_text(library):
     assert "5²" in str(folder_entries(library.path, FolderIndex()))
 
 
+def test_typescript_files_are_not_videos(library, run_cli):
+    """.ts and .mts are MPEG-TS videos, but also source code."""
+    for name in ("a/index.ts", "b/index.ts", "a/main.mts", "b/main.mts"):
+        (library / name).parent.mkdir(exist_ok=True)
+        # starts with a G, as every packet of a video does
+        (library / name).write_text("GET;\n" + "".join(f"export const x{i} = {i};\n" for i in range(99)))
+    before = library.files()
+    assert find_images(library.path, recursive=True) == []
+    run_cli(library.path, "-r", "--auto")
+    assert library.files() == before
+
+
+def test_a_video_with_the_wrong_ending_is_still_a_video(library):
+    """An MP4 a downloader saved as .ts, or a recording that starts with damaged packets."""
+    (library / "film.ts").write_bytes(b"\0\0\0\x20ftypisom\0\0\2\0" + b"\0" * 2000)
+    (library / "damaged.m2ts").write_bytes(bytes(range(256)) * 8)
+    assert names(find_images(library.path, recursive=False), library.path) == ["damaged.m2ts", "film.ts"]
+
+
+@pytest.mark.parametrize("name, packet", [("a.ts", 188), ("a.mts", 192), ("a.m2ts", 192), ("a.ts", 204)])
+@pytest.mark.parametrize("cut", [0, 100])
+def test_transport_streams_are_videos(library, name, packet, cut):
+    header = b"\0\0\0\0" if packet == 192 else b""        # the time code of a camera's packets
+    stream = (header + b"\x47" + b"\0" * (packet - len(header) - 1)) * 20
+    (library / name).write_bytes(stream[cut:])             # a recording may start within a packet
+    assert names(find_images(library.path, recursive=False), library.path) == [name]
+
+
 def test_symlinks_are_not_followed(tree):
     os.symlink(tree / "main.jpg", tree / "link.jpg")
     assert "link.jpg" not in names(find_images(tree.path, recursive=True), tree.path)

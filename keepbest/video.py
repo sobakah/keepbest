@@ -92,6 +92,26 @@ def is_video(path: Path) -> bool:
     return path.suffix.lower() in VIDEO_EXTENSIONS
 
 
+# Endings other files have too: TypeScript's .ts and .mts, Qt's translations (.ts).
+_SHARED_ENDINGS = {".ts", ".mts", ".m2ts"}
+_TEXT = bytes(b for b in range(256) if b >= 32 or b in b"\t\n\v\f\r\x1b")
+
+
+def is_other_file(path: Path) -> bool:
+    """Whether a file named like an MPEG-TS video is text, by its first bytes: a video of
+    any format has control characters there. Only text is left out, so a video with the
+    wrong ending or a damaged start stays in. A file that can't be read counts as a
+    video, so it is reported."""
+    if path.suffix.lower() not in _SHARED_ENDINGS:
+        return False
+    try:
+        with open(path, "rb") as f:
+            head = f.read(2048)
+    except OSError:
+        return False
+    return head.startswith((b"\xff\xfe", b"\xfe\xff")) or not head.translate(None, _TEXT)   # UTF-16, or other text
+
+
 def tools_available() -> bool:
     return shutil.which("ffprobe") is not None and shutil.which("ffmpeg") is not None
 
