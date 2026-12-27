@@ -104,7 +104,7 @@ def test_server_mode_has_no_desktop_actions(proxied):
         assert _net(proxied, "POST", path, {"id": "x"})[0].status == 404, path
 
 
-def test_server_mode_folders_stay_inside_the_root(proxied, share):
+def test_server_mode_folders_stay_inside_the_root(proxied, share, monkeypatch):
     listing = json.loads(_net(proxied, "GET", "/api/folders")[1])
     assert listing["path"] == str(share.resolve()) and listing["parent"] == ""
     assert listing["home"] == listing["pictures"] == str(share.resolve())
@@ -114,6 +114,13 @@ def test_server_mode_folders_stay_inside_the_root(proxied, share):
     qid = proxied.web.question["id"]
     response, _ = _net(proxied, "POST", "/api/answer", {"id": qid, "value": str(share.parent / "Private")})
     assert response.status == 403
+    # The flow drops quotes around a path, so the check must too: with them it is a relative one,
+    # inside the root when keepbest was started there.
+    monkeypatch.chdir(share)
+    for quoted in ("'{}'", '"\t{}"', "' \n'{}"):
+        value = quoted.format(share.parent / "Private")
+        response, _ = _net(proxied, "POST", "/api/answer", {"id": qid, "value": value})
+        assert response.status == 403, value
     response, _ = _net(proxied, "POST", "/api/answer", {"id": qid, "value": str(share / "2024")})
     assert response.status == 200
     thread.join(5)

@@ -130,6 +130,15 @@ def confirm(question: str, default: bool = False, tone: str = "") -> bool:
     return current().confirm(question, default, tone)
 
 
+def typed_path(raw: str) -> str:
+    """The folder meant by a typed or pasted answer to ask_path: without the quotes
+    a file manager or shell puts around it. Cleaning the result again changes nothing:
+    server mode checks what the flow then opens."""
+    while (cleaned := raw.strip().strip("'\"")) != raw:
+        raw = cleaned
+    return raw
+
+
 def ask_path(prompt: str, start: Path | None = None) -> str:
     return current().ask_path(prompt, start)
 

@@ -18,7 +18,7 @@ from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_f
                         resolve_limit, resume_review)
 from .front import (AfterDryRunScreen, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen, Note,
                     SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
-                    error, exit_script, info, page_address, show, success, transient, warn)
+                    error, exit_script, info, page_address, show, success, transient, typed_path, warn)
 from .image_utils import IMAGE_EXTENSIONS, STRICTNESS_PRESETS
 from .video import VIDEO_EXTENSIONS, is_other_file, is_video
 from .video import tools_available as video_tools_available
@@ -326,7 +326,7 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
 
         raw = ask_path("Picture folder (empty to cancel): " if allow_cancel else "Picture folder: ", start)
 
-        cleaned = raw.strip().strip("'\" ")
+        cleaned = typed_path(raw)
         if not cleaned or cleaned.lower() == "q":
             if allow_cancel:
                 return None

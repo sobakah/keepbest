@@ -39,7 +39,7 @@ from . import selfupdate, servermode, trashview
 from .config import NAME, PROJECT_URL, __version__
 from .core_logic import format_size
 from .front import (AfterDryRunScreen, DecisionScreen, EndScreen, FolderRow, FolderScreen, Front, HandledScreen,
-                    Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen)
+                    Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
 from .image_utils import IMAGE_EXTENSIONS, deciding_criterion, preview_jpeg
 from .video import VIDEO_EXTENSIONS, is_other_file
 
@@ -656,9 +656,10 @@ class WebFront(Front):
             elif kind == "path":
                 if not isinstance(value, str) or len(value) > 4096:
                     raise ApiError(400, "Expected a folder path.")
-                if self.mode is not None and value.strip():
+                value = typed_path(value)          # checked as the flow will open it
+                if self.mode is not None and value:
                     try:
-                        self.mode.inside(Path(value.strip()))
+                        self.mode.inside(Path(value))
                     except servermode.OutsideRoot as exc:
                         raise ApiError(403, str(exc)) from exc
             self._answers[qid] = value

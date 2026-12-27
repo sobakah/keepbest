@@ -21,6 +21,8 @@ All notable changes to keepbest are documented here. The format follows
   instead and could remove files.
 - **Server mode:** keys pressed in the Trash view no longer answer the question hidden behind it,
   such as Enter starting the scan.
+- **Server mode:** a folder typed in quotes could lead outside `--root`, if keepbest was started from a
+  folder inside it.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.
