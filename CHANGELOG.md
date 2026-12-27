@@ -17,6 +17,8 @@ All notable changes to keepbest are documented here. The format follows
 
 - **Holding Enter** on the page decides one group. Before, the key's repetitions decided one group
   after the other, without showing them.
+- Enter on a link or on *Details*, reached with Tab, opens it. Before, it answered the question
+  instead and could remove files.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.

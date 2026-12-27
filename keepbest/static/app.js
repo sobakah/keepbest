@@ -686,7 +686,7 @@ function GroupScreen({ question, answer, sending }) {
   // Keys of the view, besides the flow's own: Space flips, + and - zoom.
   const keys = useRef(null);
   keys.current = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName) || takesEnter(e.target)) return;
     if (!pictures) return;
     if (e.key === ' ' && layout === 'flip') { e.preventDefault(); flip(); }
     else if (e.key === '+') zoomTo(ZOOMS[Math.min(ZOOMS.indexOf(view.z) + 1, ZOOMS.length - 1)] || 2);
@@ -908,6 +908,9 @@ const TITLES = {
   EndScreen: 'What next?', AfterDryRunScreen: 'Dry run finished',
 };
 
+// What Enter works by itself while it has the focus: it must not answer the question too.
+const takesEnter = (element) => ['BUTTON', 'A', 'SUMMARY'].includes(element.tagName);
+
 function Question({ question, onAnswer, stale = false }) {
   const [sending, setSending] = useState(false);
   // One answer per question: a second click while the first is on its way
@@ -927,14 +930,14 @@ function Question({ question, onAnswer, stale = false }) {
     if (stale || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (question.kind === 'screen') {
       const key = e.key === 'Enter' ? '' : e.key.toLowerCase();
-      if ((key.length === 1 || key === '') && question.keys.includes(key) && !(key === '' && e.target.tagName === 'BUTTON')) {
+      if ((key.length === 1 || key === '') && question.keys.includes(key) && !(key === '' && takesEnter(e.target))) {
         e.preventDefault();
         answer(key);
       }
     } else if (question.kind === 'confirm') {
       if (e.key === 'y') answer(true);
       else if (e.key === 'n') answer(false);
-      else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); answer(question.default); }
+      else if (e.key === 'Enter' && !takesEnter(e.target)) { e.preventDefault(); answer(question.default); }
     }
   };
   useEffect(() => {
@@ -1166,6 +1169,13 @@ function App() {
     if (server) leaving.current = true;
     try { await api('/quit', {}); } catch (err) { leaving.current = false; setError(err.message); }
   };
+  // Links and Details give the focus back after a click, like the view buttons, so Enter goes on
+  // answering. Not after Enter itself (detail 0): pressed again, it would answer the question.
+  useEffect(() => {
+    const giveBack = (e) => { const used = e.detail > 0 && e.target.closest('a, summary'); if (used) used.blur(); };
+    addEventListener('click', giveBack);
+    return () => removeEventListener('click', giveBack);
+  }, []);
   // Its key while keepbest works; a question has its own keys.
   const quitKey = useRef(null);
   quitKey.current = (e) => {

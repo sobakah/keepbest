@@ -8,7 +8,7 @@ import time
 import pytest
 
 from browser import CHROME, Browser
-from conftest import ADDRESS, REPO
+from conftest import ADDRESS, REPO, make_video, remux, requires_ffmpeg
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
 QUESTION = "document.querySelector('.question:not(.stale) .prompt')?.innerText"
@@ -65,3 +65,22 @@ def test_a_held_enter_decides_one_group(library, keepbest_page):
     page.press("Enter")                                   # pressed again, it decides the next one
     page.wait("document.body.innerText.split('Trashed').length > 2")
     assert len(library.files()) == 6
+
+
+@requires_ffmpeg
+def test_enter_on_a_link_opens_it_and_answers_nothing(library, keepbest_page):
+    remux(make_video(library / "a.mp4"), library / "b.mkv")
+    page = keepbest_page(library.path, "-i")
+    page.press("Enter")
+    wait_for_question(page, "Remuxed videos")
+    page.js("document.querySelector('article.card a').focus()")
+    page.press("Enter")
+    time.sleep(0.5)
+    assert page.js(QUESTION) == "Remuxed videos" and library.files() == ["a.mp4", "b.mkv"]
+    page.press("Enter")                                   # still on the link
+    time.sleep(0.5)
+    assert page.js(QUESTION) == "Remuxed videos"
+    page.click("article.card a")                          # with the mouse, Enter is free for the question again
+    page.press("Enter")
+    page.wait("document.body.innerText.includes('Trashed')")
+    assert library.files() == ["a.mp4"]
