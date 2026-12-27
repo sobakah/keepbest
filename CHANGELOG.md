@@ -31,6 +31,8 @@ All notable changes to keepbest are documented here. The format follows
   it ended the whole run.
 - **Pictures of up to 300 megapixels** are compared. Before, those with more than 179 were skipped,
   such as photos from phones with 200 megapixels.
+- **A folder mounted in two places** inside the scanned folder is read once. Before, its files counted
+  as copies of themselves, and removing the copy would have removed the only file.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.

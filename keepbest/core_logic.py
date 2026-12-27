@@ -192,6 +192,12 @@ def _same_file(a: Path, b: Path) -> bool:
         return False
 
 
+def _same_entry(a: Path, b: Path) -> bool:
+    """Whether two paths lead to one name in one folder, as when a folder is mounted in two
+    places. Removing either removes the file; of a hard link, only the extra name goes."""
+    return a.name == b.name and _same_file(a.parent, b.parent)
+
+
 def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
                      stats: Stats, kind: str, rel, ctx: RunContext, reason: str) -> int:
     """Remove *others*, keeping *kept* (each with path, size and mtime_ns as they were
@@ -216,6 +222,8 @@ def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
             size = 0
         before = ctx.journal.file_state(path)  # the real size, also for a hard link
         try:
+            if _same_entry(keep, path):
+                raise OSError("this is the kept file itself, in a folder that is there twice (mounted); left alone")
             if not dry and path.exists() and not _stamp_matches(other):
                 raise OSError("changed since it was compared, left alone")
             if delete_mode == "trash":

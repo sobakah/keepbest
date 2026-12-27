@@ -71,6 +71,18 @@ def test_transport_streams_are_videos(library, name, packet, cut):
     assert names(find_images(library.path, recursive=False), library.path) == [name]
 
 
+def test_a_folder_that_is_there_twice_is_read_once(tree, monkeypatch):
+    """Mounted in two places. A mount needs root, so here the walk follows a symlink."""
+    os.symlink(tree / "Urlaub", tree / "Zweitmal")
+    walk = os.walk
+    monkeypatch.setattr(os, "walk", lambda top, followlinks: walk(top, followlinks=True))
+    assert names(find_images(tree.path, recursive=True), tree.path) == [
+        "Familie/a.jpg", "Urlaub/Berge/c.jpg", "Urlaub/Strand/b.jpg", "main.jpg"]
+    # Left out under one name, its files don't come in under the other.
+    assert names(find_images(tree.path, True, {"Urlaub", "Urlaub/Berge", "Urlaub/Strand"}), tree.path) == [
+        "Familie/a.jpg", "main.jpg"]
+
+
 def test_symlinks_are_not_followed(tree):
     os.symlink(tree / "main.jpg", tree / "link.jpg")
     assert "link.jpg" not in names(find_images(tree.path, recursive=True), tree.path)

@@ -353,6 +353,20 @@ def test_a_pipx_install_is_told_to_inject_the_plugin(monkeypatch):
     assert "pipx inject keepbest pillow-jxl-plugin" in jxl_install_hint()[0]
 
 
+def test_the_kept_file_is_not_removed_by_another_path_to_it(library):
+    """A folder mounted in two places; a symlink does the same here."""
+    from keepbest.core_logic import RunContext, Stats, execute_deletion
+    library.photo("disk/a.png", 1)
+    os.symlink(library / "disk", library / "again")
+    os.link(library / "disk/a.png", library / "disk/link.png")
+    files = [{"path": p, "size": p.stat().st_size, "mtime_ns": p.stat().st_mtime_ns}
+             for p in (library / "disk/a.png", library / "again/a.png", library / "disk/link.png")]
+    stats = Stats()
+    assert execute_deletion(files[0], files[1:], "trash", stats, "exact", str, RunContext(), "") == 1
+    assert stats.failed == 1 and (library / "disk/a.png").exists()
+    assert not (library / "disk/link.png").exists()                # a hard link is only an extra name
+
+
 def _dies_on_bad(path, factor):
     """Runs in a worker process."""
     if "bad" in path or ("once" in path and not os.path.exists(path)):

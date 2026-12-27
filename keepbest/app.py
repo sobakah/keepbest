@@ -71,15 +71,25 @@ def folder_of(path: Path, base: Path) -> str:
 def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: bool = True) -> list[Path]:
     """Image files, skipping hidden files and folders (.thumbnails, .Trash, ...)
     and never following symlinks. *excluded* folders (relative, '/' form) only
-    apply to recursive scans; '.' is the main folder itself."""
+    apply to recursive scans; '.' is the main folder itself. A folder that is there
+    twice (mounted in two places) is read once: its files are the same ones."""
     extensions = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS if videos else IMAGE_EXTENSIONS
     found: list[Path] = []
+    seen = set()
     for root, dirs, files in os.walk(base_dir, followlinks=False):
         check_stop()
         dirs[:] = sorted(d for d in dirs if not d.startswith(".")) if recursive else []
         root_path = Path(root)
         rel = root_path.relative_to(base_dir).as_posix()
-        if recursive and rel in excluded:
+        try:
+            stat = root_path.stat()
+        except OSError:
+            pass                  # its files are tried anyway
+        else:
+            if stat.st_ino and (stat.st_dev, stat.st_ino) in seen:
+                continue
+            seen.add((stat.st_dev, stat.st_ino))
+        if recursive and rel in excluded:   # after "seen": its files don't come in by the other place either
             continue
         for name in files:
             if name.startswith("."):
