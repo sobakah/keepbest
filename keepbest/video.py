@@ -144,6 +144,7 @@ def probe(path: Path) -> dict | None:
         duration = 0.0
     if not (math.isfinite(duration) and duration > 0):  # the header doesn't say
         duration = _measured_duration(path, video_index, stat.st_size)
+    audio = [s for s in streams if s.get("codec_type") == "audio"]
     return {
         "path": path,
         "size": stat.st_size,
@@ -155,12 +156,36 @@ def probe(path: Path) -> dict | None:
         "width": int(video.get("width") or 0),
         "height": int(video.get("height") or 0),
         "audio": [[s.get("codec_name", "?"), int(s.get("channels") or 0), lang(s)]
-                  for s in streams if s.get("codec_type") == "audio"],
+                  for s in audio],
         "subtitles": [[s.get("codec_name", "?"), lang(s)]
                       for s in streams if s.get("codec_type") == "subtitle"],
         # Timecode, GPS or camera telemetry tracks (MP4 tmcd, GoPro gpmd, ...).
         "data": [_data_name(s) for s in streams if s.get("codec_type") == "data"],
+        # What a player does with the tracks: stored in the container, not in their data.
+        "rotation": _rotation(video),
+        "sound_offsets": [_sound_offset(s, video) for s in audio],
+        "default_audio": next((i for i, s in enumerate(audio) if (s.get("disposition") or {}).get("default")), 0),
     }
+
+
+def _rotation(video: dict) -> int:
+    """How far a player turns the picture, in degrees clockwise."""
+    for side_data in video.get("side_data_list") or []:
+        if "rotation" in side_data:                        # counterclockwise
+            return round(-float(side_data["rotation"])) % 360
+    return 0
+
+
+def _sound_offset(audio: dict, video: dict) -> float | None:
+    """How many seconds after the picture a sound track starts (None: unknown). MP4 and
+    MKV cut off what an encoder put before the sound (initial_padding) and then say 0;
+    MPEG-TS has an earlier start instead."""
+    try:
+        cut = int(audio.get("initial_padding") or 0) / int(audio.get("sample_rate") or 1)
+        offset = float(audio["start_time"]) - float(video["start_time"]) - cut
+    except (KeyError, ValueError, ZeroDivisionError):
+        return None
+    return offset if math.isfinite(offset) else None
 
 
 def _data_name(stream: dict) -> str:
@@ -288,6 +313,37 @@ def tracks_reordered(metas: list[dict]) -> bool:
     return all(Counter(t) == Counter(tracks[0]) for t in tracks)
 
 
+# Seconds. Remuxing alone moves the sound by up to one packet of sound or a few pictures.
+SOUND_OFFSET = 0.1
+
+
+def _sounds(meta: dict) -> tuple[dict, str | None]:
+    """({sound track: its offset}, the track a player starts with), tracks by content."""
+    sounds = [t for t in meta["tracks"] if t.startswith("a:")]
+    default = meta.get("default_audio", 0)
+    return (dict(zip(sounds, meta.get("sound_offsets", []))),
+            sounds[default] if default < len(sounds) else None)
+
+
+def plays_alike(metas: list[dict]) -> bool:
+    """Copies whose tracks were compared (tracks_identical, covering_copy) also play like
+    the first: the picture turned the same way, the sound at the same time, and the same
+    sound track to start with. Corrections of these change no track's data."""
+    offsets, default = _sounds(metas[0])
+    for meta in metas[1:]:
+        other_offsets, other_default = _sounds(meta)
+        if meta.get("rotation", 0) != metas[0].get("rotation", 0):
+            return False
+        # Only where both have both: a copy that lacks the default sound starts with another one.
+        if default != other_default and {default, other_default} <= offsets.keys() & other_offsets.keys():
+            return False
+        for track in offsets.keys() & other_offsets.keys():
+            a, b = offsets[track], other_offsets[track]
+            if None not in (a, b) and abs(a - b) > SOUND_OFFSET:
+                return False
+    return True
+
+
 def _duration_text(seconds: float) -> str:
     seconds = int(round(seconds))
     h, rest = divmod(seconds, 3600)
@@ -297,15 +353,24 @@ def _duration_text(seconds: float) -> str:
 
 def describe(meta: dict) -> str:
     """'H264 1280x720 · 0:30 · 2 audio (eng, deu) · 1 subtitle (eng)'; further video
-    streams ('+1 video') and data tracks ('1 data (tmcd)') when there are any."""
+    streams ('+1 video'), data tracks ('1 data (tmcd)') and what a player does
+    ('rotated 90°', 'sound 0.7 s late', 'starts with audio 2') when there are any."""
     parts = [f"{meta['codec'].upper()} {meta['width']}x{meta['height']}", _duration_text(meta["duration"])]
     extra = meta.get("extra_videos", [])
     if extra:
         parts[0] += f" +{len(extra)} video"
+    if meta.get("rotation"):
+        parts.append(f"rotated {meta['rotation']}°")
     audio, subs = meta["audio"], meta["subtitles"]
     if audio:
         langs = ", ".join(a[2] for a in audio)
         parts.append(f"{len(audio)} audio ({langs})")
+        default = meta.get("default_audio", 0)
+        if default:
+            parts.append(f"starts with audio {default + 1}")
+        offset = next((o for o in meta.get("sound_offsets", []) if o is not None and abs(o) > SOUND_OFFSET), 0)
+        if offset:
+            parts.append(f"sound {abs(offset):.1f} s {'late' if offset > 0 else 'early'}")
     else:
         parts.append("no audio")
     if subs:

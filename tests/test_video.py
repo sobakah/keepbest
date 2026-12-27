@@ -173,6 +173,58 @@ def test_tracks_in_another_order_are_asked_about(reordered, run_cli):
     assert summary(result)["skipped"] == 1
 
 
+def corrected(library, how):
+    """A video and a newer copy with the same tracks in which a fault was put right."""
+    clip = make_video(library.path.parent / "source.mp4", codec="mpeg4", audio=how != "default")
+    first = with_two_sounds(clip, library / "a.mkv") if how == "default" else remux(clip, library / "a.mp4")
+    ffmpeg = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    subprocess.run(ffmpeg + {
+        "rotated": ["-display_rotation", "90", "-i", first],
+        "late": ["-i", first, "-itsoffset", "0.7", "-i", first, "-map", "0:v", "-map", "1:a"],
+        "early": ["-i", first, "-itsoffset", "-0.3", "-i", first, "-map", "0:v", "-map", "1:a"],
+        "default": ["-i", first, "-map", "0", "-disposition:a:0", "0", "-disposition:a:1", "default"],
+    }[how] + ["-c", "copy", library / ("b" + first.suffix)], check=True)
+    return library
+
+
+CORRECTIONS = {"rotated": "rotated 270°", "late": "sound 0.7 s late", "early": "sound 0.3 s early",
+               "default": "starts with audio 2"}
+
+
+@pytest.mark.parametrize("how", CORRECTIONS)
+def test_videos_that_play_differently_are_asked_about(library, run_cli, how):
+    corrected(library, how)
+    result = run_cli(library.path, "--dry-run", keys=["", "s", ""])     # start, skip, quit
+    group, = [q["group"] for q in asked(result, "RemuxScreen")]
+    assert group["tracks"] == "playback"
+    assert [CORRECTIONS[how] in f["streams"] for f in group["files"]] == [False, True]
+
+
+@pytest.mark.parametrize("how", CORRECTIONS)
+def test_videos_that_play_differently_are_left_alone_without_questions(library, run_cli, how):
+    before = corrected(library, how).files()
+    result = run_cli(library.path, "--auto")
+    assert "play differently" in " ".join(result.stdout.split())
+    assert summary(result)["skipped"] == 1 and library.files() == before
+
+
+def test_a_copy_without_the_default_sound_does_not_play_differently(library, run_cli):
+    """It starts with another sound only because it lacks the first one, which the kept copy has."""
+    clip = make_video(library.path.parent / "source.mp4", codec="mpeg4", audio=False)
+    both = with_two_sounds(clip, library / "both.mkv")
+    remux(both, library / "second.mkv", "-map", "-0:a:0")
+    result = run_cli(library.path, "--auto", "--dry-run")
+    assert "Would delete second.mkv" in result.stdout
+
+
+def test_a_silent_copy_does_not_play_differently(library, run_cli):
+    """Its missing sound is a missing track, which the kept copy has."""
+    clip = make_video(library / "clip.mp4", codec="mpeg4", audio=False)
+    with_two_sounds(clip, library / "sound.mkv")
+    result = run_cli(library.path, "--auto", "--dry-run")
+    assert "Would delete clip.mp4" in result.stdout
+
+
 def test_durations_are_compared_alike_for_both_files():
     from keepbest.core_logic import remux_candidates
     metas = [{"codec": "h264", "width": 320, "height": 240, "duration": d, "path": n}

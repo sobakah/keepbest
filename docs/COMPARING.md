@@ -18,10 +18,11 @@ The other tracks (sound, subtitles, data) are compared too:
 |---|---|
 | All identical, in the same order | Handled like identical files |
 | One copy holds every track of the others, in their order | You are asked, and that copy is recommended |
+| All there, but the files play differently: turned, with the sound earlier or later, or starting with another sound track | You are asked: one of them may be corrected |
 | The same tracks in another order | You are asked: a player would start with another language |
 | Each copy has something the others lack | You are asked, and the copy with the most tracks is recommended |
 
-Without questions (`--auto`, or **Confirm** set to *never*), only the first two are handled. The others are left alone, so no track is lost.
+Without questions (`--auto`, or **Confirm** set to *never*), only the first two are handled. The others are left alone, so no track and no correction is lost.
 
 ## Stage 3: visually identical pictures
 

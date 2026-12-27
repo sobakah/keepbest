@@ -6,6 +6,13 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Videos that hold the same picture and sound but play differently** are asked about: turned, with
+  the sound earlier or later, or starting with another sound track. The details of each file say
+  which. Before, keepbest kept the older one, which could be the one before the correction. With
+  `--auto`, or **Confirm** set to *never*, such videos are left alone.
+
 ### Fixed
 
 - **White pictures on a transparent background**, such as icons and logos, no longer count as

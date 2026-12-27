@@ -29,6 +29,8 @@ def verdict(group) -> str:
 def _tracks_badge(group) -> str:
     if group.tracks == "reordered":
         return badge("TRACK ORDER", StyleUI.YELLOW) + " "
+    if group.tracks == "playback":
+        return badge("PLAYS DIFFERENTLY", StyleUI.YELLOW) + " "
     if group.tracks == "same":
         return ""
     return badge("TRACKS DIFFER", StyleUI.YELLOW) + " "

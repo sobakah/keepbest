@@ -202,7 +202,8 @@ found.
 - Nothing is decoded. All tracks are hashed by content (`stream_hashes`), AAC through `aac_adtstoasc`, or MPEG-TS
   remuxes don't match.
 - Resolved automatically only when all tracks are identical and in the same order. Without
-  questions, also when one copy covers the others (`covering_copy`). `tracks_reordered` is asked.
+  questions, also when one copy covers the others (`covering_copy`). `tracks_reordered` is asked,
+  and so are copies that play differently (`plays_alike`: rotation, sound offset, default sound).
 - Only a crash of ffmpeg lets the second pass without tracks run, never an interrupt
   (`video._INTERRUPTED`). Interrupts stop ffmpeg at once, and it is never retried.
 - Skipped remux groups stay in `exact_groups` and are left alone when a dry run is carried out.

@@ -354,8 +354,7 @@ function Item({ event }) {
     case 'exact_heading':
       return html`<h3 class="group-head"><span class="mono">[${event.number}/${event.total}]</span>
         <span class=${'badge ' + (event.groupKind === 'remux' ? 'b-keep' : 'b-notdup')}>${event.groupKind === 'remux' ? 'Remux' : 'Identical'}</span>
-        ${event.tracks === 'reordered' && html`<span class="badge b-borderline">Track order</span>`}
-        ${event.tracks && event.tracks !== 'reordered' && event.tracks !== 'same' && html`<span class="badge b-borderline">Tracks differ</span>`}
+        ${event.tracks && event.tracks !== 'same' && html`<span class="badge b-borderline">${TRACK_BADGE[event.tracks] || 'Tracks differ'}</span>`}
         <span class="muted">${event.count} files · ${event.groupKind === 'remux' ? 'same video stream in different containers' : `${event.size} each`}</span></h3>`;
     case 'exact_table':
       return html`<${ExactTable} group=${event.group} keepIndex=${event.keepIndex} />`;
@@ -813,10 +812,12 @@ function Player({ file, hint = 'The details below still show what the file holds
         onError=${() => setFailed(true)}></video>`;
 }
 
+const TRACK_BADGE = { reordered: 'Track order', differ: 'Tracks differ', playback: 'Plays differently' };
 const TRACK_TEXT = {
   same: 'The video and every other track are identical.',
   covered: 'The video is identical, and #0 holds every track of the others in their order.',
   reordered: 'The video is identical and so are the other tracks, but in another order: a player starts with another language or sound.',
+  playback: 'The video is identical, and #0 holds every track of the others, but the files play differently: the picture turned, the sound earlier or later, or another sound track to start with. The details of each file say which.',
   differ: 'The video is identical; the files differ in their other tracks (sound, subtitles, ...).',
 };
 
@@ -828,8 +829,7 @@ function RemuxView({ question, answer, sending }) {
   const togglePlayer = (e) => { prefs.pictures = !player; setPlayer(!player); e.currentTarget.blur(); };
   return html`<div class="stack">
     <div class="row"><span class="mono">[${q.number}/${q.total}]</span><span class="badge b-keep">Remux</span>
-      ${g.tracks === 'reordered' && html`<span class="badge b-borderline">Track order</span>`}
-      ${g.tracks === 'differ' && html`<span class="badge b-borderline">Tracks differ</span>`}
+      ${TRACK_BADGE[g.tracks] && html`<span class="badge b-borderline">${TRACK_BADGE[g.tracks]}</span>`}
       ${g.tracks === 'covered' && html`<span class="badge b-ok">Covering copy</span>`}</div>
     <p class="muted">${TRACK_TEXT[g.tracks] || TRACK_TEXT.differ}</p>
     ${g.tracks === 'differ' && html`<p class="note note-warn">No file contains all tracks of the others: removing them loses a track

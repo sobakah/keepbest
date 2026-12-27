@@ -27,7 +27,7 @@ from .journal import Journal
 from .ui import truncate
 from .video import describe as describe_video
 from .video import allow_runs as allow_video_runs
-from .video import covering_copy, is_video, stream_hashes, tracks_identical, tracks_reordered
+from .video import covering_copy, is_video, plays_alike, stream_hashes, tracks_identical, tracks_reordered
 from .video import stop_all as stop_video_runs
 from .video import probe as probe_video
 from .video import tools_available as video_tools_available
@@ -328,7 +328,7 @@ class ExactGroup:
     kind: str = "exact"
     status: str = "done"              # done | skipped (a remux nobody decided on)
     decision: str | None = "automatic"  # 'automatic' or 'user', for the log; None: unknown (old session)
-    tracks: str = "same"              # remuxes: same | covered | reordered | differ (see find_remuxes)
+    tracks: str = "same"              # remuxes: same | covered | playback | reordered | differ (see find_remuxes)
 
     @property
     def paths(self) -> list[Path]:
@@ -565,6 +565,8 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
             members.insert(0, members.pop(covering))
         else:
             tracks = "reordered" if tracks_reordered(members) else "differ"
+        if tracks in ("same", "covered") and not plays_alike(members):
+            tracks = "playback"
         group = ExactGroup([{"path": m["path"], "size": m["size"], "mtime_ns": m["mtime_ns"],
                              "streams": describe_video(m)} for m in members], kind="remux", tracks=tracks)
         kept = _decide_remux(group, number, len(found), config, confirm_mode, stats, rel, ctx)
@@ -580,14 +582,17 @@ def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, conf
                   stats: Stats, rel, ctx: RunContext) -> Path | None:
     """Resolve one remux group, asking as *confirm_mode* says. Returns the kept
     file's (new) path, or None when the group was skipped or left alone."""
-    if confirm_mode == "never" and group.tracks in ("differ", "reordered"):
-        # Nobody is asked, and any choice would lose a track or change the default
-        # one: leave the files alone.
+    if confirm_mode == "never" and group.tracks in ("differ", "reordered", "playback"):
+        # Nobody is asked, and any choice would lose a track, change the default one
+        # or lose a correction: leave the files alone.
         show("exact_heading", group=group, number=number, total=total, tracks=True)
         show("exact_table", group=group, rel=rel, keep_index=None, dry=config["delete_mode"] == "dry_run")
         if group.tracks == "reordered":
             warn("  Left alone: the files have the same tracks in another order (another default "
                  "language or sound). Run without --auto to choose.")
+        elif group.tracks == "playback":
+            warn("  Left alone: the files have the same video but play differently (rotated, sound "
+                 "shifted, or another default sound track). Run without --auto to choose.")
         else:
             warn("  Left alone: the files have other tracks (sound, subtitles, ...) and none contains all "
                  "of them. Run without --auto to choose.")
