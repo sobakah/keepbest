@@ -1173,12 +1173,12 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
     """Full screen for one group. Returns 'next', 'prev' or 'overview'. *preset*: the
     answer chosen on the group's handled screen (a file's path to keep, or "s"),
     carried out without asking."""
-    count = len(group.images)
-    others = "1" if count == 2 else f"1-{count - 1}"
-    renamable = any(rename_target(p, group.paths) for p in group.paths)
     while True:
         # Always show the group again: messages in between push it away, and the
         # options are useless without it.
+        count = len(group.images)
+        others = "1" if count == 2 else f"1-{count - 1}"
+        renamable = any(rename_target(p, group.paths) for p in group.paths)
         resolve = [(others, "Keep that image instead"), ("s", "Skip, keep all files"),
                    ("i", "Not duplicates of #0 - don't show them together again")]
         if count > 2:
@@ -1236,9 +1236,6 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
             for meta, score in far:
                 shown = _far_text(score, group.limit)
                 warn(f"  Kept, not a duplicate of the new #0: {rel(meta['path'])} ({shown})")
-            count = len(group.images)
-            others = "1" if count == 2 else f"1-{count - 1}"
-            renamable = any(rename_target(p, group.paths) for p in group.paths)
             ctx.save()
             continue
         single = re.fullmatch(r"i(\d+)", choice)
@@ -1256,9 +1253,6 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                 group.status = "ignored"
                 stats.groups_ignored += 1
                 return "next"
-            count = len(group.images)
-            others = "1" if count == 2 else f"1-{count - 1}"
-            renamable = any(rename_target(p, group.paths) for p in group.paths)
             ctx.save()
             continue
         if choice == "n" and renamable:
@@ -1288,9 +1282,6 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                      f"removed. Keep another image or skip the group.")
                 continue
             keep_index = 0
-            count = len(group.images)
-            others = "1" if count == 2 else f"1-{count - 1}"
-            renamable = any(rename_target(p, group.paths) for p in group.paths)
             blank()
             show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")  # the new selection, numbered afresh, before acting on it
             for meta, score in far:
@@ -1300,15 +1291,12 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                       f"user kept #{chosen}")
             ctx.save()
         if config["delete_mode"] == "permanent" and not confirm(
-                f"Permanently delete {count - 1} file(s)? This cannot be undone.", tone="danger"):
+                f"Permanently delete {len(group.images) - 1} file(s)? This cannot be undone.", tone="danger"):
             info("Nothing deleted.")
             if reason is not None:  # another keeper regrouped it: back to the group as found
                 group.images = [dict(m) for m in before["images"]]
                 group.diffs = list(before["diffs"])
                 group.rename = before["rename"]
-                count = len(group.images)
-                others = "1" if count == 2 else f"1-{count - 1}"
-                renamable = any(rename_target(p, group.paths) for p in group.paths)
                 ctx.save()
             continue
         was_skipped = group.status == "skipped"
@@ -1510,6 +1498,7 @@ def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stat
 
 # --- resuming ----------------------------------------------------------------
 def _stamp_matches(meta: dict) -> bool:
+    """Whether the file still has the size and mtime it had when it was read."""
     try:
         stat = meta["path"].stat()
     except OSError:
@@ -1603,23 +1592,14 @@ def resume_review(data: dict, config: dict, confirm_mode: str, stats: Stats, rel
 
 
 # --- continuing after a dry run ----------------------------------------------
-def _file_unchanged(path: Path, size: int, mtime_ns: int) -> bool:
-    try:
-        stat = path.stat()
-    except OSError:
-        return False
-    return stat.st_size == size and stat.st_mtime_ns == mtime_ns
-
-
 def _check_exact(groups: list[ExactGroup]) -> tuple[list[ExactGroup], int]:
     """Drop files that changed since the dry run; returns (groups, files dropped)."""
     checked, dropped = [], 0
     for group in groups:
-        if not _file_unchanged(group.paths[0], group.files[0]["size"], group.files[0]["mtime_ns"]):
+        if not _stamp_matches(group.files[0]):
             dropped += len(group.files)
             continue
-        files = [group.files[0]] + [f for f in group.files[1:]
-                                    if _file_unchanged(f["path"], f["size"], f["mtime_ns"])]
+        files = [group.files[0]] + [f for f in group.files[1:] if _stamp_matches(f)]
         dropped += len(group.files) - len(files)
         if len(files) > 1:
             checked.append(ExactGroup(files, group.kind, group.status, group.decision, group.tracks))
