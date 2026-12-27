@@ -191,23 +191,33 @@ def _same_file(a: Path, b: Path) -> bool:
         return False
 
 
-def execute_deletion(keep: Path, others: list[tuple[Path, int]], delete_mode: str,
+def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
                      stats: Stats, kind: str, rel, ctx: RunContext, reason: str) -> int:
-    """Remove *others*, keeping *keep*. Returns how many were removed."""
+    """Remove *others*, keeping *kept* (each with path, size and mtime_ns as they were
+    when compared). Returns how many were removed. A file that changed since, while its
+    question was open, is another picture now: it isn't removed, nor anything for it."""
+    keep, dry = kept["path"], delete_mode == "dry_run"
     if not keep.exists():  # never delete the last remaining copy
         error(f"  ! Kept file vanished, nothing deleted: {rel(keep)}")
+        stats.failed += 1
+        return 0
+    if not dry and not _stamp_matches(kept):
+        error(f"  ! Kept file changed since it was compared, nothing deleted: {rel(keep)}")
         stats.failed += 1
         return 0
     outcome("✓", "Kept", "ok", rel(keep))
 
     removed = 0
-    for path, size in others:
+    for other in others:
+        path, size = other["path"], other["size"]
         hard_link = _same_file(keep, path)  # another name for the kept file: frees no space
         if hard_link:
             size = 0
         before = ctx.journal.file_state(path)  # the real size, also for a hard link
         try:
-            if delete_mode == "dry_run":
+            if not dry and path.exists() and not _stamp_matches(other):
+                raise OSError("changed since it was compared, left alone")
+            if dry:
                 outcome("○", "Would delete", "note", rel(path))
                 ctx.dropping.add(path)
             elif delete_mode == "trash":
@@ -352,8 +362,8 @@ def _apply_exact(group: ExactGroup, number: int, total: int, config: dict, stats
     if shown:
         show("exact_heading", group=group, number=number, total=total)
         show("exact_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")
-    removed = execute_deletion(keep, [(f["path"], f["size"]) for f in group.files[1:]], config["delete_mode"],
-                               stats, group.kind, rel, ctx, reason or _reason(group, "automatic"))
+    removed = execute_deletion(group.files[0], group.files[1:], config["delete_mode"], stats,
+                               group.kind, rel, ctx, reason or _reason(group, "automatic"))
     if ctx.rename and removed:  # with every copy still there, "(1)" still tells them apart
         keep = rename_kept(keep, group.paths, config["delete_mode"], stats, rel, ctx)
     return keep
@@ -1002,12 +1012,13 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
         before = before or _snapshot(group)
         totals = asdict(stats)
     keep = group.images[keep_index]["path"]
-    others = [(m["path"], m["size"]) for i, m in enumerate(group.images) if i != keep_index]
+    others = [m for i, m in enumerate(group.images) if i != keep_index]
     group.decision = "automatic" if automatic else "user"
     if reason is None:
         reason = f"visual match (worst diff {group.worst}/{group.limit}), {_how(automatic, keep_index)}"
     failed_before = stats.failed
-    group.removed = execute_deletion(keep, others, config["delete_mode"], stats, "similar", rel, ctx, reason)
+    group.removed = execute_deletion(group.images[keep_index], others, config["delete_mode"], stats, "similar",
+                                     rel, ctx, reason)
     if not group.removed and not dry:
         # Nothing could be removed: the group stays open, so a resumed session can
         # try again, and the kept file keeps its "(1)" while the copies are there.

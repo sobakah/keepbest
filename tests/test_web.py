@@ -178,6 +178,23 @@ def test_closing_the_page_stops_at_the_question_and_keeps_the_session(library, s
     assert finish(page, result) == 0
 
 
+@pytest.mark.parametrize("changed, left", [("small.jpg", ["big.png", "small.jpg"]),
+                                           ("big.png", ["big.png", "small.jpg", "tiny.jpg"])])
+def test_a_file_changed_while_its_question_is_open_is_not_removed(library, serve, changed, left):
+    library.photo("big.png", 1, size=(640, 480))
+    library.variant("big.png", "small.jpg", change=pictures.downscaled, quality=90)
+    library.variant("small.jpg", "tiny.jpg", change=pictures.downscaled, quality=85)
+    page, result = serve(library.path, confirm="always")
+    page.walk("")
+    question = page.question(1)
+    assert question["screen"] == "DecisionScreen"
+    library.photo(changed, 7)                            # saved again in an image editor: another picture
+    page.answer(question, "")
+    assert page.question(question["id"])
+    finish(page, result)
+    assert library.files() == left
+
+
 def test_permanent_needs_a_yes_on_the_page(library, serve):
     visual_pair(library)
     page, result = serve(library.path, confirm="always", delete_mode="permanent")

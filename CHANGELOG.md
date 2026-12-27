@@ -10,6 +10,9 @@ All notable changes to keepbest are documented here. The format follows
 
 - **File and folder names with digits like `²` or `①`** no longer end keepbest with an error when it
   looks for pictures.
+- **A picture you change while keepbest asks about it** is left alone. Before, keepbest removed the
+  new version, although it had compared the old one. If the picture to keep has changed, nothing of
+  the group is removed.
 - **TypeScript files** (`.ts`, `.mts`) are no longer taken for MPEG-TS videos, which have the same
   endings. Identical ones in two folders of a project were removed as duplicates.
 - **Choosing another picture to keep** no longer ends keepbest with an error when the group also holds
