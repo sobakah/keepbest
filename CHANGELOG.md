@@ -6,6 +6,11 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **File and folder names with digits like `²` or `①`** no longer end keepbest with an error when it
+  looks for pictures.
+
 ## [1.2.2] — 2026-12-13
 
 ### Fixed

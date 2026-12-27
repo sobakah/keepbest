@@ -34,6 +34,15 @@ def test_without_subfolders_only_the_main_folder_is_scanned(tree):
     assert names(find_images(tree.path, recursive=False), tree.path) == ["main.jpg"]
 
 
+def test_names_with_other_digits_are_sorted_like_text(library):
+    """str.isdigit() is true for these, but int() reads none of them."""
+    library.photo("10²3.jpg", 1)
+    library.photo("①.jpg", 2)
+    library.photo("5²/a.jpg", 3)
+    assert names(find_images(library.path, recursive=True), library.path) == ["10²3.jpg", "5²/a.jpg", "①.jpg"]
+    assert "5²" in str(folder_entries(library.path, FolderIndex()))
+
+
 def test_symlinks_are_not_followed(tree):
     os.symlink(tree / "main.jpg", tree / "link.jpg")
     assert "link.jpg" not in names(find_images(tree.path, recursive=True), tree.path)

@@ -55,11 +55,11 @@ VIDEO_OPTIONS = {True: "included", False: "excluded"}
 def natural_key(path: Path):
     """Sort 'IMG_2' before 'IMG_10' instead of lexicographically."""
     parts = _NATURAL_RE.split(path.name.lower())
-    return (str(path.parent).lower(), [int(p) if p.isdigit() else p for p in parts])
+    return (str(path.parent).lower(), [int(p) if p.isdecimal() else p for p in parts])
 
 
 def _natural_parts(rel: str):
-    return [[int(p) if p.isdigit() else p for p in _NATURAL_RE.split(part.lower())]
+    return [[int(p) if p.isdecimal() else p for p in _NATURAL_RE.split(part.lower())]
             for part in PurePosixPath(rel).parts]
 
 
