@@ -326,6 +326,7 @@ found.
   new kind of message needs an entry in `terminal._MESSAGES` and `web.message_data`.
 - Texts are worded for the page: no "press x". Key badges only for Enter and the numbers; other keys
   are a bold letter in the label.
+- A held key answers one question only: `Question` ignores repeats.
 - Pictures stay off until switched on. Forms stay shown, dimmed, until their next state arrives.
   View buttons lose the focus after a click, so Enter always reaches the flow.
 - The page's look is lyrembed's (its CLAUDE.md has the rules): `static/base.css`, `static/icons.js`
@@ -358,7 +359,9 @@ found.
   run's output. Record the suite on the old code (a `git worktree` with the current `conftest.py`)
   and on the new one, then `diff -r`.
   With `KEEPBEST_RECORD_COLOR=always`, about 10 tests fail on both sides.
-- The page is covered by API tests. Clicking through it is a manual check with Playwright in a venv
+- `tests/test_keys.py` presses keys on the page in a headless Chrome or Chromium
+  (`tests/browser.py`, no package needed); it skips without one.
+- The rest of the page is covered by API tests. Clicking through it is a manual check with Playwright in a venv
   outside the repository, generated pictures only: light and dark, and 390 px wide. The page's CSP
   blocks `wait_for_function`; wait with locators. A full-page screenshot shows the sticky header where
   the page was scrolled to.

@@ -15,6 +15,8 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Fixed
 
+- **Holding Enter** on the page decides one group. Before, the key's repetitions decided one group
+  after the other, without showing them.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.

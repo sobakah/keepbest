@@ -923,7 +923,8 @@ function Question({ question, onAnswer, stale = false }) {
   // The terminal's keys: a single-letter key of the screen, y/n, Enter.
   const keys = useRef(null);
   keys.current = (e) => {
-    if (stale || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    // A held key repeats: it would answer the next questions too, unseen.
+    if (stale || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (question.kind === 'screen') {
       const key = e.key === 'Enter' ? '' : e.key.toLowerCase();
       if ((key.length === 1 || key === '') && question.keys.includes(key) && !(key === '' && e.target.tagName === 'BUTTON')) {
