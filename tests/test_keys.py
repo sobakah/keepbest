@@ -3,12 +3,14 @@ Enter removes files, so it must reach the question only when it is meant for it.
 
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
 
 from browser import CHROME, Browser
 from conftest import ADDRESS, REPO, make_video, remux, requires_ffmpeg
+from keepbest import servermode, web
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
 QUESTION = "document.querySelector('.question:not(.stale) .prompt')?.innerText"
@@ -84,3 +86,39 @@ def test_enter_on_a_link_opens_it_and_answers_nothing(library, keepbest_page):
     page.press("Enter")
     page.wait("document.body.innerText.includes('Trashed')")
     assert library.files() == ["a.mp4"]
+
+
+def test_keys_answer_nothing_behind_the_trash_view(tmp_path, browser):
+    """Server mode's Trash view hides the question, which goes on waiting."""
+    front = web.WebFront(echo=False)
+    mode = servermode.ServerMode(program="keepbest", host="127.0.0.1", port=0, root=tmp_path,
+                                 allowed_hosts=frozenset({"nas.example:8444"}), password="pw")
+    server = web._Server(front, "", mode=mode)
+    front.mode = mode
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    answers = []
+    asking = threading.Thread(target=lambda: answers.append(front.confirm("Go on?", default=True)), daemon=True)
+    asking.start()
+    try:
+        page = browser("http://nas.example:8444/", hosts=f"MAP nas.example:8444 127.0.0.1:{server.port}")
+        page.wait("document.activeElement.id === 'password'")
+        page.press("p")
+        page.press("w")
+        page.press("Enter")
+        wait_for_question(page, "Go on?")
+        page.click("button[title='What went to the trash']")
+        page.wait("!!document.querySelector('main > [hidden]')")
+        page.click("main h1")                             # the focus is on no button
+        page.press("Enter")
+        page.press("y")
+        time.sleep(0.5)
+        assert answers == []
+        page.click("button[title='What went to the trash']")
+        page.js("document.activeElement.blur()")
+        wait_for_question(page, "Go on?")
+        page.press("Enter")
+        asking.join(timeout=10)
+        assert answers == [True]
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -656,7 +656,7 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
   </div>`;
 }
 
-function GroupScreen({ question, answer, sending }) {
+function GroupScreen({ question, answer, sending, covered }) {
   const q = question;
   const g = q.group;
   const decision = q.screen === 'DecisionScreen';
@@ -687,7 +687,7 @@ function GroupScreen({ question, answer, sending }) {
   const keys = useRef(null);
   keys.current = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName) || takesEnter(e.target)) return;
-    if (!pictures) return;
+    if (!pictures || covered) return;
     if (e.key === ' ' && layout === 'flip') { e.preventDefault(); flip(); }
     else if (e.key === '+') zoomTo(ZOOMS[Math.min(ZOOMS.indexOf(view.z) + 1, ZOOMS.length - 1)] || 2);
     else if (e.key === '-') zoomTo(ZOOMS[Math.max(ZOOMS.indexOf(view.z) - 1, 0)] || 1);
@@ -911,7 +911,8 @@ const TITLES = {
 // What Enter works by itself while it has the focus: it must not answer the question too.
 const takesEnter = (element) => ['BUTTON', 'A', 'SUMMARY'].includes(element.tagName);
 
-function Question({ question, onAnswer, stale = false }) {
+// *covered*: the Trash view is shown instead; the question waits, and takes no keys.
+function Question({ question, onAnswer, stale = false, covered = false }) {
   const [sending, setSending] = useState(false);
   // One answer per question: a second click while the first is on its way
   // (a double click) must never decide twice.
@@ -927,7 +928,7 @@ function Question({ question, onAnswer, stale = false }) {
   const keys = useRef(null);
   keys.current = (e) => {
     // A held key repeats: it would answer the next questions too, unseen.
-    if (stale || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (stale || covered || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (question.kind === 'screen') {
       const key = e.key === 'Enter' ? '' : e.key.toLowerCase();
       if ((key.length === 1 || key === '') && question.keys.includes(key) && !(key === '' && takesEnter(e.target))) {
@@ -946,7 +947,7 @@ function Question({ question, onAnswer, stale = false }) {
     return () => removeEventListener('keydown', handler);
   }, []);
 
-  const props = { question, answer, sending: sending || stale };
+  const props = { question, answer, sending: sending || stale, covered };
   let title = question.prompt;
   let body;
   if (question.kind === 'confirm') {
@@ -1216,6 +1217,7 @@ function App() {
   const shown = question || (holdLast.current && finished === null ? lastQuestion.current : null);
   // The yes/no question a change on a form leads to: over the form, which stays, dimmed.
   const under = question && question.kind === 'confirm' && changing.current ? lastForm.current : null;
+  const covered = trashing && !!server;
   const now = shown && ['StartScreen', 'FolderScreen'].includes(shown.screen) ? 'settings'
     : shown && shown.kind === 'path' ? null : step;
   const steps = events.some((e) => e && e.kind === 'banner' && stepOf(e.text) === 'optimize')
@@ -1248,14 +1250,14 @@ function App() {
     <${UpdateNotice} update=${update} onError=${setError} /></div>
     <main class="wide">
       ${trashing && server && html`<${TrashView} onClose=${() => setTrashing(false)} onError=${setError} ready=${server.trash} />`}
-      <div hidden=${trashing && !!server}>
+      <div hidden=${covered}>
       ${sections.map((s, i) => html`<section class=${'section' + (i < sections.length - 1 ? ' old' : '')} key=${i}>
         ${s.title && html`<h2><span class="dot"><${StepIcon} name=${STEP_ICONS[s.step] || 'flag'} /></span>${s.title.replace(/^Stage \d · /, '')}</h2>`}
         ${s.items.map((e) => html`<${Item} key=${e.id} event=${e} />`)}
       </section>`)}
       ${under ? html`<${Question} key=${under.id} question=${under} onAnswer=${answer} stale=${true} />
-          <div class="overlay ask"><div class="card"><${Question} key=${question.id} question=${question} onAnswer=${answer} /></div></div>`
-        : shown && html`<${Question} key=${shown.id} question=${shown} onAnswer=${answer} stale=${!question} />`}
+          <div class="overlay ask"><div class="card"><${Question} key=${question.id} question=${question} onAnswer=${answer} covered=${covered} /></div></div>`
+        : shown && html`<${Question} key=${shown.id} question=${shown} onAnswer=${answer} stale=${!question} covered=${covered} />`}
       ${finished !== null && !question && html`<section class="section status">
         <img class="status-icon" src="/static/icon.svg" alt="" />
         <h1>${finished === 0 ? 'keepbest has finished' : finished === 130 ? 'keepbest was stopped' : `keepbest ended with exit code ${finished}`}</h1>
