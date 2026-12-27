@@ -1,6 +1,7 @@
 """End to end: the three stages, deleting, the log, renaming and the command line."""
 
 import os
+import signal
 from pathlib import Path
 
 from PIL import Image
@@ -350,6 +351,40 @@ def test_a_pipx_install_is_told_to_inject_the_plugin(monkeypatch):
     from keepbest.core_logic import jxl_install_hint
     monkeypatch.setattr(sys, "prefix", "/home/u/.local/share/pipx/venvs/keepbest")
     assert "pipx inject keepbest pillow-jxl-plugin" in jxl_install_hint()[0]
+
+
+def _dies_on_bad(path, factor):
+    """Runs in a worker process."""
+    if "bad" in path or ("once" in path and not os.path.exists(path)):
+        if "once" in path:
+            open(path, "w").close()
+        os.kill(os.getpid(), signal.SIGKILL)                        # what the system does when memory runs out
+    return path, factor
+
+
+def test_a_worker_process_that_dies_costs_only_its_picture(tmp_path):
+    from keepbest.core_logic import _parallel, _Workers
+    names = [f"{n}" for n in range(400)]
+    names[5] = names[200] = "bad"
+    workers = _Workers()
+    try:
+        results = _parallel(workers, _dies_on_bad, names, "Reading", 2, lost=lambda name: "lost")
+        assert results == ["lost" if n == "bad" else (n, 2) for n in names]
+        names[5] = names[200] = "good"
+        names[100] = str(tmp_path / "once")                         # works when taken again by itself
+        assert _parallel(workers, _dies_on_bad, names, "Reading", 1) == [(n, 1) for n in names]
+    finally:
+        workers.shutdown()
+
+
+def test_only_as_many_workers_as_processors_allowed(monkeypatch):
+    """A container can be limited to a few of the computer's processors."""
+    from keepbest.core_logic import _Workers
+    monkeypatch.setattr(os, "cpu_count", lambda: 16)
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 2, raising=False)
+    workers = _Workers()
+    workers.shutdown()
+    assert workers.count == 2
 
 
 def test_a_file_that_vanishes_while_hashing_is_left_out(library, monkeypatch):

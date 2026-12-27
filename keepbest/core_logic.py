@@ -9,6 +9,7 @@ import re
 import sys
 import threading
 from collections import defaultdict
+from concurrent.futures.process import BrokenProcessPool
 import time
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime
@@ -453,13 +454,17 @@ def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, re
         return keep_index
 
 
+def _result(future):
+    """The future's result. Waiting for it notices a stop on the page."""
+    while not future.done():
+        check_stop()
+        concurrent.futures.wait([future], timeout=STOP_INTERVAL)
+    return future.result()
+
+
 def _finished(futures):
-    """The futures' results in order. Waiting for one notices a stop on the page."""
-    for future in futures:
-        while not future.done():
-            check_stop()
-            concurrent.futures.wait([future], timeout=STOP_INTERVAL)
-        yield future.result()
+    """The futures' results in order."""
+    return map(_result, futures)
 
 
 def _threaded(fn, items: list, workers: int, label: str) -> list:
@@ -775,15 +780,70 @@ def _chunk(fn, items: list, extra: tuple) -> list:
     return [fn(item, *extra) for item in items]
 
 
-def _parallel(executor, fn, items: list, label: str, *extra) -> list:
-    results = []
+class _Workers:
+    """Worker processes. When one dies (out of memory, a crash in a decoder), Python
+    gives up the whole pool with all queued work: restart() makes a new one."""
+
+    def __init__(self) -> None:
+        # Those this process may use (a container can be limited); Python before 3.13 can't tell.
+        available = getattr(os, "process_cpu_count", os.cpu_count)()
+        self.count = min(available or 4, 61)        # 61: the most Windows takes
+        self._start()
+
+    def _start(self) -> None:
+        # Workers ignore Ctrl+C; the main process cancels queued work so an
+        # interrupt stops at once instead of finishing every pending image.
+        self._pool = concurrent.futures.ProcessPoolExecutor(self.count, initializer=ignore_sigint)
+        self.submit, self.shutdown = self._pool.submit, self._pool.shutdown
+
+    def restart(self) -> None:
+        self.shutdown(wait=False, cancel_futures=True)
+        self._start()
+
+
+def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambda item: None) -> list:
+    """fn over items in the worker processes; the results in order. When a process
+    dies, the pictures being worked on are taken again one at a time, and *lost*(item)
+    is the result of one whose process dies then too; the others go on as before."""
+    results = {}
+    chunks = [items[i:i + CHUNK] for i in range(0, len(items), CHUNK)]
+    waiting = list(range(len(chunks)))
     with progress(label, len(items)) as bar:
-        for chunk in _finished([executor.submit(_chunk, fn, items[i:i + CHUNK], extra)
-                                for i in range(0, len(items), CHUNK)]):
-            for result in chunk:
-                results.append(result)
-                bar.advance()
-    return results
+        while waiting:
+            futures = {}
+            try:
+                for n in waiting:
+                    futures[n] = workers.submit(_chunk, fn, chunks[n], extra)
+            except BrokenProcessPool:
+                pass
+            for n, future in futures.items():
+                try:
+                    results[n] = _result(future)
+                except BrokenProcessPool:
+                    continue
+                for _ in chunks[n]:
+                    bar.advance()
+            waiting = [n for n in waiting if n not in results]
+            if not waiting:
+                break
+            workers.restart()
+            # Work is handed out in order, so what a process had is among the first ones.
+            suspects, waiting = waiting[:workers.count], waiting[workers.count:]
+            for n in suspects:
+                results[n] = []
+                for item in chunks[n]:
+                    try:
+                        results[n].append(_result(workers.submit(fn, item, *extra)))
+                    except BrokenProcessPool:
+                        workers.restart()
+                        results[n].append(lost(item))
+                    bar.advance()
+    return [result for n in range(len(chunks)) for result in results[n]]
+
+
+def _unreadable(path: Path) -> dict:
+    """analyze_image's result for a picture whose worker process dies."""
+    return {"path": path, "error": "reading it ended the process (out of memory, or a damaged file)"}
 
 
 def drop_ignored(groups: list[Group], ignores) -> tuple[list[Group], int]:
@@ -844,12 +904,10 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
     hash_size = config["hash_size"]
     max_hash = config["hash_max_distance"]
 
-    # Workers ignore Ctrl+C; the main process cancels queued work so an
-    # interrupt stops at once instead of finishing every pending image.
-    executor = concurrent.futures.ProcessPoolExecutor(initializer=ignore_sigint)
+    workers = _Workers()
     try:
-        results = _parallel(executor, analyze_image, files, "Analyzing images",
-                            hash_size, config["format_ranks"], config["prefer_jxl"])
+        results = _parallel(workers, analyze_image, files, "Analyzing images",
+                            hash_size, config["format_ranks"], config["prefer_jxl"], lost=_unreadable)
 
         for r in results:
             if planned and "error" not in r and r["path"] in planned:
@@ -877,7 +935,7 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
             # small first, so only pictures with a pair left are loaded in full
             pairs = hint_pairs(metas, hints)
             seen = sorted({i for pair in pairs for i in pair})
-            small = _parallel(executor, _safe_thumbnail, [metas[i]["path"] for i in seen], "Looking at groups",
+            small = _parallel(workers, _safe_thumbnail, [metas[i]["path"] for i in seen], "Looking at groups",
                               COARSE_LOAD)
             rough = {i: coarse(t) for i, t in zip(seen, small)}
             pairs = {(a, b) for a, b in pairs if not coarse_apart(rough[a], rough[b], limit)}
@@ -887,14 +945,14 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
         thumbs = {}
         if involved:
             paths = [metas[i]["path"] for i in involved]
-            for i, t in zip(involved, _parallel(executor, _safe_thumbnail, paths,
+            for i, t in zip(involved, _parallel(workers, _safe_thumbnail, paths,
                                                  "Loading pictures", config["compare_size"])):
                 if t is not None:
                     thumbs[i] = t
     except BaseException:
-        executor.shutdown(wait=False, cancel_futures=True)
+        workers.shutdown(wait=False, cancel_futures=True)
         raise
-    executor.shutdown(wait=True)
+    workers.shutdown(wait=True)
 
     # The counter counts candidate pairs: each one the anchor is compared with
     # (or skips), then those of the images that leave with its group.

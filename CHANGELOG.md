@@ -27,6 +27,8 @@ All notable changes to keepbest are documented here. The format follows
   reported instead of ending keepbest with an error.
 - **Black-and-white scans, GIFs and PNGs with a colour palette** match their copies more reliably, and
   their previews are smoother.
+- **A picture that takes too much memory or crashes the picture library** is skipped and named. Before,
+  it ended the whole run.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.
