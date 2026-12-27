@@ -784,7 +784,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             return "change", None
         elif choice == "a" and saved and saved_finished and not forced_dry:
             return "apply_saved", saved
-        elif choice in ("x", "n") and saved:
+        elif choice == "n" and saved:
             if confirm("Discard the saved session for this folder?", tone="warn"):
                 store.delete()
                 info("Saved session discarded - all settings can be changed now; Enter starts a new scan.")

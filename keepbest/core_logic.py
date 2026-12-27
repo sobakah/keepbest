@@ -353,7 +353,6 @@ class ExactGroup:
                    tracks=data.get("tracks", "same"))
 
 
-EXACT_REASON = "exact copy (identical bytes), automatic"
 REMUX_REASON = "remux (same video stream, other container)"
 
 
@@ -1265,8 +1264,8 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                 dim(f"Opened {count} images with {used}.")
             continue
 
-        # Enter keeps the recommendation; "k" still works for old muscle memory.
-        keep_index = 0 if choice in ("", "k") else int(choice) if choice.isdigit() else None
+        # Enter keeps the recommendation.
+        keep_index = 0 if choice == "" else int(choice) if choice.isdigit() else None
         if keep_index is None or not 0 <= keep_index < count:
             warn("Unknown option.")
             continue
