@@ -324,6 +324,16 @@ def test_keeping_another_image_never_removes_a_file_with_several_pictures(librar
     assert library.files() == ["pages.tif", "small.jpg"]
 
 
+def test_keeping_another_image_leaves_a_file_with_several_pictures_out(library, run_cli):
+    """With a third file in the group, the choice is carried out for that one."""
+    save_with_second_picture(pictures.photo(1, (640, 480)), library / "pages.tif")
+    library.variant("pages.tif", "medium.jpg", pictures.downscaled, quality=95)
+    library.variant("pages.tif", "small.jpg", pictures.downscaled, quality=70)
+    result = run_cli(library.path, "-i", keys=["", "1", "", ""])   # keep #1 instead, confirm, finish
+    assert "holds several pictures, only ever kept" in result.stdout
+    assert library.files() == ["medium.jpg", "pages.tif"]
+
+
 @pytest.mark.skipif(__import__("keepbest.image_utils").image_utils.JXL_SUPPORTED,
                     reason="the hint only appears without pillow-jxl-plugin")
 def test_without_the_jxl_plugin_the_hint_names_this_python(library, run_cli):

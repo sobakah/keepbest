@@ -1046,7 +1046,7 @@ def regroup_around(group: Group, keep_index: int, config: dict) -> list[tuple[di
         if i == keep_index:
             continue
         if (meta.get("frames") or 1) > 1:
-            far.append((meta, "frames"))
+            far.append((meta, "frames", None))
             continue
         score = spot = None
         if anchor is not None and aspect_ratio_close(keeper, meta, config["max_aspect_diff"]):

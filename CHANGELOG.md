@@ -10,6 +10,9 @@ All notable changes to keepbest are documented here. The format follows
 
 - **File and folder names with digits like `²` or `①`** no longer end keepbest with an error when it
   looks for pictures.
+- **Choosing another picture to keep** no longer ends keepbest with an error when the group also holds
+  a file with several pictures (a camera's MPO photo or a TIFF with pages). That file stays, and the
+  choice applies to the others.
 
 ## [1.2.2] — 2026-12-13
 
