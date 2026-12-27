@@ -36,7 +36,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import container
 from . import front as front_mod
 from . import selfupdate, servermode, trashview
-from .config import NAME, PROJECT_URL, __version__
+from .config import NAME, PROJECT_URL, __version__, expand
 from .core_logic import format_size
 from .front import (AfterDryRunScreen, DecisionScreen, EndScreen, FolderRow, FolderScreen, Front, HandledScreen,
                     Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
@@ -659,7 +659,7 @@ class WebFront(Front):
                 value = typed_path(value)          # checked as the flow will open it
                 if self.mode is not None and value:
                     try:
-                        self.mode.inside(Path(value))
+                        self.mode.inside(expand(value).absolute())
                     except servermode.OutsideRoot as exc:
                         raise ApiError(403, str(exc)) from exc
             self._answers[qid] = value
@@ -803,7 +803,7 @@ def list_folders(raw: str, mode: servermode.ServerMode | None = None) -> dict:
     server mode only inside the root, which is also Home and Pictures."""
     from .app import is_protected
 
-    path = Path(raw).expanduser() if raw else mode.root if mode is not None else pictures_folder()
+    path = expand(raw) if raw else mode.root if mode is not None else pictures_folder()
     try:
         path = path.resolve()
         if mode is not None:

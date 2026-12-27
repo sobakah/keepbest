@@ -115,6 +115,28 @@ def test_broken_json_warns_and_uses_the_defaults(tmp_path):
     assert warnings
 
 
+def test_a_config_that_is_not_utf_8_warns_and_uses_the_defaults(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_bytes('{"log_file": "/tmp/Größe.log"}'.encode("latin-1"))
+    config, warnings = load_config(path)
+    assert config["delete_mode"] == "trash" and "is invalid" in warnings[0]
+
+
+def test_a_tilde_name_without_such_a_user_is_an_ordinary_name(library, run_cli):
+    from pathlib import Path
+    from keepbest.journal import resolve_journal_path
+    from keepbest.session import resolve_log_path
+    from keepbest.web import ApiError, list_folders
+    for resolve in (resolve_journal_path, resolve_log_path):
+        assert resolve("~nobody-here/file").name == "file"
+    with pytest.raises(ApiError):                               # no such folder, not a crash
+        list_folders("~nobody-here/x")
+    result = run_cli("~nobody-here/x", "--auto")
+    assert result.returncode == 2 and "Not a directory" in result.stdout + result.stderr
+    assert "no such folder" in run_cli(library.path, "-r", "--auto", "--exclude", "~nobody-here/x").stdout
+    assert resolve_log_path("~/keepbest.log") == Path.home() / "keepbest.log"
+
+
 def test_prefer_jxl_must_be_true_or_false(tmp_path):
     path = tmp_path / "config.json"
     path.write_text('{"prefer_jxl": "yes"}')

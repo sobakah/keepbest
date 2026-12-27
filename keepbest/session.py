@@ -10,7 +10,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from .config import NAME, OLD_NAME, project_dir
+from .config import NAME, OLD_NAME, expand, project_dir
 from .ui import warn
 
 try:
@@ -83,7 +83,7 @@ def resolve_log_path(setting) -> Path | None:
         base = state_dir()
     if setting in (None, "", True):
         return base / LOG_NAME
-    path = Path(str(setting)).expanduser()
+    path = expand(str(setting))
     return path if path.is_absolute() else base / path
 
 

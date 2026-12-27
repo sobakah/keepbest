@@ -89,6 +89,14 @@ def project_dir() -> Path | None:
     return root if (root / "pyproject.toml").is_file() else None
 
 
+def expand(path: str | Path) -> Path:
+    """*path* with "~" as the home folder. A "~name" no user has is a name like any other."""
+    try:
+        return Path(path).expanduser()
+    except RuntimeError:
+        return Path(path)
+
+
 def config_home() -> Path:
     xdg = os.environ.get("XDG_CONFIG_HOME")
     return Path(xdg) if xdg else Path.home() / ".config"
@@ -164,7 +172,7 @@ def load_config(explicit_path: Path | None = None) -> tuple[dict, list[str]]:
         try:
             with open(path, "r", encoding="utf-8") as handle:
                 loaded = json.load(handle)
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:  # no JSON, or not UTF-8
             warnings.append(f"Configuration file '{path}' is invalid, using defaults: {exc}")
             continue
         if not isinstance(loaded, dict):

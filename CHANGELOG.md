@@ -23,6 +23,8 @@ All notable changes to keepbest are documented here. The format follows
   such as Enter starting the scan.
 - **Server mode:** a folder typed in quotes could lead outside `--root`, if keepbest was started from a
   folder inside it.
+- A config file that isn't UTF-8, and a path such as `~name/Pictures` without a user of that name, are
+  reported instead of ending keepbest with an error.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.

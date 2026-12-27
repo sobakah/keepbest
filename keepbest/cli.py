@@ -344,7 +344,7 @@ def _serve_network(args, app, config: dict, settings: dict) -> int:
             if ":" not in args.optimizer_host:
                 raise servermode.SetupError("--optimizer-host takes NAME:PORT, the proxy's address for "
                                             "media-optimizer's page, such as nas.local:8445")
-    except servermode.SetupError as exc:
+    except (servermode.SetupError, RuntimeError) as exc:  # RuntimeError: --root ~name, without such a user
         ui.error(str(exc))
         return 2
     # SIGINT is server mode's stop (a container's STOPSIGNAL). Started in the

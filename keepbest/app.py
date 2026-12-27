@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import container, handoff, running
-from .config import NAME, __version__
+from .config import NAME, __version__, expand
 from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_from_session,
                         apply_dry_run, find_exact_duplicates, find_remuxes, find_similar_images,
                         dry_run_from_session, planned_changes, remaining_dry_run,
@@ -308,7 +308,7 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
     current = initial
     while True:
         if current is not None:
-            resolved = current.expanduser().resolve()
+            resolved = expand(current).resolve()
             if is_protected(resolved):
                 error("\n" + protected_message(resolved))
             elif resolved.is_dir():
@@ -1038,7 +1038,7 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
 def normalize_excluded(target: Path, folders) -> set[str]:
     result = set()
     for folder in folders or ():
-        path = Path(folder).expanduser()
+        path = expand(folder)
         # "sub/../sub" or "../other" are tidied up first, so they match the folder
         # they name, or are reported when they lead outside the scanned folder.
         path = path.resolve() if path.is_absolute() else Path(os.path.normpath(target / path))
@@ -1070,7 +1070,7 @@ def run(initial: Path | None, base_config: dict, base_settings: dict, auto: bool
         return run_groups(*groups, base_config, base_settings, auto, index, exclude)
 
     if auto:
-        target = initial.expanduser().resolve()
+        target = expand(initial).resolve()
         if not target.is_dir():
             error(f"Not a directory: {target}")
             return 2

@@ -16,7 +16,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from .config import NAME, __version__
+from .config import NAME, __version__, expand
 from .session import state_dir
 from .ui import StyleUI
 
@@ -37,7 +37,7 @@ def resolve_journal_path(setting) -> Path | None:
         return None
     if setting in (None, "", True):
         return state_dir() / JOURNAL_NAME
-    path = Path(str(setting)).expanduser()
+    path = expand(str(setting))
     return path if path.is_absolute() else state_dir() / path
 
 
