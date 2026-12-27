@@ -299,6 +299,7 @@ found.
 - Changing the meaning of a field or event needs `"v": 2` and a matching change in picktag. Adding
   fields is fine.
 - An event is written only after its action succeeded, never in a dry run, not even `run_start`.
+  It is written before the result is shown, as showing it can fail (a closed pipe).
   Size and mtime are taken before the removal.
 - `execute_deletion` and `rename_kept` are the only places that change media files. A new one needs
   an event too. (Server mode's **Restore** writes none.)
