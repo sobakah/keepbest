@@ -34,6 +34,9 @@ All notable changes to keepbest are documented here. The format follows
 - **Choosing another picture to keep** no longer ends keepbest with an error when the group also holds
   a file with several pictures (a camera's MPO photo or a TIFF with pages). That file stays, and the
   choice applies to the others.
+- **The log and picktag's journal hold every removed file**, also when the output can't be shown, as
+  with `keepbest --auto | head`. Such a file was listed as failed in the log and missing in the
+  journal. When the output is closed, the run now stops with a message.
 
 ## [1.2.2] — 2026-12-13
 

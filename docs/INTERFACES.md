@@ -25,7 +25,7 @@ keepbest FOLDER -r --no-browser
 | Code | Meaning |
 |---|---|
 | 0 | Done, or *Quit* on a screen that offers it |
-| 1 | Some files could not be removed |
+| 1 | Some files could not be removed, or the run ended early because of an error, such as a closed output |
 | 2 | An unusable folder, config or option, or with `--auto` or `--groups` a folder another keepbest works on |
 | 130 | Stopped with Ctrl+C, with *Quit* while keepbest works, or by closing the page |
 

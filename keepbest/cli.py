@@ -320,9 +320,14 @@ def main(argv: list[str] | None = None) -> int:
     update = _UpdateCheck() if config["check_for_updates"] else None
     try:
         code = app.run(Path(args.path or "."), config, settings, auto=args.auto, exclude=args.exclude, groups=groups)
+        sys.stdout.flush()
     except KeyboardInterrupt:
         print("\n\nProgram aborted by user.")
         return 130
+    except BrokenPipeError:   # "keepbest --auto | head": nobody reads the rest
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())   # or Python complains at its end
+        print("The output was closed, so the run stopped there.", file=sys.stderr)
+        return 1
     if update is not None:
         update.report()
     return code

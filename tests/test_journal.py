@@ -122,6 +122,43 @@ def test_a_copy_number_rename_is_journalled(library, run_cli, journal):
                        "mtime_ns": after.st_mtime_ns, "reason": "copy_number"}
 
 
+@pytest.mark.parametrize("line, event", [("Trashed", "removed"), ("Renamed", "renamed")])
+def test_a_change_is_recorded_before_it_is_shown(library, tmp_path, journal, monkeypatch, line, event):
+    """Showing it can fail (a closed pipe, a name the terminal can't print): the file is changed by then."""
+    from keepbest import app, core_logic
+    from keepbest.config import load_config
+    library.photo("a (1).png", 1)
+    library.copy_of("a (1).png", "a (2).png")
+
+    def closed(symbol, label, *args):
+        if label == line:
+            raise BrokenPipeError
+    monkeypatch.setattr(core_logic, "outcome", closed)
+    config = {**load_config()[0], "log_file": str(tmp_path / "log.txt")}
+    settings = {"stages": "1", "recursive": False, "no_ignore": False, "videos": False, "confirm": "never"}
+    with pytest.raises(BrokenPipeError):
+        app.run(library.path, config, settings, auto=True)
+    assert changes(journal())[-1]["event"] == event and journal()[-1]["event"] == "run_end"
+    log = (tmp_path / "log.txt").read_text()
+    assert line.upper() in log and "FAILED" not in log
+
+
+def test_a_closed_output_stops_the_run_without_a_traceback(library, config_file, journal):
+    for i in range(60):                                       # enough that it isn't done by then
+        library.photo(f"{i}.png", i, size=(64, 48))
+        library.copy_of(f"{i}.png", f"{i} copy.png")
+    proc = subprocess.Popen([sys.executable, "-u", "-m", "keepbest", "-c", str(config_file.path), "--auto",
+                             str(library.path)], cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    while "Trashed" not in proc.stdout.readline():
+        pass
+    proc.stdout.close()
+    err = proc.stderr.read()
+    proc.stderr.close()
+    assert proc.wait(timeout=20) == 1 and "output was closed" in err and "Traceback" not in err
+    removed = [r["path"] for r in changes(journal()) if r["event"] == "removed"]
+    assert len(removed) == 120 - len(library.files())            # every file that is gone is in the journal
+
+
 def final_name(records, index, path):
     """Where *path* ends up: later events of the run may rename or remove it again
     (a Stage 1 keeper can lose to a larger picture in Stage 3)."""

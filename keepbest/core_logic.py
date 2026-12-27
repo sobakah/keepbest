@@ -217,28 +217,27 @@ def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
         try:
             if not dry and path.exists() and not _stamp_matches(other):
                 raise OSError("changed since it was compared, left alone")
-            if dry:
-                outcome("○", "Would delete", "note", rel(path))
-                ctx.dropping.add(path)
-            elif delete_mode == "trash":
+            if delete_mode == "trash":
                 send2trash(path)
-                ctx.became(path, None)
-                outcome("✗", "Trashed", "bad", rel(path))
-                ctx.record("TRASHED", path, keep, reason)
-                ctx.journal.removed(path, before, "trash", keep, kind, hard_link)
             elif delete_mode == "permanent":
                 path.unlink()
-                ctx.became(path, None)
-                outcome("✗", "Deleted", "bad", rel(path))
-                ctx.record("DELETED", path, keep, reason)
-                ctx.journal.removed(path, before, "permanent", keep, kind, hard_link)
-            else:
+            elif not dry:
                 raise ValueError(f"unknown delete_mode {delete_mode!r}")
         except Exception as exc:
-            error(f"  ! Failed        {rel(path)}: {exc}")
             ctx.record("FAILED", path, keep, f"{reason}; error: {exc}")
             stats.failed += 1
+            error(f"  ! Failed        {rel(path)}: {exc}")
             continue
+        # Recorded before it is shown: showing it can fail (a closed pipe), and the file is gone.
+        if dry:
+            ctx.dropping.add(path)
+            outcome("○", "Would delete", "note", rel(path))
+        else:
+            trashed = delete_mode == "trash"
+            ctx.became(path, None)
+            ctx.record("TRASHED" if trashed else "DELETED", path, keep, reason)
+            ctx.journal.removed(path, before, delete_mode, keep, kind, hard_link)
+            outcome("✗", "Trashed" if trashed else "Deleted", "bad", rel(path))
         if hard_link:
             dim(f"                  (a hard link to {rel(keep)}: only the extra name is removed, no space is freed)")
         removed += 1
@@ -281,12 +280,12 @@ def rename_kept(keep: Path, group_paths: list[Path], delete_mode: str, stats: St
         ctx.record("FAILED", keep, detail=f"rename to {target.name}; error: {exc}")
         stats.failed += 1
         return keep
-    outcome("✎", "Renamed", "ok", f"{rel(keep)} → {target.name}")
-    ctx.record("RENAMED", keep, detail=f"new name {target}")
-    ctx.journal.renamed(keep, target, "copy_number")
     ctx.renamed[keep] = target
     ctx.became(keep, target)
+    ctx.record("RENAMED", keep, detail=f"new name {target}")
+    ctx.journal.renamed(keep, target, "copy_number")
     stats.renamed += 1
+    outcome("✎", "Renamed", "ok", f"{rel(keep)} → {target.name}")
     return target
 
 
