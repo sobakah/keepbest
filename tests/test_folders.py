@@ -83,6 +83,16 @@ def test_a_folder_that_is_there_twice_is_read_once(tree, monkeypatch):
         "Familie/a.jpg", "main.jpg"]
 
 
+def test_auto_reads_the_folder_once(tree, monkeypatch):
+    from keepbest import app
+    from keepbest.config import load_config
+    calls, find = [], app.find_images
+    monkeypatch.setattr(app, "find_images", lambda *args, **kwargs: calls.append(args) or find(*args, **kwargs))
+    settings = {"stages": "1", "recursive": True, "no_ignore": False, "videos": True, "confirm": "never"}
+    assert app.run(tree.path, load_config()[0], settings, auto=True) == 0
+    assert len(calls) == 1
+
+
 def test_symlinks_are_not_followed(tree):
     os.symlink(tree / "main.jpg", tree / "link.jpg")
     assert "link.jpg" not in names(find_images(tree.path, recursive=True), tree.path)

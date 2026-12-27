@@ -12,6 +12,7 @@ All notable changes to keepbest are documented here. The format follows
   the sound earlier or later, or starting with another sound track. The details of each file say
   which. Before, keepbest kept the older one, which could be the one before the correction. With
   `--auto`, or **Confirm** set to *never*, such videos are left alone.
+- `--auto` with subfolders starts faster in large folders: it looks for the files once, not twice.
 
 ### Fixed
 

@@ -919,7 +919,9 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
     journal = Journal(None if dry else resolve_journal_path(config.get("journal_file")))
     ctx = RunContext(
         action_log, ctx_store,
-        matching=resume.get("matching") if resume else matching_settings(config, settings, target, index),
+        # only saved with a session: without one (--auto), its count of folders would read the folder again
+        matching=resume.get("matching") if resume
+        else matching_settings(config, settings, target, index) if ctx_store is not None else None,
         created=resume.get("created") if resume else None,
         rename=config["rename_numbered"], dry=dry, scanned=scanned, journal=journal,
     )
