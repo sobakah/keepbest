@@ -25,6 +25,8 @@ All notable changes to keepbest are documented here. The format follows
   folder inside it.
 - A config file that isn't UTF-8, and a path such as `~name/Pictures` without a user of that name, are
   reported instead of ending keepbest with an error.
+- **Black-and-white scans, GIFs and PNGs with a colour palette** match their copies more reliably, and
+  their previews are smoother.
 - **White pictures on a transparent background**, such as icons and logos, no longer count as
   duplicates of each other. keepbest compared them on white, where they all look the same, and could
   remove different ones without a question.

@@ -146,13 +146,15 @@ def _normalize(img, max_side):
 
     if img.mode in _HIGH_BIT_MODES:
         img = _to_8_bit(img)
+    elif img.mode in ("P", "1"):  # Pillow would shrink these by leaving out pixels
+        img = img.convert("L" if img.mode == "1" else "RGBA" if "transparency" in img.info else "RGB")
 
     img.thumbnail((max_side, max_side), Image.LANCZOS, reducing_gap=3.0)
 
     # Flatten transparency onto white; otherwise hidden RGB values under transparent
     # pixels (often black) decide the comparison.
     alpha = None
-    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+    if img.mode in ("RGBA", "LA", "PA"):
         rgba = img.convert("RGBA")
         alpha = rgba.getchannel("A")
         if alpha.getextrema()[0] == 255:

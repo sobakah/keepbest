@@ -53,6 +53,31 @@ def test_exif_rotation_is_applied(library):
     assert diff(original, library / "rotated.jpg") <= LIMIT
 
 
+def page(ink=0, paper=255, mode="L"):
+    """A page of small print, as a scanner or a screenshot has it: few colours, thin lines."""
+    img = Image.new(mode, (1700, 2200), paper)
+    draw = ImageDraw.Draw(img)
+    for y in range(60, 2140, 15):
+        for x in range(60, 1640, 7):
+            if (x * 7 + y * 13) % 11 > 4:
+                draw.line((x, y, x + 2, y + 9), fill=ink, width=2)
+    return img
+
+
+def test_a_scan_in_black_and_white_matches_its_greyscale_copy(library):
+    page().save(library / "grey.png")
+    page().convert("1").save(library / "bw.png")
+    assert diff(library / "grey.png", library / "bw.png") <= 2
+
+
+@pytest.mark.parametrize("name", ["palette.png", "palette.gif"])
+def test_a_picture_with_a_palette_matches_its_original(library, name):
+    original = page((20, 60, 200), (250, 250, 220), "RGB")
+    original.save(library / "original.png")
+    original.quantize(16).save(library / name)                      # keeps both colours exactly
+    assert diff(library / "original.png", library / name) <= 2
+
+
 def test_hidden_colours_under_transparency_are_ignored(library):
     def square(hidden, visible, name):
         img = Image.new("RGBA", (200, 200), hidden + (0,))      # fully transparent background
