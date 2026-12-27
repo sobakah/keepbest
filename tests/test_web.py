@@ -957,10 +957,20 @@ def test_a_carry_out_that_was_quit_goes_on_where_it_stopped(library, serve, run_
 
 
 # --- one keepbest per folder ------------------------------------------------------------------
-def _other_keepbest(tmp_path, folder, pid, address=None):
+def _other_keepbest(tmp_path, folder, pid, address=None, **more):
     registry = tmp_path / "state" / "running"
     registry.mkdir(parents=True, exist_ok=True)
-    (registry / f"{pid}.json").write_text(json.dumps({"pid": pid, "folder": str(folder), "address": address}))
+    (registry / f"{pid}.json").write_text(json.dumps({"pid": pid, "folder": str(folder), "address": address,
+                                                       **more}))
+
+
+@pytest.mark.skipif(running._started(os.getpid()) is None, reason="needs /proc")
+def test_a_killed_keepbest_does_not_block_its_folder(library, tmp_path):
+    """Its entry stays, and another program can get its process number."""
+    _other_keepbest(tmp_path, library.path, 1, started="0")          # process 1 runs, but isn't it
+    assert running.other(library.path) is None
+    _other_keepbest(tmp_path, library.path, 1, started=running._started(1))
+    assert running.other(library.path)["pid"] == 1
 
 
 @pytest.mark.skipif(running.fcntl is None, reason="no lock on Windows")

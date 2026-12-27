@@ -37,6 +37,7 @@ All notable changes to keepbest are documented here. The format follows
 - **The log and picktag's journal hold every removed file**, also when the output can't be shown, as
   with `keepbest --auto | head`. Such a file was listed as failed in the log and missing in the
   journal. When the output is closed, the run now stops with a message.
+- A keepbest that was killed no longer blocks its folder when another program gets its process number.
 
 ## [1.2.2] — 2026-12-13
 

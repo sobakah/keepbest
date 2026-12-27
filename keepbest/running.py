@@ -26,7 +26,20 @@ def _folder() -> Path:
     return state_dir() / "running"
 
 
-def _alive(pid: int) -> bool:
+def _started(pid: int) -> str | None:
+    """When the process started, in the kernel's count since boot (None: unknown, not on Linux)."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return stat.rpartition(")")[2].split()[19]         # after the name, which can hold anything
+
+
+def _alive(pid: int, started: str | None = None) -> bool:
+    """Whether the process of an entry still runs. *started*: as the entry has it; a
+    process that started at another time only got the number of one that was killed."""
+    if started is not None and _started(pid) not in (None, started):
+        return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -59,7 +72,7 @@ def _overlapping(registry: Path, folder: Path) -> dict | None:
             continue
         if pid == os.getpid():
             continue
-        if not _alive(pid):
+        if not _alive(pid, entry.get("started")):
             path.unlink(missing_ok=True)
             continue
         if _overlaps(folder, Path(entry.get("folder", ""))):
@@ -99,7 +112,8 @@ def claim(folder: Path) -> dict | None:
             if entry is not None:
                 return entry
             own = registry / f"{os.getpid()}.json"
-            own.write_text(json.dumps({"pid": os.getpid(), "folder": str(folder), "address": _address}),
+            own.write_text(json.dumps({"pid": os.getpid(), "started": _started(os.getpid()),
+                                       "folder": str(folder), "address": _address}),
                            encoding="utf-8")
     except OSError:
         return None  # a broken state folder must not stop keepbest
