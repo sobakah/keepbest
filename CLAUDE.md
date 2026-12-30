@@ -129,6 +129,8 @@ keepbest/           The package; all imports inside are relative
   container.py, servermode.py   lyrembed's, unchanged
   viewer.py, desktop.py, migrate.py   Comparison apps, app-menu entry, the old name's folders
   static/           The page
+Dockerfile          Server mode's image (docs/SERVER.md), on media-optimizer's with BASE; nas-services builds
+                    the NAS's from both. .dockerignore lets only the listed files in
 docs/               COMPARING, CONFIGURATION, INTERFACES, SERVER (for users), DOCUMENTATION (how to write),
                     COMMITS (how to write commits)
 tests/              See Testing
@@ -390,9 +392,8 @@ images/push.sh media-tools    # to the NAS's registry
 Then tell the owner that the project `nas-services` needs a *Redeploy* in the NAS's Docker app:
 that step is the owner's. If the push fails (NAS off, login expired), say so; don't work around
 it. Never push an image built from an unreleased `main`, and never to a public registry: it holds
-the source. A release that changes server mode's options, environment variables, ports or what the
-image must contain also needs a change in `nas-services` (`deploy/compose.yaml`,
-`images/media-tools/`): name it to the owner instead of changing that repository.
+the source. A release that changes server mode's options, environment variables, ports or
+volumes also needs a change in `nas-services` (`deploy/compose.yaml`): name it to the owner instead of changing that repository.
 
 ## Gotchas
 

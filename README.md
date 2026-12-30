@@ -138,7 +138,7 @@ How a program of your own can start keepbest or follow its changes is described 
 
 ## Server mode
 
-keepbest can run on a NAS that holds your pictures, so you can open its page from your other devices at home. It's always behind a login. [docs/SERVER.md](docs/SERVER.md) explains how to set it up.
+keepbest can run on a NAS that holds your pictures, so you can open its page from your other devices at home. It's always behind a login. [docs/SERVER.md](docs/SERVER.md) explains how to set it up, also in a container.
 
 ## Limits
 

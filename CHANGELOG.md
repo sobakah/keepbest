@@ -6,6 +6,11 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A `Dockerfile` for server mode**: build keepbest's container image yourself, alone or together with
+  media-optimizer. See *In a container* in `docs/SERVER.md`.
+
 ## [1.2.3] — 2026-12-27
 
 ### Changed

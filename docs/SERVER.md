@@ -35,7 +35,7 @@ A line break at the end of the file doesn't count.
 
 media-optimizer runs as a server too when you start it from keepbest, on a port of its own.
 
-1. Install it in the same container.
+1. Put it in the same container ([how](#in-a-container)).
 2. Let your proxy lead a second address to its port, and give that address with `--optimizer-host`. Without this option, keepbest doesn't offer media-optimizer.
 3. Give it a login of its own: `MEDIA_OPTIMIZER_PROXY_KEY_FILE` or `MEDIA_OPTIMIZER_PASSWORD_FILE`.
 
@@ -53,8 +53,54 @@ media-optimizer runs as a server too when you start it from keepbest, on a port 
 
 ## In a container
 
-- Let it restart by itself (`restart: unless-stopped` in compose), or **Start again** has nothing to start.
-- Stop it with SIGINT (`STOPSIGNAL SIGINT`). Progress is saved.
-- Update keepbest with a new image.
-- Keep the config folder (`~/.config/keepbest`) and the state folder (`~/.local/state/keepbest`) on a volume.
+The repository has a `Dockerfile`. Build the image with podman or docker (`docker build` takes the same options):
+
+```bash
+git clone https://github.com/sobakah/keepbest.git
+cd keepbest
+podman build -t keepbest .
+```
+
+To start media-optimizer from keepbest, both have to be in one image. Build media-optimizer's first and keepbest's on top of it:
+
+```bash
+git clone https://github.com/sobakah/media-optimizer.git ../media-optimizer
+podman build -t media-optimizer ../media-optimizer
+podman build -t keepbest --build-arg BASE=localhost/media-optimizer .     # docker: BASE=media-optimizer
+```
+
+It also needs the options and the login under [media-optimizer](#media-optimizer), and port 8082.
+
+Then start it, here with a `compose.yaml` and keepbest's own password:
+
+```yaml
+services:
+  keepbest:
+    image: keepbest
+    user: "1000:1000"                 # who the pictures belong to
+    command: ["--listen", "0.0.0.0:8081", "--root", "/photos", "--allow-host", "nas.local:8081"]
+    environment:
+      KEEPBEST_PASSWORD_FILE: /run/secrets/password
+    secrets: [password]
+    volumes:
+      - /path/to/photos:/photos
+      - config:/config                # settings, progress and the file journal
+    ports: ["8081:8081"]
+    init: true
+    stop_grace_period: 5m
+    restart: unless-stopped
+
+volumes:
+  config:
+
+secrets:
+  password:
+    file: ./password                  # readable for the user above
+```
+
+- With podman as a normal user, add `userns_mode: keep-id` to the service, so that it is you in the container too.
+- Let it restart by itself (`restart: unless-stopped`), or **Start again** has nothing to start.
+- `podman stop` and `docker stop` save the progress. In an image of your own, set `STOPSIGNAL SIGINT`.
+- Update keepbest with a new image: `git pull`, then build it again.
+- Keep `/config` on a volume, as above. In an image of your own these are `~/.config/keepbest` and `~/.local/state/keepbest`.
 - Don't run keepbest on the same folder on the server and on your computer at the same time. They don't see each other.
