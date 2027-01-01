@@ -208,6 +208,28 @@ def test_a_resumed_similar_group_is_left_alone_without_questions(cropped, run_cl
     assert rest(cropped) == ["a.png", "part.jpg"]
 
 
+@pytest.fixture
+def several(shared):
+    """Two more crops of a.png, which are crops of each other too."""
+    shared.variant("a.png", "q big.jpg", cut(.05, .05, .8, .8), quality=85)
+    shared.variant("a.png", "q small.jpg", cut(.1, .1, .6, .6), quality=85)
+    return shared
+
+
+def names(decision):
+    return [i["name"] for i in decision["group"]["images"]]
+
+
+def test_a_picture_compared_with_the_old_keeper_does_not_join_the_new_one(several, run_cli):
+    """A dry run: the first group's other copy is kept, so part.jpg waits; a.png is marked and a
+    crop becomes #0; then the first decision changes, and part.jpg is there again."""
+    result = run_cli(several.path, keys=["4", "", "t", "1", "1", "", "i0", "t", "1", "1", "", "s", "", "q"])
+    decisions = [d for d in asked(result, "DecisionScreen") if d["group"]["why"] == "similar"]
+    assert [names(d) for d in decisions] == [
+        ["a.png", "q big.jpg", "q small.jpg", "part.jpg"], ["a.png", "q big.jpg", "q small.jpg"],
+        ["q big.jpg", "q small.jpg"], ["q big.jpg", "q small.jpg"]]
+
+
 # --- --groups --------------------------------------------------------------------
 def test_crops_are_looked_for_only_within_a_group(cropped, run_cli, tmp_path):
     def groups(*names):

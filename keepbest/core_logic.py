@@ -1425,6 +1425,7 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                 ctx.ignores.add(group.images[0], meta)
             dim(tr("Marked #0 {path} as not a duplicate of the others.", path=rel(group.images[0]['path'])))
             del group.images[0], group.diffs[0]
+            group.away = []     # compared with the old #0 only: they must not come back beside the new one
             with transient(tr("Comparing the other images with each other...")):
                 far = regroup_around(group, 0, config)
             if far is None:
