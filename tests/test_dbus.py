@@ -113,8 +113,9 @@ def test_info_says_what_picktag_cannot_read_from_the_sandbox(isolated):
                           "DeleteMode": ("s", "trash")}
     settings = isolated / "home" / ".config" / "keepbest"
     settings.mkdir(parents=True)
-    (settings / "config.json").write_text(json.dumps({"delete_mode": "permanent", "journal_file": False}))
+    (settings / "config.json").write_text(json.dumps({"delete_mode": "permanent", "journal_file": False, "confirm": "never"}))
     info = dbus_service.Service.info()
+    assert info["GroupsAsk"] == ("b", False)        # nothing is asked then
     assert info["DeleteMode"] == ("s", "permanent") and info["JournalFile"] == ("s", "")
 
 

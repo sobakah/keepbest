@@ -328,7 +328,8 @@ class Service:
         return {"Version": ("s", __version__),
                 "InterfaceVersion": ("u", INTERFACE_VERSION),
                 "GroupsFormat": ("u", GROUPS_VERSION),
-                "GroupsAsk": ("b", True),       # picktag sends copies kept on purpose only to a keepbest that asks
+                # picktag sends copies kept on purpose only to a keepbest that asks.
+                "GroupsAsk": ("b", config.get("confirm") != "never"),
                 # A D-Bus string is UTF-8: a name that isn't comes with "?".
                 "JournalFile": ("s", str(journal).encode("utf-8", "replace").decode() if journal else ""),
                 "DeleteMode": ("s", str(config.get("delete_mode", "trash")))}
