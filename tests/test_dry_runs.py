@@ -46,7 +46,7 @@ def test_a_skipped_remux_is_left_alone_when_applied(silent_remux, run_cli):
     dry = run_cli(silent_remux.path, "--dry-run", keys=["", "s", ""])     # start, skip the remux, quit
     assert summary(dry)["skipped"] == 1
     applied = run_cli(silent_remux.path, keys=["a", "y", ""])       # carry out as it showed
-    assert "1 remux group skipped in the dry run was left as it is" in applied.stdout
+    assert "1 group of stages 1 and 2 skipped in the dry run was left as it is" in applied.stdout
     assert summary(applied)["skipped"] == 1
     assert silent_remux.files() == ["a.png", "clip.mp4", "silent.mkv"]
 

@@ -44,7 +44,7 @@ Without `--auto`, keepbest asks for another folder when one can't be used.
 - Links, hidden files, files in a recycle bin (`#recycle`), other kinds of files and files in system folders are left out, and then groups with fewer than two files.
 - Every pair in a group is compared by its pixels, without the fingerprint that [normally](COMPARING.md#stage-3-visually-identical-pictures) chooses the pairs. Copies it would miss are found too.
 - Stages 1 and 2 also compare only files within a group.
-- Copies in different folders are asked about, even identical ones, as they may be there on purpose. Copies in the same folder are handled as usual. With `--auto`, or **Confirm** set to *never*, nothing is asked and both are removed.
+- Copies in different folders are asked about, even identical ones, as they may be there on purpose. Stage 1 asks about those no later stage compares, such as animations. Copies in the same folder are handled as usual. With `--auto`, or **Confirm** set to *never*, nothing is asked and both are removed.
 
 What's different on the page:
 

@@ -310,7 +310,7 @@ found.
 - The files' common folder is the target, for names and the lock. It is never walked: it can be
   `/`.
 - Copies in different folders are asked about (`ask`): the owner keeps some on purpose. Stage 1 leaves them to
-  the next stages, where a mark remembers them. Without questions they are removed as before. picktag relies on
+  the next stages, where a mark remembers them, and asks itself only where none compares them (`_asked_later`). Without questions they are removed as before. picktag relies on
   it: it looks for `GroupsAsk` in `GetInfo`, or "copies in different folders" in `--help`.
 - Every pair within a group is compared, without the fingerprint. The check at 16×16 first
   (`coarse_apart`) must never drop a pair the full comparison would keep.

@@ -196,6 +196,7 @@ def later_groups(groups: list[list[Path]], exact_groups: list[ExactGroup],
         if group.status == "done" and group.kind == "exact":
             kept = group.paths[0]
             now.update((path, renamed.get(kept, kept)) for path in group.paths[1:])
+    now = {f: now.get(kept, kept) for f, kept in now.items()}   # kept in its folder, then removed for another's
     return [list(dict.fromkeys(now.get(f, f) for f in g)) for g in groups] if now else groups
 
 
@@ -1033,7 +1034,7 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
             if "1" in stages:
                 remaining, exact_groups = find_exact_duplicates(
                     files, config, stats, rel, ctx, settings["groups"] if grouped else None,
-                    ask=settings["confirm"] != "never")
+                    ask=settings["confirm"] != "never", stages=stages)
                 ctx.exact_groups = exact_groups
             if "2" in stages:
                 remaining, remux_groups = find_remuxes(remaining, config, settings["confirm"], stats, rel, ctx,

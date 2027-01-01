@@ -371,3 +371,46 @@ def test_identical_videos_in_different_folders_are_asked_about(library, run_cli,
     [remux] = asked(result, "RemuxScreen")
     assert remux["group"]["ask"] is True
     assert library.files() == ["one/a.mkv", "two/a.mkv"]
+
+
+def animation(path):
+    from PIL import Image
+    frames = [Image.new("RGB", (80, 60), (40 * n, 90, 200 - 40 * n)) for n in range(4)]
+    path.parent.mkdir(exist_ok=True)
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=100)
+    return path
+
+
+@pytest.mark.parametrize("what", ["animation", "unreadable", "stage 3 off", "video without stage 2"])
+def test_identical_files_no_later_stage_compares_are_asked_about_at_once(library, run_cli, tmp_path, what):
+    """Before, they were left alone without a word."""
+    name = {"animation": "a.gif", "video without stage 2": "a.mp4"}.get(what, "a.png")
+    first = library / "one" / name
+    if what == "animation":
+        animation(first)
+    elif what == "stage 3 off":
+        library.photo("one/a.png", 1)
+    else:
+        first.parent.mkdir()
+        first.write_bytes(b"not really one" * 100)
+    copies = [library.copy_of(f"one/{name}", f"two/{n}") for n in (name, name.replace(".", " (1)."))]
+    groups = ["--groups", groups_file(tmp_path, [first, *copies]), *(["--stages", "1,2"] if what == "stage 3 off" else [])]
+    result = run_cli(*groups, keys=["", "s", "q"])
+    [question] = asked(result, "RemuxScreen")
+    assert question["group"]["kind"] == "exact" and question["group"]["ask"] is True
+    assert (question["number"], question["total"]) == (2, 2)
+    assert [f["name"] for f in question["group"]["files"]] == [f"one/{name}", f"two/{name}"]
+    assert summary(result)["exact"] == 1 and summary(result)["skipped"] == 1    # the same folder's copy goes by itself
+    assert library.files() == [f"one/{name}", f"two/{name}"]
+    # a dry run, keeping the other one, then carried out
+    result = run_cli(*groups, "--dry-run", keys=["", "1", "q"])
+    assert summary(result)["exact"] == 1 and len(library.files()) == 2
+    result = run_cli(*groups, keys=["4", "", "1", "", "y", "q"])
+    assert not result.typos, result.typos
+    assert library.files() == [f"two/{name}"]
+
+
+def test_without_questions_identical_animations_are_removed_as_before(library, run_cli, tmp_path):
+    first = animation(library / "one/a.gif")
+    groups = groups_file(tmp_path, [first, library.copy_of("one/a.gif", "two/a.gif")])
+    assert summary(run_cli("--groups", groups, "--auto"))["exact"] == 1

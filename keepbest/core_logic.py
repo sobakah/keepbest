@@ -357,7 +357,7 @@ class ExactGroup:
     """
     files: list[dict]
     kind: str = "exact"
-    status: str = "done"              # done | skipped (a remux nobody decided on)
+    status: str = "done"              # done | skipped (nobody decided on it)
     decision: str | None = "automatic"  # 'automatic' or 'user', for the log; None: unknown (old session)
     tracks: str = "same"              # remuxes: same | covered | playback | reordered | differ (see find_remuxes)
     ask: bool = False                 # --groups: copies in different folders, asked about
@@ -425,12 +425,24 @@ def _within(copies: list[list[Path]], hints: list[list[Path]]) -> list[list[Path
     return result
 
 
+def _asked_later(path: Path, config: dict, stages: set[str]) -> bool:
+    """Whether stage 2 or 3 compares *path*, so that it asks about its copies: none does for
+    animations, files with several pictures, unreadable ones and stages switched off."""
+    if is_video(path):
+        return "2" in stages and video_tools_available() and probe_video(path) is not None
+    if "3" not in stages:
+        return False
+    meta = analyze_image(path, config["hash_size"], config["format_ranks"])
+    return not meta.get("error") and not meta["animated"] and meta["frames"] == 1
+
+
 def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ctx: RunContext,
-                          hints: list[list[Path]] | None = None,
-                          ask: bool = False) -> tuple[list[Path], list[ExactGroup]]:
+                          hints: list[list[Path]] | None = None, ask: bool = False,
+                          stages: set[str] = frozenset("123")) -> tuple[list[Path], list[ExactGroup]]:
     """Returns (files left for the next stages, the exact groups found). With *hints*
     (``--groups``), only files in the same group count; with *ask* too, copies in
-    different folders are left for the next stages, which ask about them."""
+    different folders are left for the next of the *stages*, which ask about them,
+    or are asked about here when none of those would."""
     banner(tr("Stage 1 · Identical files"), step="1")
 
     by_size = defaultdict(list)
@@ -453,43 +465,68 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
             bar.advance()
 
     copies = list(by_hash.values())
+    apart: list[list[Path]] = []       # copies in different folders to ask about here
     if hints is not None:
         copies = _within(copies, hints)
         if ask:
-            together = len(copies)
+            apart = [paths for paths in copies if _apart(paths)]
+            later = _threaded(lambda paths: _asked_later(paths[0], config, stages), apart,
+                              min(8, os.cpu_count() or 4), tr("Looking at groups"))
+            if any(later):
+                dim(tr("Identical files in different folders may be there on purpose: they are not removed here, the "
+                       "next stages ask."))
+            apart = [paths for paths, asked in zip(apart, later) if not asked]
             folders = defaultdict(list)
             for n, paths in enumerate(copies):
                 for path in paths:
                     folders[n, path.parent].append(path)
             copies = list(folders.values())
-            if len(copies) > together:
-                dim(tr("Identical files in different folders may be there on purpose: they are not removed here, the "
-                       "next stages ask."))
-    groups: list[ExactGroup] = []
-    for paths in copies:
-        if len(paths) == 1:
-            remaining.append(paths[0])
-            continue
+
+    def exact_group(paths: list[Path]) -> ExactGroup | None:
+        """The files as a group, the one to keep first; None when fewer than two can be read."""
         stats_by_path = {}
         for p in paths:
             try:
                 stats_by_path[p] = p.stat()
             except OSError as exc:  # gone or unreadable since it was hashed
                 error(tr("Cannot read {path}: {error}", path=rel(p), error=exc))
-        paths = list(stats_by_path)
-        if len(paths) < 2:
-            remaining.extend(paths)
-            continue
-        # Keep a name without "(1)" if there is one, otherwise the oldest copy.
-        paths.sort(key=lambda p: (has_copy_number(p), stats_by_path[p].st_mtime, str(p)))
-        groups.append(ExactGroup([{"path": p, "size": stats_by_path[p].st_size,
-                                   "mtime_ns": stats_by_path[p].st_mtime_ns} for p in paths]))
+        if len(stats_by_path) < 2:
+            return None
+        # Keep a name without "(1)" if there is one (in a dry run: would have none by now), otherwise the oldest copy.
+        ordered = sorted(stats_by_path, key=lambda p: (has_copy_number(ctx.planned.get(p, p)),
+                                                       stats_by_path[p].st_mtime, str(p)))
+        return ExactGroup([{"path": p, "size": stats_by_path[p].st_size, "mtime_ns": stats_by_path[p].st_mtime_ns}
+                           for p in ordered], ask=_apart(ordered) and ask)
 
-    if not groups:
+    groups: list[ExactGroup] = []
+    for paths in copies:
+        if len(paths) == 1:
+            remaining.append(paths[0])
+            continue
+        group = exact_group(paths)
+        if group is None:
+            remaining.extend(p for p in paths if p.exists())
+        else:
+            groups.append(group)
+
+    if not groups and not apart:
         dim(tr("No exact duplicates found."))
+    total = len(groups) + len(apart)
+    now = {}        # a file that was removed or renamed -> the one that is there for it
     for number, group in enumerate(groups, 1):
         check_stop()
-        remaining.append(_apply_exact(group, number, len(groups), config, stats, rel, ctx))
+        kept = _apply_exact(group, number, total, config, stats, rel, ctx)
+        now.update(dict.fromkeys(group.paths, kept))
+        remaining.append(kept)
+    for number, paths in enumerate(apart, len(groups) + 1):
+        check_stop()
+        group = exact_group(list(dict.fromkeys(now.get(p, p) for p in paths)))
+        if group is None:
+            continue
+        kept = _decide_remux(group, number, total, config, "always", stats, rel, ctx)
+        if kept is not None:
+            remaining = [p for p in remaining if p not in group.paths] + [kept]
+        groups.append(group)
 
     return sorted(remaining), groups
 
@@ -509,12 +546,14 @@ def permanent_question(files: int) -> str:
 
 
 def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, rel) -> int | None:
-    """Ask which file of a remux group to keep. Returns its index, or None to skip."""
+    """Ask which file of a remux group, or of identical files in different folders, to
+    keep. Returns its index, or None to skip."""
     count = len(group.files)
     others = "1" if count == 2 else f"1-{count - 1}"
     while True:
         choice = ask(RemuxScreen(
-            prompt=tr("Remux {number}/{total} action: ", number=number, total=total),
+            prompt=(tr("Remux {number}/{total} action: ", number=number, total=total) if group.kind == "remux"
+                    else tr("Group {position} action: ", position=f"{number}/{total}")),
             primary=tr("Keep ▶ #0 {name}, {fate}", name=truncate(rel(group.paths[0]), 40, keep_end=True),
                        fate=_fate(config["delete_mode"], count - 1)),
             menu=[(tr("Resolve"), [(others, tr("Keep that file instead")), ("s", tr("Skip, keep all files"))]),
@@ -677,7 +716,7 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
 
 def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, confirm_mode: str,
                   stats: Stats, rel, ctx: RunContext) -> Path | None:
-    """Resolve one remux group, asking as *confirm_mode* says. Returns the kept
+    """Resolve one remux (or exact) group, asking as *confirm_mode* says. Returns the kept
     file's (new) path, or None when the group was skipped or left alone."""
     if confirm_mode == "never" and group.tracks in ("differ", "reordered", "playback"):
         # Nobody is asked, and any choice would lose a track, change the default one
@@ -1948,7 +1987,7 @@ def _follow_renames(groups: list[Group], renamed: dict[Path, Path]) -> None:
 
 def _apply_all_exact(exact_groups: list[ExactGroup], config: dict, stats: Stats, rel,
                      ctx: RunContext) -> dict[Path, Path]:
-    """Carry out a dry run's Stage 1 and 2 groups as they were decided. Remuxes
+    """Carry out a dry run's Stage 1 and 2 groups as they were decided. Those
     skipped in the dry run are left alone. Returns {old path: new path} of the renames."""
     renamed = {}
     for kind, step, title in (("exact", "1", tr("Stage 1 · Identical files")),
@@ -1958,7 +1997,7 @@ def _apply_all_exact(exact_groups: list[ExactGroup], config: dict, stats: Stats,
             banner(title, step=step)
         for number, group in enumerate(of_kind, 1):
             check_stop()
-            for f in group.files:  # Stage 1 may have renamed a file of a remux group
+            for f in group.files:  # an earlier group may have renamed it
                 f["path"] = renamed.get(f["path"], f["path"])
             old_path = group.paths[0]
             if group.status == "skipped":
@@ -1971,8 +2010,8 @@ def _apply_all_exact(exact_groups: list[ExactGroup], config: dict, stats: Stats,
                 renamed[old_path] = new_path
     skipped = sum(g.status == "skipped" for g in exact_groups)
     if skipped:
-        dim("\n" + trn("{n} remux group skipped in the dry run was left as it is.",
-                       "{n} remux groups skipped in the dry run were left as they are.", skipped))
+        dim("\n" + trn("{n} group of stages 1 and 2 skipped in the dry run was left as it is.",
+                       "{n} groups of stages 1 and 2 skipped in the dry run were left as they are.", skipped))
     return renamed
 
 

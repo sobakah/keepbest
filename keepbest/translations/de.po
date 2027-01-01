@@ -1088,6 +1088,10 @@ msgid "Hashing same-size files"
 msgstr "Gleich große Dateien einlesen"
 
 #: core_logic.py
+msgid "Looking at groups"
+msgstr "Gruppen ansehen"
+
+#: core_logic.py
 msgid ""
 "Identical files in different folders may be there on purpose: they are not removed here, the "
 "next stages ask."
@@ -1126,6 +1130,10 @@ msgstr[1] "{n} Dateien endgültig löschen? Das lässt sich nicht rückgängig m
 #: core_logic.py
 msgid "Remux {number}/{total} action: "
 msgstr "Remux {number}/{total}, Aktion: "
+
+#: core_logic.py
+msgid "Group {position} action: "
+msgstr "Gruppe {position}, Aktion: "
 
 #: core_logic.py
 msgid "Keep ▶ #0 {name}, {fate}"
@@ -1252,10 +1260,6 @@ msgstr[0] "{n} animiertes Bild übersprungen (bei ihnen zählen nur exakte Kopie
 msgstr[1] "{n} animierte Bilder übersprungen (bei ihnen zählen nur exakte Kopien)."
 
 #: core_logic.py
-msgid "Looking at groups"
-msgstr "Gruppen ansehen"
-
-#: core_logic.py
 msgid "Loading pictures"
 msgstr "Bilder laden"
 
@@ -1340,10 +1344,6 @@ msgstr "Vergleichen"
 #: core_logic.py
 msgid "Open images in viewer"
 msgstr "Bilder im Bildbetrachter öffnen"
-
-#: core_logic.py
-msgid "Group {position} action: "
-msgstr "Gruppe {position}, Aktion: "
 
 #: core_logic.py
 msgid "Previous open group"
@@ -1571,10 +1571,10 @@ msgstr[0] "Fortsetzung: {done} von {n} Gruppe schon erledigt, {left} übrig."
 msgstr[1] "Fortsetzung: {done} von {n} Gruppen schon erledigt, {left} übrig."
 
 #: core_logic.py
-msgid "{n} remux group skipped in the dry run was left as it is."
-msgid_plural "{n} remux groups skipped in the dry run were left as they are."
-msgstr[0] "{n} im Probelauf übersprungene Remux-Gruppe blieb unangetastet."
-msgstr[1] "{n} im Probelauf übersprungene Remux-Gruppen blieben unangetastet."
+msgid "{n} group of stages 1 and 2 skipped in the dry run was left as it is."
+msgid_plural "{n} groups of stages 1 and 2 skipped in the dry run were left as they are."
+msgstr[0] "{n} Gruppe der Stufen 1 und 2, die im Probelauf übersprungen wurde, blieb unverändert."
+msgstr[1] "{n} Gruppen der Stufen 1 und 2, die im Probelauf übersprungen wurden, blieben unverändert."
 
 #: core_logic.py
 msgid "{n} file changed on disk since the dry run and was left alone."
@@ -3020,6 +3020,10 @@ msgid "Covering copy"
 msgstr "Enthält alles"
 
 #: static/app.js
+msgid "The files are identical, byte for byte. They are in different folders, perhaps on purpose."
+msgstr "Die Dateien sind Byte für Byte identisch. Sie liegen in verschiedenen Ordnern, vielleicht mit Absicht."
+
+#: static/app.js
 msgid ""
 "No file contains all tracks of the others: removing them loses a track (other sound, language "
 "or subtitles)."
@@ -3098,6 +3102,10 @@ msgstr "Ja, löschen"
 #: static/app.js
 msgid "Choose the picture folder"
 msgstr "Bilderordner wählen"
+
+#: static/app.js
+msgid "Identical files"
+msgstr "Identische Dateien"
 
 #: static/app.js
 msgid "{groups}: {files} without asking"

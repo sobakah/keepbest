@@ -859,26 +859,32 @@ const TRACK_TEXT = {
   differ: tr('The video is identical; the files differ in their other tracks (sound, subtitles, ...).'),
 };
 
+// Remuxed videos, and identical files in different folders: of those, one is enough to look at.
 function RemuxView({ question, answer, sending }) {
   const q = question;
   const g = q.group;
+  const exact = g.kind === 'exact';
+  const video = !exact || g.files[0].video;
   const [playing, setPlaying] = useState(0);
   const [player, setPlayer] = useState(prefs.pictures);
   const togglePlayer = (e) => { prefs.pictures = !player; setPlayer(!player); e.currentTarget.blur(); };
   return html`<div class="stack">
-    <div class="row"><span class="mono">[${q.number}/${q.total}]</span><span class="badge b-keep">${tr('Remux')}</span>
+    <div class="row"><span class="mono">[${q.number}/${q.total}]</span>${exact
+      ? html`<span class="badge b-notdup">${tr('Identical')}</span>` : html`<span class="badge b-keep">${tr('Remux')}</span>`}
       ${g.ask && html`<span class="badge b-borderline">${WHY_ASKED.folders}</span>`}
       ${TRACK_BADGE[g.tracks] && html`<span class="badge b-borderline">${TRACK_BADGE[g.tracks]}</span>`}
       ${g.tracks === 'covered' && html`<span class="badge b-ok">${tr('Covering copy')}</span>`}</div>
-    <p class="muted">${TRACK_TEXT[g.tracks] || TRACK_TEXT.differ}</p>
+    <p class="muted">${exact ? tr('The files are identical, byte for byte. They are in different folders, perhaps on purpose.')
+      : TRACK_TEXT[g.tracks] || TRACK_TEXT.differ}</p>
     ${g.tracks === 'differ' && html`<p class="note note-warn">${tr('No file contains all tracks of the others: removing them loses a track (other sound, language or subtitles).')}</p>`}
-    <label class="small switch-inline"><input class="switch" type="checkbox" checked=${player} onChange=${togglePlayer} /> ${tr('Show the player')}</label>
+    <label class="small switch-inline"><input class="switch" type="checkbox" checked=${player} onChange=${togglePlayer} /> ${video ? tr('Show the player') : tr('Show pictures')}</label>
     <div class=${'remux' + (player ? '' : ' no-player')}>
       ${player && html`<div class="remux-player stack-tight">
-        <div class="row" role="group" aria-label=${tr('File to play')}>${g.files.map((f, i) => html`<button key=${i}
+        ${!exact && html`<div class="row" role="group" aria-label=${tr('File to play')}>${g.files.map((f, i) => html`<button key=${i}
           class=${'zoom' + (i === playing ? ' on' : '')} aria-pressed=${i === playing}
-          onClick=${(e) => { setPlaying(i); e.currentTarget.blur(); }}>#${i} ${f.name}</button>`)}</div>
-        <${Player} key=${playing} file=${g.files[playing]} />
+          onClick=${(e) => { setPlaying(i); e.currentTarget.blur(); }}>#${i} ${f.name}</button>`)}</div>`}
+        ${video ? html`<${Player} key=${playing} file=${g.files[playing]} />`
+          : html`<${InlinePicture} image=${{ name: g.files[0].name, preview: g.files[0].file, file: g.files[0].file }} />`}
       </div>`}
       <div class="remux-files stack-tight">${g.files.map((f, i) => html`<article key=${i} class=${'card' + (i === 0 ? ' keep' : '')}>
         <div class="card-head"><b class="mono">#${i}</b><span class=${'badge ' + (i === 0 ? BADGES.keep : BADGES.remove)[1]}>${(i === 0 ? BADGES.keep : BADGES.remove)[0]}</span>
@@ -887,7 +893,7 @@ function RemuxView({ question, answer, sending }) {
         <div class="row card-actions"><button class="btn btn-primary btn-small" disabled=${sending}
           title=${i === 0 ? KEEP_THIS : tr('Keep this file instead (Key: {key})', { key: i })}
           onClick=${() => answer(i === 0 ? '' : String(i))}><${Icon} name="check" size=${14} /> ${tr('Keep')}${i === 0 ? html` <${Key} k="" />` : ''}</button>
-          <${FileActions} id=${f.file} video=${true} /></div>
+          <${FileActions} id=${f.file} video=${video} /></div>
       </article>`)}</div>
     </div>
     <${EnterHint} question=${q} />
@@ -1011,7 +1017,7 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
     title = tr('Choose the picture folder');
     body = html`<${FolderPicker} ...${props} />`;
   } else {
-    title = TITLES[question.screen] || question.prompt;
+    title = question.group?.kind === 'exact' ? tr('Identical files') : TITLES[question.screen] || question.prompt;
     const view = {
       StartScreen: StartForm, FolderScreen: FolderTree, DecisionScreen: GroupScreen, HandledScreen: GroupScreen,
       RemuxScreen: RemuxView, OverviewScreen: Overview,
