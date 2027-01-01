@@ -141,7 +141,7 @@ def test_keys_answer_nothing_behind_the_trash_view(tmp_path, browser):
     asking.start()
     try:
         page = browser("http://nas.example:8444/", hosts=f"MAP nas.example:8444 127.0.0.1:{server.port}")
-        page.wait("document.activeElement.id === 'password'")
+        page.wait("document.activeElement?.id === 'password'")
         page.press("p")
         page.press("w")
         page.press("Enter")
