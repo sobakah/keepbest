@@ -900,8 +900,11 @@ function Overview({ question, answer, sending }) {
   </div>`;
 }
 
-// Screens that come back changed after most answers: shown until their next state arrives.
+// Screens that come back changed after most answers: shown until their next state arrives,
+// or until the flow shows that it does something else (WORK).
 const FORMS = ['StartScreen', 'FolderScreen'];
+const isForm = (question) => !!question && FORMS.includes(question.screen);
+const WORK = ['banner', 'progress', 'tool', 'summary'];
 // Where a server's page has nothing to stop: no run is going, and their own buttons lead on.
 const RESTING = [...FORMS, 'EndScreen', 'AfterDryRunScreen'];
 // Screens that are a page of their own; what is left is a short question, in a card.
@@ -918,16 +921,21 @@ const takesEnter = (element) => ['BUTTON', 'A', 'SUMMARY'].includes(element.tagN
 
 // *covered*: the Trash view is shown instead; the question waits, and takes no keys.
 function Question({ question, onAnswer, stale = false, covered = false }) {
-  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(0);
   // One answer per question: a second click while the first is on its way
   // (a double click) must never decide twice.
-  const busy = useRef(false);
+  const busy = useRef(0);
+  const form = isForm(question);
   const answer = async (value) => {
-    if (busy.current) return;
-    busy.current = true;
-    setSending(true);
-    try { await onAnswer(question.id, value); } finally { busy.current = false; setSending(false); }
+    if (busy.current === question.id) return;
+    busy.current = question.id;
+    setSent(question.id);
+    // A form stays in place: its button must not keep the focus, or Enter presses it again.
+    if (form && document.activeElement) document.activeElement.blur();
+    if (!await onAnswer(question.id, value)) { busy.current = 0; setSent(0); }
   };
+  // A form looks the same while an answer is on its way; if that takes longer, it is stale.
+  const sending = stale || (!form && sent === question.id);
 
   // The terminal's keys: a single-letter key of the screen, y/n, Enter.
   const keys = useRef(null);
@@ -952,7 +960,7 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
     return () => removeEventListener('keydown', handler);
   }, []);
 
-  const props = { question, answer, sending: sending || stale, covered };
+  const props = { question, answer, sending, covered };
   let title = question.prompt;
   let body;
   if (question.kind === 'confirm') {
@@ -979,9 +987,8 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
     }
   }
   const page = question.kind === 'path' || PAGES.includes(question.screen);
-  const form = question.kind === 'path' || FORMS.includes(question.screen);
-  return html`<section class=${'question' + (page ? '' : ' boxed') + (form ? ' form' : '')
-    + (question.tone === 'danger' ? ' danger' : '') + (stale ? ' stale' : '')} aria-live="polite" aria-busy=${stale}>
+  return html`<section class=${'question' + (page ? '' : ' boxed') + (form || question.kind === 'path' ? ' form' : '')
+    + (question.tone === 'danger' ? ' danger' : '') + (stale || (form && sent === question.id) ? ' stale' : '')} aria-live="polite" aria-busy=${stale}>
     <h2 class="prompt">${title}</h2>${body}</section>`;
 }
 
@@ -1044,12 +1051,11 @@ function App() {
   const stick = useRef(true);
   const lastHeight = useRef(0);
   const ownScroll = useRef(false);
-  // A form (settings, folders) stays in place, dimmed, while its next state is
-  // worked out (counting files), instead of vanishing and coming back.
-  const lastQuestion = useRef(null);
-  const lastForm = useRef(null);
-  const changing = useRef(false);
-  const holdLast = useRef(false);
+  // A form (settings, folders) stays in place while its next state is worked out
+  // (counting files), instead of vanishing and coming back. Only what keepbest
+  // shows ends that: its next question, or the start of its work.
+  const held = useRef(null);
+  const changing = useRef(false);   // the last answer changed something on the form
   // Server mode: keepbest ends after Start again (it stopped on an error) and is started again;
   // meanwhile the proxy answers 502, which is the restart, not an error.
   const leaving = useRef(false);
@@ -1092,11 +1098,10 @@ function App() {
             for (const e of state.events) next[e.id] = e;
             return next;
           });
-          if (state.question) {
-            lastQuestion.current = state.question;
-            holdLast.current = false;
-            if (FORMS.includes(state.question.screen)) lastForm.current = state.question;
-          }
+          if (isForm(state.question)) held.current = state.question;
+          // A yes/no question a change led to ("Also switch the folders below?") is asked over the form.
+          else if (state.question ? state.question.kind !== 'confirm' || !changing.current
+            : state.finished !== null || state.events.some((e) => WORK.includes(e.kind))) held.current = null;
           setQuestion(state.question);
           if (state.question && state.question.screen === 'StartScreen') setFolder(state.question.targetShort);
           setFinished(state.finished);
@@ -1151,18 +1156,13 @@ function App() {
   useEffect(follow);
 
   const answer = async (id, value) => {
-    const last = lastQuestion.current;
-    // A change on a form, and the yes/no question it may lead to ("Also switch
-    // the folders below?"): the form comes back, so it stays until it does.
-    if (last && last.id === id) {
-      if (last.kind === 'screen') changing.current = value !== '' && FORMS.includes(last.screen);
-      holdLast.current = changing.current;
-      if (last.kind === 'confirm' && changing.current) lastQuestion.current = lastForm.current;
-    }
+    if (question && question.kind !== 'confirm') changing.current = value !== '' && isForm(question);
     try {
       await api('/answer', { id, value });
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
     }
   };
   // Quitting is the flow's own "q" where the question offers it, so progress
@@ -1185,7 +1185,7 @@ function App() {
     addEventListener('click', giveBack);
     return () => removeEventListener('click', giveBack);
   }, []);
-  const shown = question || (holdLast.current && finished === null ? lastQuestion.current : null);
+  const shown = question || held.current;
   const canStop = finished === null
     && !(server && shown && (shown.kind === 'path' || RESTING.includes(shown.screen)));
   // Its key while keepbest works; a question has its own keys.
@@ -1226,13 +1226,15 @@ function App() {
     sections[sections.length - 1].items.push(e);
   }
   // The yes/no question a change on a form leads to: over the form, which stays, dimmed.
-  const under = question && question.kind === 'confirm' && changing.current ? lastForm.current : null;
+  const under = question && question.kind === 'confirm' ? held.current : null;
   const covered = trashing && !!server;
-  const now = shown && ['StartScreen', 'FolderScreen'].includes(shown.screen) ? 'settings'
+  const now = isForm(shown) ? 'settings'
     : shown && shown.kind === 'path' ? null : step;
   const steps = events.some((e) => e && e.kind === 'banner' && stepOf(e.text) === 'optimize')
     ? [...STEPS, OPTIMIZE_STEP] : STEPS;
   const order = steps.map(([id]) => id);
+  // A form keeps its place on the page through its changes; any other question is a new one.
+  const keyOf = (q) => (isForm(q) ? q.screen : q.id);
 
   return html`
     <div class="top"><header class="topbar">
@@ -1268,9 +1270,9 @@ function App() {
         ${s.title && html`<h2><span class="dot"><${StepIcon} name=${STEP_ICONS[s.step] || 'flag'} /></span>${s.title.replace(/^Stage \d · /, '')}</h2>`}
         ${s.items.map((e) => html`<${Item} key=${e.id} event=${e} />`)}
       </section>`)}
-      ${under ? html`<${Question} key=${under.id} question=${under} onAnswer=${answer} stale=${true} />
+      ${under ? html`<${Question} key=${keyOf(under)} question=${under} onAnswer=${answer} stale=${true} />
           <div class="overlay ask"><div class="card"><${Question} key=${question.id} question=${question} onAnswer=${answer} covered=${covered} /></div></div>`
-        : shown && html`<${Question} key=${shown.id} question=${shown} onAnswer=${answer} stale=${!question} covered=${covered} />`}
+        : shown && html`<${Question} key=${keyOf(shown)} question=${shown} onAnswer=${answer} stale=${!question} covered=${covered} />`}
       ${finished !== null && !question && html`<section class="section status">
         <img class="status-icon" src="/static/icon.svg" alt="" />
         <h1>${finished === 0 ? 'keepbest has finished' : finished === 130 ? 'keepbest was stopped' : `keepbest ended with exit code ${finished}`}</h1>

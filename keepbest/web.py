@@ -95,6 +95,8 @@ FULL_SIZE = 16384
 # Where an update can be installed: before a scan or after one, never in the middle
 # (a new version under a running one would mix the two). Also the folder question.
 UPDATE_SCREENS = ("StartScreen", "EndScreen")
+# Screens that come back changed after most answers.
+FORMS = (StartScreen, FolderScreen)
 # After an update: the address the new keepbest takes over ("port token"), so the tab stays.
 RESTART_ENV = "KEEPBEST_RESTART_PAGE"
 # How long the page gets to see that keepbest starts again.
@@ -575,7 +577,10 @@ class WebFront(Front):
                 self._cond.wait()
             answer = self._answers.pop(qid)
             self.question = self._screen = None
-            self._bump()
+            # A form mostly comes back at once, changed: the page waits for that
+            # instead of being told that there is no question now.
+            if not isinstance(screen, FORMS) or isinstance(answer, KeyboardInterrupt):
+                self._bump()
         if isinstance(answer, KeyboardInterrupt):
             raise answer
         return answer
@@ -586,7 +591,7 @@ class WebFront(Front):
             return key
         data = screen_data(screen, self.file_id)
         answer = self._ask("screen", data, screen)
-        if not isinstance(screen, (StartScreen, FolderScreen)):  # forms: the screen itself shows the change
+        if not isinstance(screen, FORMS):  # forms: the screen itself shows the change
             self._add({"kind": "answer", "prompt": data["prompt"], "text": _key_text(screen, answer)})
         return answer
 

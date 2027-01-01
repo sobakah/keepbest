@@ -11,6 +11,7 @@ import pytest
 from browser import CHROME, Browser
 from conftest import ADDRESS, REPO, make_video, remux, requires_ffmpeg
 from keepbest import servermode, web
+from keepbest.front import FolderEntry, FolderHeader, FolderScreen
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
 QUESTION = "document.querySelector('.question:not(.stale) .prompt')?.innerText"
@@ -86,6 +87,45 @@ def test_enter_on_a_link_opens_it_and_answers_nothing(library, keepbest_page):
     page.press("Enter")
     page.wait("document.body.innerText.includes('Trashed')")
     assert library.files() == ["a.mp4"]
+
+
+def test_the_folder_list_stays_on_the_page_while_it_changes(browser, tmp_path):
+    """Each change was a moment without any question on the page: the list vanished and came back."""
+    front = web.WebFront(echo=False)
+    server = web._Server(front, "token")
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    answers = []
+
+    def flow():
+        on = True
+        while not answers or answers[-1] != "":
+            answers.append(front.ask(FolderScreen(
+                prompt="Folders: ", primary="Done", menu=[("Select", [("1-1", "Switch"), ("m", "Main folder")])],
+                header=FolderHeader(1, True, "no files"), entries=[FolderEntry("a", "a/", on, "1 image")],
+                chosen=int(on), scope_text="1 image")))
+            on = not on
+            with front.transient("Counting files..."):   # what it works out takes a moment
+                time.sleep(0.8)
+        front.confirm("Settings again?")
+    threading.Thread(target=flow, daemon=True).start()
+    try:
+        page = browser(f"http://127.0.0.1:{server.port}/?token=token")
+        wait_for_question(page, "Choose folders to scan")
+        page.js("""(() => { const tree = document.querySelector('.tree'); window.missing = 0;
+            setInterval(() => { if (document.querySelector('.tree') !== tree) window.missing++; }, 10); })()""")
+        page.click(".tree input")
+        page.wait("!document.querySelector('.tree input').checked && !document.querySelector('.stale')")
+        page.press("m")                                   # keys work again after a click on a box
+        page.wait("document.querySelector('.tree input').checked && !document.querySelector('.stale')")
+        page.press("Enter")
+        time.sleep(0.5)
+        assert page.js("window.missing") == 0 and answers == ["1", "m", ""]
+        wait_for_question(page, "Settings again?")
+        assert page.js("!document.querySelector('.tree')")
+    finally:
+        front.page_gone()
+        server.shutdown()
+        server.server_close()
 
 
 def test_keys_answer_nothing_behind_the_trash_view(tmp_path, browser):

@@ -22,6 +22,13 @@ All notable changes to keepbest are documented here. The format follows
 - **Server mode:** the setting *Viewer* and *Open images in viewer* are gone. The apps would have opened on
   the server.
 
+### Fixed
+
+- **Changing a setting or the folder choice is instant**, also with tens of thousands of files. Before,
+  each click took a second or more.
+- The settings and the folder list stay on the page while keepbest works out their next state. They
+  sometimes vanished and came back a moment later.
+
 ## [1.2.3] — 2026-12-27
 
 ### Changed

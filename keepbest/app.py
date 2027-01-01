@@ -228,60 +228,61 @@ def save_groups_excluded(target: Path, excluded: set[str], before: set[str]) -> 
 
 
 class FolderIndex:
-    """All images below a folder, cached so screens can redraw instantly."""
+    """How many images and videos each folder below a chosen one holds. Counted once per
+    folder tree until clear(), so a change on the start screen or in the folder list
+    never looks at the single files again."""
 
     def __init__(self):
-        self._cache: dict[Path, list[Path]] = {}
+        self._kinds: dict[Path, dict[str, tuple[int, int]]] = {}
+        self._entries: dict[Path, list[tuple[str, int]]] = {}
         self._fixed: dict[Path, list[Path]] = {}
 
     def fix(self, base_dir: Path, files: list[Path]) -> None:
         """Only these files below *base_dir* (``--groups``): the folder itself is never walked."""
-        self._fixed[base_dir] = sorted(files, key=natural_key)
-
-    def images(self, base_dir: Path) -> list[Path]:
-        """All images and videos below *base_dir* (filtered by the callers)."""
-        if base_dir in self._fixed:          # those still there: a run may have removed some
-            return [p for p in self._fixed[base_dir] if p.is_file()]
-        if base_dir not in self._cache:
-            with transient("Counting files..."):
-                self._cache[base_dir] = find_images(base_dir, recursive=True, videos=True)
-        return self._cache[base_dir]
-
-    def folder_counts(self, base_dir: Path, videos: bool = True) -> dict[str, int]:
-        counts: dict[str, int] = {}
-        for path in self.images(base_dir):
-            if videos or not is_video(path):
-                rel = folder_of(path, base_dir)
-                counts[rel] = counts.get(rel, 0) + 1
-        return counts
+        self._fixed[base_dir] = files
+        self.clear()
 
     def folder_kinds(self, base_dir: Path) -> dict[str, tuple[int, int]]:
-        """(images, videos) directly in each folder, relative in '/' form."""
-        kinds: dict[str, tuple[int, int]] = {}
-        for path in self.images(base_dir):
-            rel = folder_of(path, base_dir)
-            images, videos = kinds.get(rel, (0, 0))
-            kinds[rel] = (images, videos + 1) if is_video(path) else (images + 1, videos)
-        return kinds
+        """(images, videos) directly in each folder that has some, relative in '/' form."""
+        if base_dir not in self._kinds:
+            with transient("Counting files..."):
+                if base_dir in self._fixed:          # those still there: a run may have removed some
+                    files = [p for p in self._fixed[base_dir] if p.is_file()]
+                else:
+                    files = find_images(base_dir, recursive=True, videos=True)
+                by_folder: dict[str, list[int]] = {}
+                for path in files:
+                    by_folder.setdefault(os.path.dirname(path), [0, 0])[is_video(path)] += 1
+            self._kinds[base_dir] = {Path(folder).relative_to(base_dir).as_posix(): (images, videos)
+                                     for folder, (images, videos) in by_folder.items()}
+        return self._kinds[base_dir]
 
-    def in_scope_files(self, base_dir: Path, settings: dict) -> list[Path]:
-        files = []
-        for path in self.images(base_dir):
-            if is_video(path) and not settings.get("videos", True):
-                continue
-            rel = folder_of(path, base_dir)
-            if not settings["recursive"]:
-                if rel == ROOT:
-                    files.append(path)
-            elif rel not in settings["excluded"]:
-                files.append(path)
-        return files
+    def entries(self, base_dir: Path) -> list[tuple[str, int]]:
+        """(relative folder, files directly in it) for every subfolder holding images or videos,
+        plus the folders above them so the list reads like a tree. The main folder is not listed."""
+        if base_dir not in self._entries:
+            counts = {rel: sum(kinds) for rel, kinds in self.folder_kinds(base_dir).items()}
+            folders = set(counts)
+            for rel in counts:
+                if rel != ROOT:
+                    parts = PurePosixPath(rel).parts
+                    folders.update("/".join(parts[:i]) for i in range(1, len(parts)))
+            ordered = sorted((f for f in folders if f != ROOT), key=_natural_parts)
+            self._entries[base_dir] = [(rel, counts.get(rel, 0)) for rel in ordered]
+        return self._entries[base_dir]
 
-    def in_scope(self, base_dir: Path, settings: dict) -> int:
-        return len(self.in_scope_files(base_dir, settings))
+    def in_scope(self, base_dir: Path, settings: dict) -> tuple[int, int]:
+        """(images, videos) a run with *settings* looks at."""
+        images = videos = 0
+        for rel, (more_images, more_videos) in self.folder_kinds(base_dir).items():
+            if rel not in settings["excluded"] if settings["recursive"] else rel == ROOT:
+                images += more_images
+                videos += more_videos
+        return images, videos if settings.get("videos", True) else 0
 
     def clear(self) -> None:
-        self._cache.clear()
+        self._kinds.clear()
+        self._entries.clear()
 
 
 # System folders: never picture folders, and files there must not be touched.
@@ -324,7 +325,7 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
                 error("\n" + protected_message(resolved))
             elif resolved.is_dir():
                 try:
-                    found = bool(index.images(resolved))
+                    found = bool(index.folder_kinds(resolved))
                 except BackToStart:   # stopped while counting: another folder, or the one before
                     current().stopped()
                     if allow_cancel:
@@ -362,20 +363,6 @@ def media_text(images: int, videos: int, videos_scanned: bool = True) -> str:
     if videos:
         parts.append(f"{videos} video{'s' if videos != 1 else ''}" + ("" if videos_scanned else " (not scanned)"))
     return " · ".join(parts)
-
-
-def folder_entries(base_dir: Path, index: FolderIndex) -> list[tuple[str, int]]:
-    """(relative folder, images directly in it) for every subfolder holding images,
-    plus the folders above them so the list reads like a tree. The main folder is
-    not listed: it is always scanned."""
-    counts = index.folder_counts(base_dir, videos=True)
-    folders = set(counts)
-    for rel in counts:
-        if rel != ROOT:
-            parts = PurePosixPath(rel).parts
-            folders.update("/".join(parts[:i]) for i in range(1, len(parts)))
-    ordered = sorted((f for f in folders if f != ROOT), key=_natural_parts)
-    return [(rel, counts.get(rel, 0)) for rel in ordered]
 
 
 def _below(rel: str, entries) -> list[str]:
@@ -438,7 +425,7 @@ def choose_folders(base_dir: Path, index: FolderIndex, settings: dict) -> None:
     "all" and "none" change subfolders only, so it can't be left out by accident."""
     excluded: set[str] = settings["excluded"]
     while True:
-        entries = folder_entries(base_dir, index)
+        entries = index.entries(base_dir)
         kinds = index.folder_kinds(base_dir)
         videos_on = settings.get("videos", True)
         main_on = ROOT not in excluded
@@ -459,8 +446,6 @@ def choose_folders(base_dir: Path, index: FolderIndex, settings: dict) -> None:
                                       on=rel not in excluded,
                                       amount=media_text(*kinds.get(rel, (0, 0)), videos_on) or "—"))
         chosen = sum(1 for rel, _ in entries if rel not in excluded)
-        scope = index.in_scope_files(base_dir, settings)
-        scope_videos = sum(1 for path in scope if is_video(path))
         choice = ask(FolderScreen(
             prompt="Folders: ", primary="Done",
             menu=[("Select", [
@@ -470,7 +455,7 @@ def choose_folders(base_dir: Path, index: FolderIndex, settings: dict) -> None:
                 ("m", "Switch the main folder on/off"),
             ])],
             header=header, entries=listed, chosen=chosen,
-            scope_text=media_text(len(scope) - scope_videos, scope_videos) or "no files"))
+            scope_text=media_text(*index.in_scope(base_dir, settings)) or "no files"))
         if choice == "":
             if chosen == 0 and not main_on:
                 warn("Nothing selected - no files would be scanned.")
@@ -558,7 +543,7 @@ def matching_settings(config: dict, settings: dict, target: Path, index: FolderI
     elif not settings["recursive"]:
         folders = "this folder only"
     else:
-        entries = folder_entries(target, index)
+        entries = index.entries(target)
         chosen = sum(1 for rel, _ in entries if rel not in settings["excluded"])
         main = "main folder" if ROOT not in settings["excluded"] else "main folder excluded"
         folders = f"{main} + " + ("all subfolders" if chosen == len(entries) else f"{chosen} of {len(entries)} subfolders")
@@ -602,7 +587,8 @@ def saved_dry_run(saved: dict, rename: bool) -> "DryRun":
     return result
 
 
-def session_panel(saved: dict, rename: bool) -> SessionPanel:
+def session_panel(saved: dict, plan: "DryRun | None") -> SessionPanel:
+    """*plan*: what a finished dry run would do (saved_dry_run)."""
     groups = saved["groups"]
     dry, finished, open_ = session_state(saved)
     try:
@@ -614,8 +600,7 @@ def session_panel(saved: dict, rename: bool) -> SessionPanel:
                          skipped=sum(g["status"] == "skipped" for g in groups),
                          ignored=sum(g["status"] == "ignored" for g in groups), open=open_,
                          description=saved.get("matching", {}).get("description"))
-    if finished:
-        plan = saved_dry_run(saved, rename)
+    if plan is not None:
         panel.groups = len(groups) + len(saved.get("exact_groups", []))
         panel.to_remove, panel.to_rename = plan.to_remove, plan.to_rename
     return panel
@@ -634,23 +619,17 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
     'open_saved' (a finished dry run's groups, still as a dry run),
     'apply_saved' (carry it out, asked first) or 'change'.
     """
+    saved = store.load() if store else None
+    plan = saved_dry_run(saved, saved_rename(saved, config)) if saved and session_state(saved)[1] else None
     while True:
-        saved = store.load() if store else None
         saved_dry, saved_finished, open_groups = session_state(saved) if saved else (False, False, 0)
         # With a saved session, the settings that decided its groups are fixed;
         # "n" discards the session and unlocks everything for a new scan.
         session = bool(saved and (open_groups or saved_finished))
         shown = session_settings(settings, saved) if session else settings
         grouped = settings.get("groups") is not None
-        if grouped:   # never counted in the folder: it can be a drive or the whole home folder
-            direct = total = 0
-            scope_files = group_files(shown)
-        else:
-            counts = index.folder_counts(target, videos=shown["videos"])
-            direct, total = counts.get(ROOT, 0), sum(counts.values())
-            scope_files = index.in_scope_files(target, shown)
-        in_scope = len(scope_files)
-        scope_videos = sum(1 for p in scope_files if is_video(p))
+        scope_images, scope_videos = index.in_scope(target, shown)
+        in_scope = scope_images + scope_videos
 
         # --dry-run on the command line always wins: a saved real session or a
         # finished dry run would delete files, so they can't be continued here.
@@ -717,7 +696,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             description = matching.get("description", "").split(" · ", 1)[-1]
             rows.append(SettingRow("f", "Folders", {"d": description}, "d", locked=fixed))
         elif not session and (settings["recursive"] or grouped):
-            entries = folder_entries(target, index)
+            entries = index.entries(target)
             rows.append(FolderRow("f", "Folders", main_on=ROOT not in settings["excluded"],
                                   chosen=sum(1 for rel, _ in entries if rel not in settings["excluded"]),
                                   total=len(entries)))
@@ -735,7 +714,6 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             pass
         elif saved and saved_finished:
             # Enter only looks: carrying it out is a button of its own that asks first.
-            plan = saved_dry_run(saved, saved_rename(saved, config))
             what = _fate(carry_out_mode(config), plan.to_remove)
             if plan.to_rename:
                 what += f", rename {plan.to_rename}"
@@ -750,7 +728,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         elif grouped:
             rows.append(Note("Fewer than two files of the groups are still there - nothing to compare."))
         else:
-            hidden_videos = 0 if shown["videos"] else index.in_scope(target, {**shown, "videos": True}) - in_scope
+            hidden_videos = index.in_scope(target, {**shown, "videos": True})[1] - scope_videos
             rows.append(Note(f"Nothing to scan here - {'include videos, ' if hidden_videos else ''}"
                              "include subfolders or change the directory."))
 
@@ -775,8 +753,9 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         choice = ask(StartScreen(
             prompt="Action: ", primary=primary, menu=groups_menu, target=target, in_scope=in_scope,
             scope_videos=scope_videos,
-            more_in_subfolders=total - direct if not shown["recursive"] and total > direct and not session else 0,
-            panel=session_panel(saved, saved_rename(saved, config)) if saved else None,
+            more_in_subfolders=0 if shown["recursive"] or session else
+            sum(index.in_scope(target, {**shown, "recursive": True, "excluded": {ROOT}})),
+            panel=session_panel(saved, plan) if saved else None,
             mode=mode, rows=rows, blocked=blocked, nothing_to_scan=in_scope < 2,
             groups=len(settings["groups"]) if grouped else 0, groups_from=settings.get("groups_from", "")))
         if choice == "" and blocked:
@@ -801,6 +780,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         elif choice == "n" and saved:
             if confirm("Discard the saved session for this folder?", tone="warn"):
                 store.delete()
+                saved = plan = None
                 info("Saved session discarded - all settings can be changed now; Enter starts a new scan.")
         elif session and choice in ("1", "7", "r", "f"):
             warn("That setting belongs to the saved session. Start over to change all settings.")
@@ -1217,6 +1197,7 @@ def run_groups(groups: list[list[Path]], sender: str, base_config: dict, base_se
         if config["delete_mode"] == "permanent" and not confirm_permanent():
             continue
         stats, quit_requested, dry_result = run_scan(target, config, settings, index, None)
+        index.clear()
         if quit_requested:
             exit_script(1 if stats.failed else 0)
         choice = None

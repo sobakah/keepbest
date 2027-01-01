@@ -335,7 +335,9 @@ found.
 - Texts are worded for the page: no "press x". Key badges only for Enter and the numbers; other keys
   are a bold letter in the label.
 - A held key answers one question only: `Question` ignores repeats.
-- Pictures stay off until switched on. Forms stay shown, dimmed, until their next state arrives.
+- Pictures stay off until switched on. Forms stay shown until their next state arrives: `_ask` doesn't tell
+  the page of the moment without a question, and only new work ends `held`.
+- The start screen and the folder list compute with `FolderIndex`'s counts per folder, never per file.
   View buttons lose the focus after a click, so Enter always reaches the flow.
 - The page's look is lyrembed's (its CLAUDE.md has the rules): `static/base.css`, `static/icons.js`
   and `static/vendor/` are copied unchanged. Only the green accent and what only this page has go

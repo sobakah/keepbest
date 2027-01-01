@@ -1,12 +1,15 @@
 """Finding files, excluding folders and the folder list's selection logic."""
 
+import contextlib
 import os
 
 import pytest
 
 from conftest import asked, shown
 
-from keepbest.app import (ROOT, FolderIndex, find_images, folder_entries, media_text, normalize_excluded,
+from keepbest import app, front
+from keepbest.config import DEFAULT_CONFIG
+from keepbest.app import (ROOT, FolderIndex, find_images, media_text, normalize_excluded,
                          parse_numbers, subfolders_along, switch_folders)
 
 
@@ -40,7 +43,7 @@ def test_names_with_other_digits_are_sorted_like_text(library):
     library.photo("①.jpg", 2)
     library.photo("5²/a.jpg", 3)
     assert names(find_images(library.path, recursive=True), library.path) == ["10²3.jpg", "5²/a.jpg", "①.jpg"]
-    assert "5²" in str(folder_entries(library.path, FolderIndex()))
+    assert "5²" in str(FolderIndex().entries(library.path))
 
 
 def test_typescript_files_are_not_videos(library, run_cli):
@@ -117,12 +120,42 @@ def test_exclusions_only_apply_to_recursive_scans(tree):
 def test_files_in_scope(tree):
     index = FolderIndex()
     settings = {"recursive": True, "excluded": set(), "videos": True}
-    assert index.in_scope(tree.path, settings) == 4
-    assert index.in_scope(tree.path, {**settings, "excluded": {"Urlaub/Strand"}}) == 3
-    assert index.in_scope(tree.path, {**settings, "recursive": False}) == 1
+    assert index.in_scope(tree.path, settings) == (4, 0)
+    assert index.in_scope(tree.path, {**settings, "excluded": {"Urlaub/Strand"}}) == (3, 0)
+    assert index.in_scope(tree.path, {**settings, "recursive": False}) == (1, 0)
 
 
 # --- the folder list ----------------------------------------------------------
+def test_a_changed_setting_looks_at_no_file_again(tree, monkeypatch):
+    """With tens of thousands of files, every click took seconds on a NAS."""
+    looked = []
+    monkeypatch.setattr(app, "is_video", lambda path: looked.append(path) or False)
+
+    class Clicks(front.Front):
+        keys = ["3", "r", "r", "f", "1", "m", "", "7"]
+        screens = []
+
+        def show(self, kind, data):
+            pass
+
+        def confirm(self, question, default=False, tone=""):
+            return True
+
+        def ask(self, screen, again=False):
+            self.screens.append(screen)
+            if not self.keys:
+                raise front.BackToStart
+            return self.keys.pop(0)
+    monkeypatch.setattr(front, "_front", Clicks())
+    monkeypatch.setattr(app, "transient", lambda text: contextlib.nullcontext())
+    settings = {"stages": "1,2,3", "recursive": True, "no_ignore": False, "videos": True, "confirm": "uncertain",
+                "excluded": set()}
+    with pytest.raises(front.BackToStart):
+        app.start_screen(tree.path, dict(DEFAULT_CONFIG), settings, FolderIndex(), None)
+    assert [s.in_scope for s in Clicks.screens if hasattr(s, "in_scope")] == [4, 4, 1, 4, 2, 2]
+    assert len(looked) == 4                          # each file once
+
+
 def test_a_folder_can_be_switched_without_its_subfolders(entries):
     excluded = set()
     switch_folders(excluded, entries, [2], with_subfolders=False)    # Urlaub only
@@ -187,7 +220,7 @@ def test_the_folder_list_marks_videos_that_are_not_scanned(tree, run_cli):
 
 @pytest.fixture
 def entries(tree):
-    found = folder_entries(tree.path, FolderIndex())
+    found = FolderIndex().entries(tree.path)
     assert [rel for rel, _ in found] == ["Familie", "Urlaub", "Urlaub/Berge", "Urlaub/Strand"]
     return found
 
