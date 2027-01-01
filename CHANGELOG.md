@@ -6,6 +6,14 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Groups with pictures fit the window:** each picture is seen whole, as large as the window allows. In a wide
+  window the pictures use all its width, with the buttons, the zoom and the largest difference beside them; in a
+  narrower one these follow below.
+- With pictures shown, their cards also give the bits per pixel, so the table of details below them is gone. It
+  is there as before while pictures are off.
+
 ### Fixed
 
 - **A group opens at its start:** the page used to scroll to the buttons at its end, which moved the pictures out

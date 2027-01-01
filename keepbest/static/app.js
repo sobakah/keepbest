@@ -675,7 +675,7 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
     drag.current = null;
     if (d && !d.moved && onToggle) onToggle();
   };
-  return html`<div class=${'viewport' + (onPan ? ' pannable' : '')} ref=${box} style=${{ aspectRatio: aspect }}
+  return html`<div class=${'viewport' + (onPan ? ' pannable' : '')} ref=${box} style=${{ aspectRatio: String(aspect) }}
       onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { drag.current = null; }}>
     ${!image.preview || failed
       ? html`<span class="no-picture">${image.preview ? tr('No preview: the file is gone or unreadable') : tr('No preview')}</span>`
@@ -687,6 +687,64 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
             <span class="ring" style=${{ left: `${(spot[0] + spot[2] / 2) * 100}%`, top: `${(spot[1] + spot[2] / 2) * 100}%` }}></span>`}
         </div>`}
   </div>`;
+}
+
+// The cards' arrangement: as many columns as show the pictures largest while all of them are seen
+// whole. Where that makes them too small, rows to scroll through, each picture whole by itself.
+// *around*: the height of a card without its picture.
+const CARD_GAP = 14;
+const NARROWEST_CARD = 220;       // its buttons need that
+const SMALLEST_PICTURE = 200;     // its longer side
+function arrange(count, ratio, width, height, around) {
+  const most = Math.max(1, Math.min(count, Math.floor((width + CARD_GAP) / (NARROWEST_CARD + CARD_GAP))));
+  const columnWidth = (columns) => (width - CARD_GAP * (columns - 1)) / columns;
+  let best = { columns: 1, high: 0 };
+  for (let columns = 1; columns <= most; columns++) {
+    const rows = Math.ceil(count / columns);
+    const high = Math.min(columnWidth(columns) / ratio, (height - CARD_GAP * (rows - 1)) / rows - around);
+    if (high > best.high) best = { columns, high };
+  }
+  const whole = Math.max(best.high, best.high * ratio) >= Math.min(SMALLEST_PICTURE, width);
+  if (!whole) {
+    const columns = Math.max(1, Math.min(most, Math.floor((width + CARD_GAP) / (300 + CARD_GAP))));
+    best = { columns, high: Math.min(columnWidth(columns) / ratio, Math.max(SMALLEST_PICTURE, height - around)) };
+  }
+  return { columns: best.columns, high: Math.floor(best.high), whole };
+}
+
+// The arrangement for the room the window leaves *count* pictures, kept up to date: [ref of their box, arrangement].
+// *of*: what else changes the box.
+function useArranged(count, ratio, of) {
+  const box = useRef(null);
+  const [arranged, setArranged] = useState({ columns: 1, high: SMALLEST_PICTURE, whole: false });
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return undefined;
+    // Narrower cards are higher (their texts wrap), which can ask for wider ones again:
+    // within one window size only the highest counts, so this comes to an end.
+    let size = '';
+    let around = 0;
+    const measure = () => {
+      // Beside the rest the box sticks to the window; its place is the group's first line then.
+      const place = getComputedStyle(element).position === 'sticky' ? element.parentElement : element;
+      const top = place.getBoundingClientRect().top - element.closest('.question').getBoundingClientRect().top;
+      const height = innerHeight - document.querySelector('.top').offsetHeight - top - 16;
+      const now = `${element.clientWidth} ${height}`;
+      if (now !== size) { size = now; around = 0; }
+      for (const card of element.querySelectorAll('.card')) {
+        const others = [...card.children].filter((part) => !part.classList.contains('viewport'));
+        around = Math.max(around, others.reduce((sum, part) => sum + part.offsetHeight, 0));
+      }
+      const next = arrange(count, ratio, element.clientWidth, height, around);
+      setArranged((old) => (Object.keys(next).every((k) => old[k] === next[k]) ? old : next));
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(element);
+    for (const part of element.querySelectorAll('.card > :not(.viewport)')) sizes.observe(part);
+    addEventListener('resize', measure);
+    return () => { sizes.disconnect(); removeEventListener('resize', measure); };
+  }, [count, ratio, ...of]);
+  return [box, arranged];
 }
 
 const KEEP_THIS = tr('Keep this file and remove the others (Key: Enter)');
@@ -707,7 +765,8 @@ function GroupScreen({ question, answer, sending, covered }) {
   useEffect(() => { remembered = { key, view }; }, [view]);
 
   const first = g.images[0];
-  const aspect = first.width && first.height ? `${first.width} / ${first.height}` : '4 / 3';
+  const ratio = first.width && first.height ? first.width / first.height : 4 / 3;
+  const [box, arranged] = useArranged(layout === 'side' ? g.images.length : 1, ratio, [pictures, layout, key]);
   const zoomTo = (z) => setView((v) => clampView({ ...v, z }));
   const pan = (dx, dy) => setView((v) => clampView({ ...v, cx: v.cx + dx, cy: v.cy + dy }));
   const toSpot = () => g.spot && setView(clampView({ z: 4, cx: g.spot[0] + g.spot[2] / 2, cy: g.spot[1] + g.spot[2] / 2 }));
@@ -717,6 +776,8 @@ function GroupScreen({ question, answer, sending, covered }) {
   const flip = () => setFlipShowOther((v) => !v);
   // View buttons give the focus back, so Enter keeps answering the flow as in the terminal.
   const view_ = (fn) => (e) => { fn(); e.currentTarget.blur(); };
+  // These show something new in the pictures, which can be above what the window shows.
+  const look_ = (fn) => (e) => { view_(fn)(e); e.currentTarget.closest('.question').scrollIntoView(); };
 
   // Keys of the view, besides the flow's own: Space flips, + and - zoom.
   const keys = useRef(null);
@@ -738,17 +799,19 @@ function GroupScreen({ question, answer, sending, covered }) {
   const diffText = (image) => (image.diff === null ? tr('kept') : tr('diff {value}', { value: image.diff }));
   const hot = (image) => image.diff !== null && image.diff > g.borderlineAbove;
 
+  const details = (image) => html`<div class="small muted">${image.format} · ${TYPES[image.type]} · ${image.width}×${image.height} · ${image.size}${
+      image.bpp === null ? '' : ` · ${decimal(image.bpp, 2)} ${tr('BPP')}`}</div>
+    ${image.place && html`<div class="small">${partText(image)}</div>`}`;
   const card = (image, i) => {
     const [text, cls] = badgeOf(i);
     return html`<article class=${'card' + (i === keepIndex ? ' keep' : '')} key=${image.name}>
       <div class="card-head"><span class="mono"><b>#${i}</b></span><span class=${'badge ' + cls}>${text}</span>
         ${decision && i === 0 && html`<span class="small muted">${tr('recommended')}</span>`}
-        <span class=${'mono small push' + (hot(image) ? ' diff-hot' : '')}>${diffText(image)}</span></div>
-      <${Viewport} image=${image} view=${view} aspect=${aspect} spot=${g.spot} outline=${outline} onPan=${pan} label=${image.name} />
+        ${image.diff !== null && html`<span class=${'mono small push' + (hot(image) ? ' diff-hot' : '')}>${diffText(image)}</span>`}</div>
+      <${Viewport} image=${image} view=${view} aspect=${ratio} spot=${g.spot} outline=${outline} onPan=${pan} label=${image.name} />
       <div class="card-body">
         <div class="file">${image.name}</div>
-        <div class="small muted">${image.format} · ${TYPES[image.type]} · ${image.width}×${image.height} · ${image.size}</div>
-        ${image.place && html`<div class="small">${partText(image)}</div>`}
+        ${details(image)}
       </div>
       <div class="row card-actions">${choices(i)}<${FileActions} id=${image.file} noOpen=${true} /></div>
     </article>`;
@@ -771,71 +834,69 @@ function GroupScreen({ question, answer, sending, covered }) {
 
   const shown = flipShowOther ? flipOther : keepIndex;
   const [number, total] = q.position.split('/');
-  return html`<div class="stack">
-    <nav class="crumbs" aria-label=${tr('Where you are')}>
-      ${q.keys.includes('t') && html`<button class="btn btn-small" disabled=${sending} title=${keyTitle('t')}
-        onClick=${() => answer('t')}><${Icon} name="left" size=${14} /> ${tr('Groups overview')}</button>`}
-      <b>${tr('Group {number} of {total}', { number, total })}</b></nav>
-    <div class="row"><${Verdict} borderline=${g.borderline} why=${g.why} />
-      <span class="muted">${tr('worst difference {worst} of {limit} allowed (0 = pixel-identical)',
-        { worst: html`<b class="mono">${g.worst}</b>`, limit: g.limit })}</span>
-      ${g.status === 'skipped' && decision && html`<span class="badge b-borderline">${tr('Skipped earlier')}</span>`}</div>
-
-    <${Why} group=${g} keepIndex=${keepIndex} decided=${!decision && g.status === 'done'} />
-
-    <div class="toolbar">
-      <label class="small switch-inline"><input class="switch" type="checkbox" checked=${pictures} onChange=${view_(togglePictures)} />
+  const why = html`<${Why} group=${g} keepIndex=${keepIndex} decided=${!decision && g.status === 'done'} />`;
+  const toolbar = html`<div class="toolbar">
+      <label class="small switch-inline"><input class="switch" type="checkbox" checked=${pictures} onChange=${look_(togglePictures)} />
         ${tr('Show pictures')}</label>
       ${pictures && html`<div class="segmented" role="group" aria-label=${tr('Layout')}>
-        <button aria-pressed=${layout === 'side'} class=${layout === 'side' ? 'on' : ''} onClick=${view_(() => chooseLayout('side'))}>${tr('Side by side')}</button>
-        <button aria-pressed=${layout === 'flip'} class=${layout === 'flip' ? 'on' : ''} onClick=${view_(() => chooseLayout('flip'))}>${tr('Flip between two')}</button>
+        <button aria-pressed=${layout === 'side'} class=${layout === 'side' ? 'on' : ''} onClick=${look_(() => chooseLayout('side'))}>${tr('Side by side')}</button>
+        <button aria-pressed=${layout === 'flip'} class=${layout === 'flip' ? 'on' : ''} onClick=${look_(() => chooseLayout('flip'))}>${tr('Flip between two')}</button>
       </div>
       <div class="row" role="group" aria-label=${tr('Zoom, all pictures together')}>
         <span class="small muted">${tr('Zoom')}</span>
         ${ZOOMS.map((z) => html`<button key=${z} class=${'zoom' + (view.z === z ? ' on' : '')} aria-pressed=${view.z === z}
           onClick=${view_(() => zoomTo(z))}>${z === 1 ? tr('Fit') : `${z}×`}</button>`)}
       </div>
-      ${g.spot && html`<button class="btn btn-small" onClick=${view_(toSpot)}><${Icon} name="search" size=${14} /> ${tr('Go to the most different square')}</button>`}
+      ${g.spot && html`<button class="btn btn-small" onClick=${look_(toSpot)}><${Icon} name="search" size=${14} /> ${tr('Go to the most different square')}</button>`}
       ${g.spot && html`<label class="small switch-inline"><input class="switch" type="checkbox" checked=${outline} onChange=${view_(toggleOutline)} /> ${tr('Outline it')}</label>`}
       <span class="small muted push">${layout === 'flip' ? tr('Drag to move · + and - zoom · Space flips') : tr('Drag to move · + and - zoom')}</span>`}
+    </div>`;
+  // With pictures, the cards have what the table has, and in a wide window the rest is beside them (style.css).
+  return html`<div class=${'group' + (pictures ? ' pictured' : '') + (arranged.whole ? ' whole' : '')}
+      style=${{ '--columns': arranged.columns, '--high': `${arranged.high}px`, '--ratio': ratio }}>
+    <div class="group-about">
+      <nav class="crumbs" aria-label=${tr('Where you are')}>
+        ${q.keys.includes('t') && html`<button class="btn btn-small" disabled=${sending} title=${keyTitle('t')}
+          onClick=${() => answer('t')}><${Icon} name="left" size=${14} /> ${tr('Groups overview')}</button>`}
+        <b>${tr('Group {number} of {total}', { number, total })}</b></nav>
+      <div class="row"><${Verdict} borderline=${g.borderline} why=${g.why} />
+        <span class="muted">${tr('worst difference {worst} of {limit} allowed (0 = pixel-identical)',
+          { worst: html`<b class="mono">${g.worst}</b>`, limit: g.limit })}</span>
+        ${g.status === 'skipped' && decision && html`<span class="badge b-borderline">${tr('Skipped earlier')}</span>`}</div>
     </div>
-
-    ${!pictures ? html`<${VisualTable} group=${g} keepIndex=${keepIndex} done=${!decision && g.status === 'done'}
-        actions=${tableActions} />`
-      : layout === 'side'
+    ${!pictures && html`${why}${toolbar}<${VisualTable} group=${g} keepIndex=${keepIndex} done=${!decision && g.status === 'done'}
+      actions=${tableActions} />`}
+    ${pictures && html`<div class="group-pictures" ref=${box}>${layout === 'side'
       ? html`<div class="cards">${g.images.map(card)}</div>`
-      : html`<div class="flip">
-          <div class="flip-main">
-            <${Viewport} image=${g.images[shown]} view=${view} aspect=${aspect} spot=${g.spot} outline=${outline}
-              onPan=${pan} onToggle=${flip} label=${g.images[shown].name} />
-          </div>
-          <div class="flip-side stack-tight">
-            <span class="small muted">${tr('Showing')}</span>
-            <div class="row"><b class="mono">#${shown}</b><span class=${'badge ' + badgeOf(shown)[1]}>${badgeOf(shown)[0]}</span>
-              <span class=${'mono small' + (hot(g.images[shown]) ? ' diff-hot' : '')}>${diffText(g.images[shown])}</span></div>
-            <div class="file">${g.images[shown].name}</div>
-            <p class="small muted">${tr('Click the picture (or press Space) to switch between #{number} and the one chosen here.', { number: keepIndex })}</p>
-            <div class="row">${others.map((i) => html`<button key=${i} class=${'zoom' + (i === flipOther ? ' on' : '')}
-              onClick=${view_(() => { setFlipOther(i); setFlipShowOther(true); })}>#${i}</button>`)}</div>
-            <div class="row">${keepButton(shown)}</div>
-          </div>
-        </div>`}
-
-    ${pictures && g.spot && html`<section class="strip" aria-label=${tr('Where they differ most')}>
-      <div class="row"><h3>${tr('Where they differ most')}</h3>
-        <span class="small muted">${tr('The square with the largest difference, enlarged, from each picture')}</span></div>
-      <div class="row strip-row">${g.images.map((image, i) => html`<figure key=${image.name}>
-        <${Viewport} image=${image} aspect=${aspect} spot=${g.spot} outline=${true} label=${tr('Detail of {name}', { name: image.name })}
-          view=${clampView({ z: Math.min(16, 1 / (g.spot[2] * 5)), cx: g.spot[0] + g.spot[2] / 2, cy: g.spot[1] + g.spot[2] / 2 })} />
-        <figcaption class="mono small">#${i} · ${diffText(image)}</figcaption></figure>`)}</div>
-    </section>`}
-
-    ${pictures && html`<details class="details" open><summary>${tr('Details')}</summary>
-      <${VisualTable} group=${g} keepIndex=${keepIndex} done=${!decision && g.status === 'done'} actions=${tableActions} /></details>`}
-    ${q.note && html`<p class="line">${q.note}</p>`}
-    ${decision ? html`<${EnterHint} question=${q} />` : html`<${Primary} question=${q} answer=${answer} sending=${sending} />`}
-    <${Menu} question=${q} answer=${answer} sending=${sending}
-      skip=${(k) => /^\d+(-\d+)?$/.test(k) || /^i\d+-i\d+$/.test(k) || (changeable && k === 'u') || k === 't'} />
+      : html`<div class="flip"><${Viewport} image=${g.images[shown]} view=${view} aspect=${ratio} spot=${g.spot} outline=${outline}
+          onPan=${pan} onToggle=${flip} label=${g.images[shown].name} /></div>`}</div>`}
+    <div class="group-side stack">
+      ${pictures && why}
+      ${pictures && layout === 'flip' && html`<div class="stack-tight">
+        <span class="small muted">${tr('Showing')}</span>
+        <div class="row"><b class="mono">#${shown}</b><span class=${'badge ' + badgeOf(shown)[1]}>${badgeOf(shown)[0]}</span>
+          <span class=${'mono small' + (hot(g.images[shown]) ? ' diff-hot' : '')}>${diffText(g.images[shown])}</span></div>
+        <div class="file">${g.images[shown].name}</div>
+        ${details(g.images[shown])}
+        <p class="small muted">${tr('Click the picture (or press Space) to switch between #{number} and the one chosen here.', { number: keepIndex })}</p>
+        <div class="row">${others.map((i) => html`<button key=${i} class=${'zoom' + (i === flipOther ? ' on' : '')}
+          onClick=${view_(() => { setFlipOther(i); setFlipShowOther(true); })}>#${i}</button>`)}</div>
+        <div class="row">${choices(shown)}<${FileActions} key=${shown} id=${g.images[shown].file} noOpen=${true} /></div>
+      </div>`}
+      ${q.note && html`<p class="line">${q.note}</p>`}
+      ${decision ? html`<${EnterHint} question=${q} />` : html`<${Primary} question=${q} answer=${answer} sending=${sending} />`}
+      <${Menu} question=${q} answer=${answer} sending=${sending}
+        skip=${(k) => /^\d+(-\d+)?$/.test(k) || /^i\d+-i\d+$/.test(k) || (changeable && k === 'u') || k === 't'} />
+      ${pictures && toolbar}
+      ${pictures && g.spot && html`<section class="strip" aria-label=${tr('Where they differ most')}>
+        <div class="row"><h3>${tr('Where they differ most')}</h3>
+          <span class="small muted">${tr('The square with the largest difference, enlarged, from each picture')}</span></div>
+        <div class="row strip-row">${g.images.map((image, i) => html`<figure key=${image.name}>
+          <${Viewport} image=${image} aspect=${ratio} spot=${g.spot} outline=${true} label=${tr('Detail of {name}', { name: image.name })}
+            view=${clampView({ z: Math.min(16, 1 / (g.spot[2] * 5)), cx: g.spot[0] + g.spot[2] / 2, cy: g.spot[1] + g.spot[2] / 2 })} />
+          <figcaption class="mono small">#${i} · ${diffText(image)}</figcaption></figure>`)}</div>
+      </section>`}
+    </div>
   </div>`;
 }
 
@@ -953,6 +1014,8 @@ const RESTING = [...FORMS, 'EndScreen', 'AfterDryRunScreen'];
 // Screens that are a page of their own; what is left is a short question, in a card.
 const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
+// Screens with pictures use the window's whole width; texts and the log stay a column.
+const FULL = ['DecisionScreen', 'HandledScreen'];
 // Screens that open at their start: what they show comes first, their choices follow.
 const FROM_START = ['DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
@@ -1359,7 +1422,7 @@ function App() {
       </div>
     </header>
     <${UpdateNotice} update=${update} onError=${setError} /></div>
-    <main class="wide">
+    <main class=${shown && FULL.includes(shown.screen) ? 'full' : 'wide'}>
       ${trashing && server && html`<${TrashView} onClose=${() => showTrash(false)} onError=${setError} ready=${server.trash} />`}
       <div hidden=${covered}>
       ${sections.map((s, i) => html`<section class=${'section' + (i < sections.length - 1 ? ' old' : '')} key=${i}>

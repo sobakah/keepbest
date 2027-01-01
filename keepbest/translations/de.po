@@ -2921,18 +2921,6 @@ msgid "Not a duplicate"
 msgstr "Kein Duplikat"
 
 #: static/app.js
-msgid "Where you are"
-msgstr "Position"
-
-#: static/app.js
-msgid "Group {number} of {total}"
-msgstr "Gruppe {number} von {total}"
-
-#: static/app.js
-msgid "Skipped earlier"
-msgstr "Vorhin übersprungen"
-
-#: static/app.js
 msgid "Show pictures"
 msgstr "Bilder anzeigen"
 
@@ -2978,6 +2966,18 @@ msgid "Drag to move · + and - zoom"
 msgstr "Ziehen zum Verschieben · + und - zum Zoomen"
 
 #: static/app.js
+msgid "Where you are"
+msgstr "Position"
+
+#: static/app.js
+msgid "Group {number} of {total}"
+msgstr "Gruppe {number} von {total}"
+
+#: static/app.js
+msgid "Skipped earlier"
+msgstr "Vorhin übersprungen"
+
+#: static/app.js
 msgid "Showing"
 msgstr "Zu sehen ist"
 
@@ -2998,10 +2998,6 @@ msgstr "Die Stelle mit der größten Abweichung, aus jedem Bild vergrößert"
 #: static/app.js
 msgid "Detail of {name}"
 msgstr "Ausschnitt von {name}"
-
-#: static/app.js
-msgid "Details"
-msgstr "Details"
 
 #: static/app.js
 msgid "The details below still show what the file holds."

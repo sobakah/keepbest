@@ -18,7 +18,7 @@ You decide on a page in your browser that only your own computer can open. Pictu
 **Deciding**
 
 - Clear matches are handled by themselves. You are asked about borderline ones and about every crop.
-- Pictures side by side or flipping in one place, with zoom, and a jump to the square that differs most.
+- Pictures side by side or flipping in one place, each seen whole in the window, with zoom, and a jump to the square that differs most.
 - Each group says why a file is recommended: resolution, lossless format, less compression and so on.
 - Pairs you mark as not duplicates are never shown together again.
 
