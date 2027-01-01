@@ -6,6 +6,8 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.1] — 2027-01-01
+
 ### Changed
 
 - **What decided for a file stands out again when pictures are shown:** its better values are bold, as in the table.
@@ -309,7 +311,8 @@ a page in your browser; `--auto` runs in the terminal without questions.
   `pipx install "keepbest[jxl] @ git+https://github.com/sobakah/keepbest.git"`. Needs Python 3.9 or
   newer, and ffmpeg for remuxed videos.
 
-[Unreleased]: https://github.com/sobakah/keepbest/compare/1.4.0...HEAD
+[Unreleased]: https://github.com/sobakah/keepbest/compare/1.4.1...HEAD
+[1.4.1]: https://github.com/sobakah/keepbest/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/sobakah/keepbest/compare/1.3.1...1.4.0
 [1.3.1]: https://github.com/sobakah/keepbest/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/sobakah/keepbest/compare/1.2.3...1.3.0
