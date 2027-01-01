@@ -1,13 +1,14 @@
 """Finding files, excluding folders and the folder list's selection logic."""
 
 import contextlib
+import json
 import os
 
 import pytest
 
 from conftest import asked, shown
 
-from keepbest import app, front
+from keepbest import app, front, web
 from keepbest.config import DEFAULT_CONFIG
 from keepbest.app import (ROOT, FolderIndex, find_images, media_text, normalize_excluded,
                          parse_numbers, subfolders_along, switch_folders)
@@ -31,6 +32,18 @@ def names(paths, base):
 def test_hidden_files_and_folders_are_skipped(tree):
     assert names(find_images(tree.path, recursive=True), tree.path) == [
         "Familie/a.jpg", "Urlaub/Berge/c.jpg", "Urlaub/Strand/b.jpg", "main.jpg"]
+
+
+def test_the_recycle_bin_of_a_nas_is_not_scanned(tree, run_cli, tmp_path):
+    """A picture deleted there was compared like any other, and could be the copy that stayed."""
+    tree.copy_of("main.jpg", "#recycle/Familie/main.jpg")
+    assert not any("#recycle" in name for name in names(find_images(tree.path, recursive=True), tree.path))
+    run_cli(tree.path, "-r", "--auto")
+    assert {"main.jpg", "#recycle/Familie/main.jpg"} <= set(tree.files())
+    assert "#recycle" not in [d["name"] for d in web.list_folders(str(tree.path))["dirs"]]
+    groups = tmp_path / "groups.json"
+    groups.write_text(json.dumps({"v": 1, "groups": [[str(tree / "main.jpg"), str(tree / "#recycle/Familie/main.jpg")]]}))
+    assert app.load_groups(groups)[0] == []
 
 
 def test_without_subfolders_only_the_main_folder_is_scanned(tree):

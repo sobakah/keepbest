@@ -31,6 +31,8 @@ All notable changes to keepbest are documented here. The format follows
   each click took a second or more.
 - The settings and the folder list stay on the page while keepbest works out their next state. They
   sometimes vanished and came back a moment later.
+- **A NAS's recycle bin (`#recycle`) is no longer scanned.** Files deleted there counted as copies, and one
+  of them could be the copy that was kept.
 
 ## [1.2.3] — 2026-12-27
 

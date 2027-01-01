@@ -41,7 +41,7 @@ Without `--auto`, keepbest asks for another folder when one can't be used.
 
 - Paths are absolute. A byte that isn't UTF-8 is written as `\udcXX`, as Python's `os.fsdecode` gives it.
 - `from` is the name the page shows.
-- Links, hidden files, other kinds of files and files in system folders are left out, and then groups with fewer than two files.
+- Links, hidden files, files in a recycle bin (`#recycle`), other kinds of files and files in system folders are left out, and then groups with fewer than two files.
 - Every pair in a group is compared by its pixels, without the fingerprint that [normally](COMPARING.md#stage-3-visually-identical-pictures) chooses the pairs. Copies it would miss are found too.
 - Stages 1 and 2 compare the files of all groups with each other.
 

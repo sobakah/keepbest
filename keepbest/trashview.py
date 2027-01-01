@@ -38,6 +38,7 @@ except ImportError:          # Windows
     fcntl = None
 
 INFO_SUFFIX = ".trashinfo"
+RECYCLE = "#recycle"         # the recycle bin of UGREEN's and Synology's NAS, at the top of a share
 CLEAN_EVERY = 24 * 3600.0    # seconds between two automatic clean-ups
 
 

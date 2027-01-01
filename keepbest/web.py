@@ -852,7 +852,7 @@ def list_folders(raw: str, mode: servermode.ServerMode | None = None) -> dict:
     extensions = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
     dirs, media = [], 0
     for entry in entries:
-        if entry.name.startswith("."):
+        if entry.name.startswith(".") or entry.name == trashview.RECYCLE:
             continue
         try:
             if entry.is_dir():

@@ -25,6 +25,7 @@ from .video import VIDEO_EXTENSIONS, is_other_file, is_video
 from .video import tools_available as video_tools_available
 from .journal import Journal, resolve_journal_path
 from .session import ActionLog, IgnoreList, SessionStore, resolve_log_path, state_dir
+from .trashview import RECYCLE
 
 _NATURAL_RE = re.compile(r"(\d+)")
 ROOT = "."
@@ -69,9 +70,15 @@ def folder_of(path: Path, base: Path) -> str:
     return path.parent.relative_to(base).as_posix()
 
 
+def _passed_over(folder: str) -> bool:
+    """Folders no scan enters: hidden ones, and a NAS's recycle bin (#recycle at the top
+    of a share). A deleted file must never be the copy that is kept."""
+    return folder.startswith(".") or folder == RECYCLE
+
+
 def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: bool = True) -> list[Path]:
-    """Image files, skipping hidden files and folders (.thumbnails, .Trash, ...)
-    and never following symlinks. *excluded* folders (relative, '/' form) only
+    """Image files, skipping hidden files and folders (.thumbnails, .Trash, ...),
+    a NAS's recycle bin, and never following symlinks. *excluded* folders (relative, '/' form) only
     apply to recursive scans; '.' is the main folder itself. A folder that is there
     twice (mounted in two places) is read once: its files are the same ones."""
     extensions = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS if videos else IMAGE_EXTENSIONS
@@ -79,7 +86,7 @@ def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: b
     seen = set()
     for root, dirs, files in os.walk(base_dir, followlinks=False):
         check_stop()
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".")) if recursive else []
+        dirs[:] = sorted(d for d in dirs if not _passed_over(d)) if recursive else []
         root_path = Path(root)
         rel = root_path.relative_to(base_dir).as_posix()
         try:
@@ -114,7 +121,7 @@ def load_groups(path: Path) -> tuple[list[list[Path]], str]:
     """Read a ``--groups`` file: ``{"v": 1, "from": "picktag", "groups": [[path, ...], ...]}``
     with absolute paths (non-UTF-8 bytes as ``\\udcXX``, like the journal). Returns the
     groups of at least two usable files and the sender's name. Symlinks, hidden files,
-    files of unknown kinds and files in system folders are left out."""
+    files in a recycle bin, of unknown kinds and files in system folders are left out."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -136,7 +143,7 @@ def load_groups(path: Path) -> tuple[list[list[Path]], str]:
             if not isinstance(name, str) or not name.startswith("/"):
                 continue
             file = Path(os.path.normpath(name))
-            if (file.name.startswith(".") or file.suffix.lower() not in extensions or file.is_symlink()
+            if (file.name.startswith(".") or RECYCLE in file.parts or file.suffix.lower() not in extensions or file.is_symlink()
                     or not file.is_file() or _in_system_folder(file) or is_other_file(file)):
                 continue
             # The folder part resolved, as everywhere else in keepbest (the journal's paths,
@@ -1060,7 +1067,7 @@ def normalize_excluded(target: Path, folders) -> set[str]:
         result.add(rel)
         if rel != ROOT:  # like the folder list: a folder takes its subfolders along
             for root, dirs, _ in os.walk(target / rel, followlinks=False):
-                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                dirs[:] = [d for d in dirs if not _passed_over(d)]
                 result.update((Path(root) / d).relative_to(target).as_posix() for d in dirs)
     return result
 
