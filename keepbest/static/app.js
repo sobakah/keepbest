@@ -725,6 +725,18 @@ const clampView = ({ z, cx, cy }) => {
 };
 const previewSrc = (id, zoomed) => `/api/preview/${encodeURIComponent(id)}?size=${zoomed ? 'zoom' : 'screen'}`;
 
+// The frame all pictures of a group are laid into: #0's, and wider where another one shows more,
+// or what only that one shows would be out of sight. Gives their places in it (at), its shape and the spot.
+function framed(group, ratio) {
+  const places = group.images.map((image) => image.place || [0, 0, 1, 1]);
+  const left = Math.min(...places.map((p) => p[0])), top = Math.min(...places.map((p) => p[1]));
+  const width = Math.max(...places.map((p) => p[0] + p[2])) - left, height = Math.max(...places.map((p) => p[1] + p[3])) - top;
+  const spot = group.spot && [(group.spot[0] - left) / width, (group.spot[1] - top) / height, group.spot[2] / Math.max(width, height)];
+  return { ratio: ratio * width / height, spot,
+    images: group.images.map((image, i) => ({ ...image,
+      at: [(places[i][0] - left) / width, (places[i][1] - top) / height, places[i][2] / width, places[i][3] / height] })) };
+}
+
 // A picture in a box of the group's shape, showing the part the shared view says.
 function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }) {
   const box = useRef(null);
@@ -759,8 +771,8 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
     ${!image.preview || failed
       ? html`<span class="no-picture">${image.preview ? tr('No preview: the file is gone or unreadable') : tr('No preview')}</span>`
       : html`<div class="stage" style=${stage}>
-          <img style=${image.place && { left: `${image.place[0] * 100}%`, top: `${image.place[1] * 100}%`,
-            width: `${image.place[2] * 100}%`, height: `${image.place[3] * 100}%` }} src=${previewSrc(image.preview, view.z > 1.5)} alt=${label} draggable="false" onError=${() => setFailed(true)} />
+          <img style=${{ left: `${image.at[0] * 100}%`, top: `${image.at[1] * 100}%`,
+            width: `${image.at[2] * 100}%`, height: `${image.at[3] * 100}%` }} src=${previewSrc(image.preview, view.z > 1.5)} alt=${label} draggable="false" onError=${() => setFailed(true)} />
           ${outline && spot && html`<span class="spot" style=${{ left: `${spot[0] * 100}%`, top: `${spot[1] * 100}%`,
             width: `${spot[2] * 100}%`, height: `${spot[2] * 100}%` }}></span>
             <span class="ring" style=${{ left: `${(spot[0] + spot[2] / 2) * 100}%`, top: `${(spot[1] + spot[2] / 2) * 100}%` }}></span>`}
@@ -849,11 +861,11 @@ function GroupScreen({ question, answer, sending, covered }) {
   useEffect(() => { remembered = { key, view }; }, [view]);
 
   const first = g.images[0];
-  const ratio = first.width && first.height ? first.width / first.height : 4 / 3;
+  const { ratio, spot, images } = framed(g, first.width && first.height ? first.width / first.height : 4 / 3);
   const [box, arranged] = useArranged(layout === 'side' ? g.images.length : 1, ratio, [pictures, layout, key]);
   const zoomTo = (z) => setView((v) => clampView({ ...v, z }));
   const pan = (dx, dy) => setView((v) => clampView({ ...v, cx: v.cx + dx, cy: v.cy + dy }));
-  const toSpot = () => g.spot && setView(clampView({ z: 4, cx: g.spot[0] + g.spot[2] / 2, cy: g.spot[1] + g.spot[2] / 2 }));
+  const toSpot = () => spot && setView(clampView({ z: 4, cx: spot[0] + spot[2] / 2, cy: spot[1] + spot[2] / 2 }));
   const chooseLayout = (l) => { prefs.layout = l; setLayout(l); };
   const toggleOutline = () => { prefs.outline = !outline; setOutline(!outline); };
   const togglePictures = () => { prefs.pictures = !pictures; setPictures(!pictures); };
@@ -906,7 +918,7 @@ function GroupScreen({ question, answer, sending, covered }) {
       <div class="card-head"><span class="mono"><b>#${i}</b></span><span class=${'badge ' + cls}>${text}</span>
         ${decision && i === 0 && html`<span class="small muted">${tr('recommended')}</span>`}
         ${image.diff !== null && html`<span class=${'mono small push' + (hot(image) ? ' diff-hot' : '')}>${diffText(image)}</span>`}</div>
-      <${Viewport} image=${image} view=${view} aspect=${ratio} spot=${g.spot} outline=${outline} onPan=${pan} label=${image.name} />
+      <${Viewport} image=${image} view=${view} aspect=${ratio} spot=${spot} outline=${outline} onPan=${pan} label=${image.name} />
       <div class="card-body">
         ${details(image, i)}
       </div>
@@ -943,8 +955,8 @@ function GroupScreen({ question, answer, sending, covered }) {
         ${ZOOMS.map((z) => html`<button key=${z} class=${'zoom' + (view.z === z ? ' on' : '')} aria-pressed=${view.z === z}
           onClick=${view_(() => zoomTo(z))}>${z === 1 ? tr('Fit') : `${z}×`}</button>`)}
       </div>
-      ${g.spot && html`<button class="btn btn-small" onClick=${look_(toSpot)}><${Icon} name="search" size=${14} /> ${tr('Go to the most different square')}</button>`}
-      ${g.spot && html`<label class="small switch-inline"><input class="switch" type="checkbox" checked=${outline} onChange=${view_(toggleOutline)} /> ${tr('Outline it')}</label>`}
+      ${spot && html`<button class="btn btn-small" onClick=${look_(toSpot)}><${Icon} name="search" size=${14} /> ${tr('Go to the most different square')}</button>`}
+      ${spot && html`<label class="small switch-inline"><input class="switch" type="checkbox" checked=${outline} onChange=${view_(toggleOutline)} /> ${tr('Outline it')}</label>`}
       <span class="small muted push">${layout === 'flip' ? tr('Drag to move · + and - zoom · Space flips') : tr('Drag to move · + and - zoom')}</span>`}
     </div>`;
   // With pictures, the cards have what the table has, and in a wide window the rest is beside them (style.css).
@@ -965,8 +977,8 @@ function GroupScreen({ question, answer, sending, covered }) {
     ${!pictures && html`${why}${toolbar}<${VisualTable} group=${g} keepIndex=${keepIndex} done=${!decision && g.status === 'done'}
       actions=${tableActions} />`}
     ${pictures && html`<div class="group-pictures" ref=${box}>${layout === 'side'
-      ? html`<div class="cards">${g.images.map(card)}</div>`
-      : html`<div class="flip"><${Viewport} image=${g.images[shown]} view=${view} aspect=${ratio} spot=${g.spot} outline=${outline}
+      ? html`<div class="cards">${images.map(card)}</div>`
+      : html`<div class="flip"><${Viewport} image=${images[shown]} view=${view} aspect=${ratio} spot=${spot} outline=${outline}
           onPan=${pan} onToggle=${flip} label=${g.images[shown].name} /></div>`}</div>`}
     <div class="group-side stack" ref=${side}>
       ${pictures && why}
@@ -985,12 +997,12 @@ function GroupScreen({ question, answer, sending, covered }) {
       <${Menu} question=${q} answer=${answer} sending=${sending}
         skip=${(k) => /^\d+(-\d+)?$/.test(k) || /^i\d+-i\d+$/.test(k) || (changeable && k === 'u') || k === 't'} />
       ${pictures && toolbar}
-      ${pictures && g.spot && html`<section class="strip" aria-label=${tr('Where they differ most')}>
+      ${pictures && spot && html`<section class="strip" aria-label=${tr('Where they differ most')}>
         <div class="row"><h3>${tr('Where they differ most')}</h3>
           <span class="small muted">${tr('The square with the largest difference, enlarged, from each picture')}</span></div>
-        <div class="row strip-row">${g.images.map((image, i) => html`<figure key=${image.name}>
-          <${Viewport} image=${image} aspect=${ratio} spot=${g.spot} outline=${true} label=${tr('Detail of {name}', { name: image.name })}
-            view=${clampView({ z: Math.min(16, 1 / (g.spot[2] * 5)), cx: g.spot[0] + g.spot[2] / 2, cy: g.spot[1] + g.spot[2] / 2 })} />
+        <div class="row strip-row">${images.map((image, i) => html`<figure key=${image.name}>
+          <${Viewport} image=${image} aspect=${ratio} spot=${spot} outline=${true} label=${tr('Detail of {name}', { name: image.name })}
+            view=${clampView({ z: Math.min(16, 1 / (spot[2] * 5)), cx: spot[0] + spot[2] / 2, cy: spot[1] + spot[2] / 2 })} />
           <figcaption class="mono small">#${i} · ${diffText(image)}</figcaption></figure>`)}</div>
       </section>`}
     </div>

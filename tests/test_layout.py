@@ -136,6 +136,23 @@ def test_the_flip_view_offers_what_a_card_does(library, keepbest_page):
     page.wait("document.querySelectorAll('.question:not(.stale) .flip').length && !document.querySelector('.group-side').innerText.includes('#2')")
 
 
+def test_an_edge_only_the_other_picture_has_is_in_sight(library, keepbest_page):
+    """It lay outside #0's frame, so both pictures looked the same."""
+    library.photo("whole.jpg", 1, (1600, 1200))
+    library.variant("whole.jpg", "better.jpg", lambda img: img.crop((0, 0, 1600, 1110)), quality=92)
+    library.variant("whole.jpg", "whole.jpg", lambda img: img, quality=15)
+    page = keepbest_page(library.path, "-i", "--dry-run")
+    page.press("Enter")
+    wait_for_question(page, "Duplicate group")
+    show_pictures(page)
+    better, whole = page.js("""[...document.querySelectorAll('.cards .card')].map((card) => {
+        const box = card.querySelector('.viewport').getBoundingClientRect(), img = card.querySelector('img').getBoundingClientRect();
+        return {name: card.querySelector('.file').innerText, out: Math.max(img.bottom - box.bottom, box.top - img.top),
+                part: img.height / box.height}; })""")
+    assert better["name"] == "better.jpg" and better["part"] == pytest.approx(.925, abs=.01)
+    assert whole["out"] < 1 and whole["part"] == pytest.approx(1, abs=.01)
+
+
 def test_what_decided_for_a_file_stands_out_beside_its_picture(library, keepbest_page):
     library.photo("a.png", 1, (900, 600))
     library.variant("a.png", "small.png", lambda img: img.resize((450, 300)))

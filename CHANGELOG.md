@@ -15,6 +15,8 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Fixed
 
+- **A picture that shows more than the recommended one is seen whole beside it.** What only it shows was cut off, so
+  the two could look the same.
 - **A group in a wide window stays where it is:** the page could be scrolled a little further, which moved the
   group's number out of sight. What doesn't fit beside the pictures now scrolls by itself.
 
