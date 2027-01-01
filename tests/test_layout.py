@@ -121,6 +121,21 @@ def test_the_flip_view_offers_what_a_card_does(library, keepbest_page):
     page.wait("document.querySelectorAll('.question:not(.stale) .flip').length && !document.querySelector('.group-side').innerText.includes('#2')")
 
 
+def test_what_decided_for_a_file_stands_out_beside_its_picture(library, keepbest_page):
+    library.photo("a.png", 1, (900, 600))
+    library.variant("a.png", "small.png", lambda img: img.resize((450, 300)))
+    page = keepbest_page(library.path, "-i", "--dry-run")
+    page.press("Enter")
+    wait_for_question(page, "Duplicate group")
+    won = "[...document.querySelectorAll('.win')].map((e) => e.innerText)"
+    assert page.js(won) == ["900×600"]        # the table's cell
+    show_pictures(page)
+    assert page.js(won) == ["900×600"]
+    page.js("document.querySelectorAll('.segmented button')[1].click()")
+    page.wait("!!document.querySelector('.flip')")
+    assert page.js(won) == ["900×600"]
+
+
 def test_a_wide_window_is_used(library, keepbest_page):
     library.photo("a.png", 1, (1800, 1200))
     library.variant("a.png", "b.jpg", quality=85)

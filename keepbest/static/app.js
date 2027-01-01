@@ -271,10 +271,15 @@ function useOpenRows() {
 const BADGES = { keep: [tr('Keep'), 'b-keep'], remove: [tr('Remove'), 'b-remove'], kept: [tr('Kept'), 'b-keep'], gone: [tr('Gone'), 'b-gone'] };
 const TYPES = { lossless: tr('lossless'), lossy: tr('lossy'), unknown: tr('unknown') };
 
-function VisualTable({ group, keepIndex = 0, done = false, actions = null }) {
-  // The kept file's cells that decided against another file are bold.
+// The class of file i's value *name* in a table or on a card: the kept file's values that decided
+// against another file stand out.
+function winners(group, keepIndex) {
   const won = new Set(reasons(group, keepIndex).map((r) => CRITERION_CELLS[r.criterion]));
-  const cell = (i, name, cls = '') => (i === keepIndex && won.has(name) ? `${cls} win`.trim() : cls);
+  return (i, name, cls = '') => (i === keepIndex && won.has(name) ? `${cls} win`.trim() : cls);
+}
+
+function VisualTable({ group, keepIndex = 0, done = false, actions = null }) {
+  const cell = winners(group, keepIndex);
   const [isOpen, toggle] = useOpenRows();
   const inline = (i) => ({ open: isOpen(i), onToggle: group.images[i].preview ? () => toggle(i) : null });
   const actionsOf = actions || ((i, opener) => html`<${FileActions} id=${group.images[i].file} ...${opener} />`);
@@ -873,8 +878,11 @@ function GroupScreen({ question, answer, sending, covered }) {
   const diffText = (image) => (image.diff === null ? tr('kept') : tr('diff {value}', { value: image.diff }));
   const hot = (image) => image.diff !== null && image.diff > g.borderlineAbove;
 
-  const details = (image) => html`<div class="small muted">${image.format} · ${TYPES[image.type]} · ${image.width}×${image.height} · ${image.size}${
-      image.bpp === null ? '' : ` · ${decimal(image.bpp, 2)} ${tr('BPP')}`}</div>
+  const cell = winners(g, keepIndex);
+  const details = (image, i) => html`<div class=${cell(i, 'file', 'file')}>${image.name}</div>
+    <div class="small muted"><span class=${cell(i, 'format')}>${image.format}</span> · <span class=${cell(i, 'type')}>${TYPES[image.type]}</span>${' · '}
+      <span class=${cell(i, 'resolution')}>${image.width}×${image.height}</span> · ${image.size}${
+      image.bpp === null ? '' : html` · <span class=${cell(i, 'bpp')}>${decimal(image.bpp, 2)} ${tr('BPP')}</span>`}</div>
     ${image.place && html`<div class="small">${partText(image)}</div>`}`;
   const card = (image, i) => {
     const [text, cls] = badgeOf(i);
@@ -884,8 +892,7 @@ function GroupScreen({ question, answer, sending, covered }) {
         ${image.diff !== null && html`<span class=${'mono small push' + (hot(image) ? ' diff-hot' : '')}>${diffText(image)}</span>`}</div>
       <${Viewport} image=${image} view=${view} aspect=${ratio} spot=${g.spot} outline=${outline} onPan=${pan} label=${image.name} />
       <div class="card-body">
-        <div class="file">${image.name}</div>
-        ${details(image)}
+        ${details(image, i)}
       </div>
       <div class="row card-actions">${choices(i)}<${FileActions} id=${image.file} noOpen=${true} /></div>
     </article>`;
@@ -951,8 +958,7 @@ function GroupScreen({ question, answer, sending, covered }) {
         <span class="small muted">${tr('Showing')}</span>
         <div class="row"><b class="mono">#${shown}</b><span class=${'badge ' + badgeOf(shown)[1]}>${badgeOf(shown)[0]}</span>
           <span class=${'mono small' + (hot(g.images[shown]) ? ' diff-hot' : '')}>${diffText(g.images[shown])}</span></div>
-        <div class="file">${g.images[shown].name}</div>
-        ${details(g.images[shown])}
+        ${details(g.images[shown], shown)}
         <p class="small muted">${tr('Click the picture (or press Space) to switch between #{number} and the one chosen here.', { number: keepIndex })}</p>
         <div class="row">${others.map((i) => html`<button key=${i} class=${'zoom' + (i === flipOther ? ' on' : '')}
           onClick=${view_(() => { setFlipOther(i); setFlipShowOther(true); })}>#${i}</button>`)}</div>
