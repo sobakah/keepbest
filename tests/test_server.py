@@ -197,13 +197,15 @@ def notes(path):
 def between_mounts(monkeypatch, bin_folder):
     """The bin is a mount of its own, as in a container: nothing can be renamed into or out of it."""
     import errno
-    real = os.rename
 
-    def rename(source, target):
-        if (bin_folder in Path(source).parents) != (bin_folder in Path(target).parents):
-            raise OSError(errno.EXDEV, "Invalid cross-device link")
-        real(source, target)
-    monkeypatch.setattr(os, "rename", rename)
+    def refusing(real):
+        def move(source, target, **kwargs):
+            if (bin_folder in Path(source).parents) != (bin_folder in Path(target).parents):
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            real(source, target, **kwargs)
+        return move
+    for name in ("rename", "link"):
+        monkeypatch.setattr(os, name, refusing(getattr(os, name)))
 
 
 @pytest.mark.parametrize("mounts", [False, True])
@@ -277,6 +279,39 @@ def test_a_file_that_cannot_be_removed_stays_in_one_place(share, recycle, monkey
     with pytest.raises(PermissionError):
         trashview.into_recycle_bin(share / "x.jpg")
     assert (share / "x.jpg").read_bytes() == b"jpg" and not [p for p in recycle.rglob("*") if p.is_file()]
+
+
+@pytest.mark.parametrize("mounts", [False, True])
+def test_a_restore_never_replaces_a_file_that_just_came(share, recycle, monkeypatch, mounts):
+    """It looked for one first, then copied for as long as that took, and replaced what had come."""
+    if mounts:
+        between_mounts(monkeypatch, recycle)
+    (share / "x.jpg").write_bytes(b"old")
+    assert trashview.into_recycle_bin(share / "x.jpg")
+    [entry] = trashview.entries(share)
+    move = trashview._move
+    monkeypatch.setattr(trashview, "_move", lambda *paths: ((share / "x.jpg").write_bytes(b"new"), move(*paths)))
+    restored, [problem] = trashview.restore(share, [entry.id])
+    assert restored == [] and "something is at" in problem
+    assert (share / "x.jpg").read_bytes() == b"new" and entry.files_path.read_bytes() == b"old"
+    assert not list(share.glob(".*.part"))
+
+
+@pytest.mark.parametrize("links", [False, True])
+def test_a_name_taken_in_the_recycle_bin_gets_a_number(share, recycle, monkeypatch, links):
+    """keepbest's and media-optimizer's servers can move files of one name at the same moment."""
+    if not links:
+        monkeypatch.setattr(os, "link", lambda *a, **k: (_ for _ in ()).throw(OSError(1, "Operation not permitted")))
+    (share / "x.jpg").write_bytes(b"ours")
+    move = trashview._move
+
+    def late(source, target):
+        monkeypatch.setattr(trashview, "_move", move)
+        target.write_bytes(b"theirs")
+        move(source, target)
+    monkeypatch.setattr(trashview, "_move", late)
+    assert trashview.into_recycle_bin(share / "x.jpg")
+    assert {p.name: p.read_bytes() for p in (recycle / "Photos").iterdir()} == {"x.jpg": b"theirs", "x (1).jpg": b"ours"}
 
 
 def test_without_a_recycle_bin_the_usual_trash_is_used(share, recycle):
