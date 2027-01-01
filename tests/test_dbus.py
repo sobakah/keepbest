@@ -108,7 +108,8 @@ def test_info_says_what_picktag_cannot_read_from_the_sandbox(isolated):
     info = dbus_service.Service().call("GetInfo", "", (), "call")
     assert info[0] == "a{sv}"
     assert info[1][0] == {"Version": ("s", config.__version__), "InterfaceVersion": ("u", 1),
-                          "GroupsFormat": ("u", 1), "JournalFile": ("s", str(isolated / "state" / "journal.jsonl")),
+                          "GroupsFormat": ("u", 1), "GroupsAsk": ("b", True),
+                          "JournalFile": ("s", str(isolated / "state" / "journal.jsonl")),
                           "DeleteMode": ("s", "trash")}
     settings = isolated / "home" / ".config" / "keepbest"
     settings.mkdir(parents=True)
@@ -531,6 +532,13 @@ def test_a_page_nobody_opens_ends(library, config_file):
                             capture_output=True, text=True, cwd=REPO, timeout=60)
     assert result.returncode == 130 and "Nobody opened the page in 1 s" in result.stdout
     assert time.monotonic() - started < 30
+
+
+def test_the_help_says_that_groups_are_asked_about_across_folders(capsys):
+    """picktag looks for these words before it sends copies that may be kept on purpose."""
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    assert "copies in different folders" in " ".join(capsys.readouterr().out.split())
 
 
 def test_dbus_takes_no_other_options(capsys):

@@ -64,7 +64,7 @@ Bus name `io.github.sobakah.keepbest`, object `/io/github/sobakah/keepbest`, int
 
 | Call | What it does |
 |---|---|
-| `GetInfo() → a{sv}` | `Version`, `InterfaceVersion` (1), `GroupsFormat` (1), `JournalFile` (empty when it's off), `DeleteMode` |
+| `GetInfo() → a{sv}` | `Version`, `InterfaceVersion` (1), `GroupsFormat` (1), `GroupsAsk` (true: copies in different folders are asked about), `JournalFile` (empty when it's off), `DeleteMode` |
 | `OpenPage(ay folder) → (s run, b opened)` | Opens the page on a folder in the default browser (empty: the page asks for one). A page already open there is shown again. `opened` is false when no browser could be started |
 | `RemoveCopies(a(ayaay) scans, a{sv} options) → (s run, b opened)` | One page after the other: each scan is a folder with its subfolders, and the folders to leave out, relative to it (`.`: its own files). Closing a page at a question ends the rest. Option `DryRun` (`b`) |
 | `CompareGroups(aaay groups, a{sv} options) → (s run, b opened)` | As [a groups file](#a-groups-file). Options `DryRun` (`b`) and `From` (`s`) |

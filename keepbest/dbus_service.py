@@ -22,8 +22,9 @@ need not be. One trailing NUL is allowed (GLib's bytestrings have it).
 Interface ``io.github.sobakah.keepbest1`` on ``/io/github/sobakah/keepbest``:
 
 - ``GetInfo() -> a{sv}``: Version, InterfaceVersion, GroupsFormat (the
-  ``--groups`` format CompareGroups writes), JournalFile ("" when off) and
-  DeleteMode (the config's: trash, permanent or dry_run).
+  ``--groups`` format CompareGroups writes), GroupsAsk (b: copies in different
+  folders are asked about), JournalFile ("" when off) and DeleteMode (the
+  config's: trash, permanent or dry_run).
 - ``OpenPage(ay folder) -> (s run, b opened)``: the page on folder (empty:
   the page asks for one), opened in the browser once it is up; opened is
   false when no browser could be started. A page already open on that
@@ -327,6 +328,7 @@ class Service:
         return {"Version": ("s", __version__),
                 "InterfaceVersion": ("u", INTERFACE_VERSION),
                 "GroupsFormat": ("u", GROUPS_VERSION),
+                "GroupsAsk": ("b", True),       # picktag sends copies kept on purpose only to a keepbest that asks
                 # A D-Bus string is UTF-8: a name that isn't comes with "?".
                 "JournalFile": ("s", str(journal).encode("utf-8", "replace").decode() if journal else ""),
                 "DeleteMode": ("s", str(config.get("delete_mode", "trash")))}

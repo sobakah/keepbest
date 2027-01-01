@@ -57,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
                            "common folder)")
     scan.add_argument("--groups", type=Path, metavar="FILE",
                       help="compare only files in the same group of this JSON file (from picktag), "
-                           "every pair by its pixels; instead of a folder")
+                           "every pair by its pixels, and ask about copies in different folders; instead of a folder")
     scan.add_argument("--stages", type=parse_stages, default="1,2,3", metavar="STAGES",
                       help="stages to run: 1 identical files, 2 remuxed videos, 3 visually identical "
                            "images; e.g. 1,2 or 3 (default: all)")
