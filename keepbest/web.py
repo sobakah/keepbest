@@ -16,6 +16,7 @@ there; work in progress (a scan, a deletion) is never cut off.
 from __future__ import annotations
 
 import hmac
+import html
 import json
 import logging
 import os
@@ -35,11 +36,12 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import container
 from . import front as front_mod
-from . import selfupdate, servermode, trashview
+from . import i18n, selfupdate, servermode, trashview
 from .config import NAME, PROJECT_URL, __version__, expand
-from .core_logic import format_size
+from .core_logic import CONFIRM_OPTIONS, PRESET_NAMES, format_size
 from .front import (AfterDryRunScreen, BackToStart, DecisionScreen, EndScreen, FolderRow, FolderScreen, FoundScreen,
                     Front, HandledScreen, Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
+from .i18n import tr, trn
 from .image_utils import IMAGE_EXTENSIONS, deciding_criterion, preview_jpeg
 from .video import VIDEO_EXTENSIONS, is_other_file
 
@@ -291,7 +293,7 @@ def _only_kept(rows: list[dict], keep_index, dry: bool) -> list[dict]:
 def message_data(kind: str, data: dict, file_id=None) -> dict:
     """A message as the page gets it; *file_id* gives the ids of files it may open."""
     if "text" in data:
-        return {"text": data["text"].strip("\n")}
+        return {"text": data["text"].strip("\n"), **({"step": data["step"]} if data.get("step") else {})}
     if kind == "outcome":
         return dict(data)
     if kind == "exact_heading":
@@ -312,8 +314,8 @@ def message_data(kind: str, data: dict, file_id=None) -> dict:
         _only_kept(group["images"], data.get("keep_index", 0), data.get("dry", False))
         return {"group": group, "keepIndex": data.get("keep_index", 0), "done": data.get("done", False)}
     if kind == "stage3_header":
-        return {"limit": data["limit"], "preset": data["preset"], "confirm": data["confirm_mode"],
-                "mode": data["delete_mode"]}
+        return {"limit": data["limit"], "preset": tr(PRESET_NAMES[data["preset"]]),
+                "confirm": tr(CONFIRM_OPTIONS[data["confirm_mode"]]), "mode": data["delete_mode"]}
     if kind == "summary":
         return {"stats": asdict(data["stats"]), "mode": data["delete_mode"], "sizeFreed": format_size(
                     data["stats"].space_saved), "logEntries": data.get("log_entries", 0),
@@ -544,24 +546,25 @@ class WebFront(Front):
         with self._cond:
             update = self.update
             if update is None or not self._update_commands:
-                raise ApiError(409, "There is no update to install here.")
+                raise ApiError(409, tr("There is no update to install here."))
             if update["state"] not in ("available", "failed"):
-                raise ApiError(409, "The update is already being installed.")
+                raise ApiError(409, tr("The update is already being installed."))
             if not self._update_ready():
-                raise ApiError(409, f"{NAME} can be updated on the start screen, the end screen "
-                                    "or the folder question, not during a run.")
+                raise ApiError(409, tr("{name} can be updated on the start screen, the end screen or the folder "
+                                       "question, not during a run.", name=NAME))
             update.update(state="installing", output="")
             self._bump()
         commands = self._update_commands
         if self.echo:
-            _say(f"Updating {NAME} to {update['version']}: {' ; '.join(update['command'].splitlines())}")
+            _say(tr("Updating {name} to {version}: {command}", name=NAME, version=update["version"],
+                    command=" ; ".join(update["command"].splitlines())))
 
         def run() -> None:
             from .session import state_dir
             code, tail = selfupdate.install(commands, state_dir() / "update.log")
             self._installed(code, tail)
 
-        threading.Thread(target=run, name=f"{NAME}-update", daemon=True).start()
+        threading.Thread(target=i18n.bound(run), name=f"{NAME}-update", daemon=True).start()
 
     def _installed(self, code: int, tail: str) -> None:
         with self._cond:
@@ -576,8 +579,8 @@ class WebFront(Front):
             self._bump()
             self._cond.notify_all()
         if self.echo:
-            _say(f"{NAME} {update['version']} is installed." if code == 0 else
-                 f"The update failed (exit code {code}):\n{tail}")
+            _say(tr("{name} {version} is installed.", name=NAME, version=update["version"]) if code == 0 else
+                 tr("The update failed (exit code {code}):", code=code) + f"\n{tail}")
 
     def _ask(self, kind: str, payload: dict, screen=None) -> object:
         with self._cond:
@@ -622,9 +625,9 @@ class WebFront(Front):
         with self._cond:
             path = self._previews.get(file_id)
         if path is None:
-            raise ApiError(404, "No such file.")
+            raise ApiError(404, tr("No such file."))
         if not path.is_file():
-            raise ApiError(404, "The file is no longer there.")
+            raise ApiError(404, tr("The file is no longer there."))
         return path
 
     def original(self, file_id: str) -> tuple[bytes, str]:
@@ -637,25 +640,25 @@ class WebFront(Front):
         try:
             return preview_jpeg(path, FULL_SIZE, quality=92), "image/jpeg"
         except Exception as exc:  # whatever Pillow raises for a file it can't read
-            raise ApiError(415, f"This file can't be shown: {exc}") from exc
+            raise ApiError(415, tr("This file can't be shown: {error}", error=exc)) from exc
 
     def preview(self, image_id: str, size: str) -> bytes:
         """The preview behind *image_id* as JPEG, rendered when first asked for."""
         if size not in PREVIEW_SIZES:
-            raise ApiError(400, "Unknown preview size.")
+            raise ApiError(400, tr("Unknown preview size."))
         with self._cond:
             path = self._previews.get(image_id)
             cached = self._preview_cache.get((image_id, size))
         if path is None:
-            raise ApiError(404, "No such picture.")
+            raise ApiError(404, tr("No such picture."))
         if cached is not None:
             return cached
         if not path.is_file():
-            raise ApiError(404, "The file is no longer there.")
+            raise ApiError(404, tr("The file is no longer there."))
         try:
             data = preview_jpeg(path, PREVIEW_SIZES[size])
         except Exception as exc:  # whatever Pillow raises for a file it can't read
-            raise ApiError(415, f"No preview: {exc}") from exc
+            raise ApiError(415, tr("No preview: {error}", error=exc)) from exc
         with self._cond:
             self._preview_cache[(image_id, size)] = data
             while len(self._preview_cache) > PREVIEW_CACHE:
@@ -677,36 +680,37 @@ class WebFront(Front):
 
     def confirm(self, question: str, default: bool = False, tone: str = "") -> bool:
         answer = self._ask("confirm", {"prompt": question, "default": default, "tone": tone})
-        self._add({"kind": "answer", "prompt": question, "text": "Yes" if answer else "No"})
+        self._add({"kind": "answer", "prompt": question, "text": tr("Yes") if answer else tr("No")})
         return answer
 
-    def ask_path(self, prompt: str, start: Path | None = None) -> str:
+    def ask_path(self, prompt: str, start: Path | None = None, can_cancel: bool = False) -> str:
         # start: where the picker opens; the page forgets its last folder when it reloads
-        return self._ask("path", {"prompt": prompt.strip().rstrip(":"), "start": str(start) if start else ""})
+        return self._ask("path", {"prompt": prompt.strip().rstrip(":"), "start": str(start) if start else "",
+                                  "canCancel": can_cancel})
 
     def answer(self, qid: int, value: object) -> None:
         """The page's answer to question *qid*, checked against what it asked."""
         with self._cond:
             question = self.question
             if question is None or question["id"] != qid:
-                raise ApiError(409, "That question is no longer open.")
+                raise ApiError(409, tr("That question is no longer open."))
             if self.update is not None and self.update["state"] in ("installing", "restarting"):
-                raise ApiError(409, f"{NAME} is being updated; it starts again in a moment.")
+                raise ApiError(409, tr("{name} is being updated; it starts again in a moment.", name=NAME))
             kind = question["kind"]
             if kind == "screen":
                 value = self._screen_answer(question, value)
             elif kind == "confirm":
                 if not isinstance(value, bool):
-                    raise ApiError(400, "Answer yes or no.")
+                    raise ApiError(400, tr("Answer yes or no."))
             elif kind == "path":
                 if not isinstance(value, str) or len(value) > 4096:
-                    raise ApiError(400, "Expected a folder path.")
+                    raise ApiError(400, tr("Expected a folder path."))
                 value = typed_path(value)          # checked as the flow will open it
                 if self.mode is not None and value:
                     try:
                         self.mode.inside(expand(value).absolute())
                     except servermode.OutsideRoot as exc:
-                        raise ApiError(403, str(exc)) from exc
+                        raise _outside(value, self.mode) from exc
             self._answers[qid] = value
             self._cond.notify_all()
 
@@ -717,13 +721,13 @@ class WebFront(Front):
             row = next((r for r in question["rows"] if r["type"] == "setting" and r["key"] == key), None)
             if row is None or row["locked"] or not isinstance(index, int) or not 0 <= index < len(row["options"]) \
                     or row["options"][index]["unavailable"]:
-                raise ApiError(400, "That choice can't be made here.")
+                raise ApiError(400, tr("That choice can't be made here."))
             # The option, not its place: pressing can add or take away options (a custom limit).
             options = next(r.options for r in self._screen.rows if isinstance(r, SettingRow) and r.key == key)
             self._target, self._presses = (key, list(options)[index]), 1
             return key
         if not isinstance(value, str) or value not in question["keys"]:
-            raise ApiError(400, f"Not an option here: {value!r}")
+            raise ApiError(400, tr("Not an option here: {value}", value=repr(value)))
         return value
 
     def cancel(self) -> bool:
@@ -785,20 +789,20 @@ class WebFront(Front):
         too (start screen, end screen, the folder question): never under a scan."""
         assert self.mode is not None
         if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
-            raise ApiError(400, "Choose at least one file.")
+            raise ApiError(400, tr("Choose at least one file."))
         with self._cond:
             if not self._update_ready():
-                raise ApiError(409, "The trash can be changed on the start screen, the end screen or the "
-                                    "folder question, not during a run.")
+                raise ApiError(409, tr("The trash can be changed on the start screen, the end screen or the folder "
+                                       "question, not during a run."))
         if action == "restore":
             done, problems = trashview.restore(self.mode.root, ids)
             for path in done:
-                _say(f"Restored from the trash: {path}")
+                _say(tr("Restored from the trash: {path}", path=path))
             count = len(done)
         else:
             count, problems = trashview.delete(self.mode.root, ids)
-            _say(f"Deleted {count} file(s) from the trash for good.")
-        return {"count": count, "problems": problems, **self.trash()}
+            _say(trn("Deleted {n} file from the trash for good.", "Deleted {n} files from the trash for good.", count))
+        return {"count": count, "problems": problems, **self.trash()}   # problems: in the request's language
 
     def wait_for_change(self, since: int, timeout: float) -> None:
         """Return once something newer than *since* exists, or after *timeout*."""
@@ -810,7 +814,7 @@ class WebFront(Front):
 def _key_text(screen, key: str) -> str:
     """What choosing *key* on *screen* means, for the page's history."""
     if key == "":
-        return screen.primary or "Enter"
+        return screen.primary or tr("Enter")
     for _, items in screen.menu:
         for menu_key, label in items:
             if key in _expand(menu_key):
@@ -825,6 +829,11 @@ def tilde(path) -> str:
         return "~/" + Path(path).relative_to(home).as_posix()
     except ValueError:
         return str(path)
+
+
+def _outside(folder, mode: servermode.ServerMode) -> ApiError:
+    return ApiError(403, tr("'{folder}' is outside {root}, the only folder this server shows.",
+                            folder=folder, root=mode.root))
 
 
 # --- the folder picker -------------------------------------------------------------
@@ -860,9 +869,9 @@ def list_folders(raw: str, mode: servermode.ServerMode | None = None) -> dict:
             mode.inside(path)
         entries = sorted(path.iterdir(), key=lambda p: p.name.lower())
     except servermode.OutsideRoot as exc:
-        raise ApiError(403, str(exc)) from exc
+        raise _outside(path, mode) from exc
     except OSError as exc:
-        raise ApiError(400, f"Cannot open '{path}': {exc.strerror or exc}") from exc
+        raise ApiError(400, tr("Cannot open '{folder}': {error}", folder=path, error=exc.strerror or exc)) from exc
     extensions = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
     dirs, media = [], 0
     for entry in entries:
@@ -888,15 +897,25 @@ def list_folders(raw: str, mode: servermode.ServerMode | None = None) -> dict:
 # What only a keepbest on this computer does: nothing in server mode.
 _DESKTOP_ONLY = {"/api/reveal", "/api/update"}
 # What the login page needs before anyone has logged in (server mode, own password).
-_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg", "icon.svg"}
+_LOGIN_FILES = {"login.html", "login.js", "i18n.js", "base.css", "style.css", "logo.svg", "icon.svg"}
+_IN_HTML = re.compile(r"\{\{(.+?)\}\}")
+
+
+def _translated(page: str) -> str:
+    """An HTML file of static/ in the request's language: {{texts}} in it
+    are translated, @catalogue@ is what the page's own code translates with."""
+    page = _IN_HTML.sub(lambda match: html.escape(tr(match.group(1))), page)
+    return page.replace("@language@", i18n.language().replace("_", "-")).replace(
+        "@catalogue@", i18n.page_catalogue(i18n.language()))
 
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, web: WebFront, token: str, port: int = 0,
-                 mode: servermode.ServerMode | None = None) -> None:
+                 mode: servermode.ServerMode | None = None, language: str = i18n.SYSTEM) -> None:
         self.mode = mode
+        self.language = language        # the setting
         self.logins = servermode.Logins(mode.password) if mode is not None and mode.password else None
         if mode is not None and ":" in mode.host:
             self.address_family = socket.AF_INET6
@@ -961,28 +980,28 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _refusal(self) -> ApiError:
         if self.server.mode is None:
-            return ApiError(403, f"Open {NAME} through the address it printed in the terminal.")
-        return ApiError(403, "Log in first.")
+            return ApiError(403, tr("Open {name} through the address it printed in the terminal.", name=NAME))
+        return ApiError(403, tr("Log in first."))
 
     def _body(self, json_required: bool) -> dict:
         host, origin, mode = self.headers.get("Host", ""), self.headers.get("Origin", ""), self.server.mode
         if not (mode.origin_ok(origin, host) if mode is not None else origin == f"http://{host}"):
-            raise ApiError(403, f"Requests must come from {NAME}'s own page.")
+            raise ApiError(403, tr("Requests must come from {name}'s own page.", name=NAME))
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
-            raise ApiError(413, "Request too large.")
+            raise ApiError(413, tr("Request too large."))
         raw = self.rfile.read(length) if length else b""
         if not json_required:
             return {}
         # A form on another site cannot send this type without asking first.
         if not self.headers.get("Content-Type", "").startswith("application/json"):
-            raise ApiError(415, "Expected JSON.")
+            raise ApiError(415, tr("Expected JSON."))
         try:
             data = json.loads(raw or b"{}")
         except ValueError as exc:
-            raise ApiError(400, f"Invalid JSON: {exc}") from exc
+            raise ApiError(400, tr("Invalid JSON: {error}", error=exc)) from exc
         if not isinstance(data, dict):
-            raise ApiError(400, "Expected a JSON object.")
+            raise ApiError(400, tr("Expected a JSON object."))
         return data
 
     def _send(self, status: int, body: bytes, content_type: str, headers: dict | None = None) -> None:
@@ -1001,17 +1020,35 @@ class _Handler(BaseHTTPRequestHandler):
         # File names that aren't valid UTF-8 keep their \udcXX escapes as JSON escapes.
         self._send(status, json.dumps(data, ensure_ascii=True).encode("ascii"), "application/json; charset=utf-8")
 
+    def _language(self) -> str:
+        """The language this request is answered in: the one set, else on this computer the
+        system's, and the browser's where that says nothing (Windows). A server's system says
+        nothing about its reader: there the browser's comes first. The flow's texts are on every
+        page alike, so once it runs its language (_visit) is everybody's."""
+        if self.server.visited.is_set():
+            return ""
+        browser = i18n.accepted(self.headers.get("Accept-Language", ""))
+        wishes = [browser, i18n.environment()] if self.server.mode is not None else [i18n.environment(), browser]
+        return i18n.choose(self.server.language, *wishes)
+
+    def _visit(self) -> None:
+        """The page is there: the flow starts, in the language of this first visit."""
+        if not self.server.visited.is_set():
+            i18n.set_default(i18n.language())
+            self.server.visited.set()
+
     def _dispatch(self, method: str) -> None:
+        i18n.use(self._language())
         try:
             mode = self.server.mode
             if not self._host_ok():
                 if mode is not None:
-                    raise ApiError(400, f"{NAME} doesn't answer to this address: open it at one it printed at "
-                                        "the start (the names given with --allow-host, or localhost).")
-                raise ApiError(400, "Unexpected host.")
+                    raise ApiError(400, tr("{name} doesn't answer to this address: open it at one it printed at the "
+                                           "start (the names given with --allow-host, or localhost).", name=NAME))
+                raise ApiError(400, tr("Unexpected host."))
             if mode is not None and mode.proxy_key and not mode.proxied(self.headers.get(servermode.PROXY_HEADER)):
                 # Every request, the static files too: nothing is served around the proxy.
-                raise ApiError(403, f"Open {NAME} through the home network's login.")
+                raise ApiError(403, tr("Open {name} through the home network's login.", name=NAME))
             url = urlsplit(self.path)
             if method == "GET" and url.path == "/":
                 self._index(url.query)
@@ -1029,13 +1066,13 @@ class _Handler(BaseHTTPRequestHandler):
                 # media-optimizer's page leads back to the address this browser uses.
                 self.server.web.page_url = f"{mode.scheme}://{self.headers.get('Host', '')}/"
                 if url.path in _DESKTOP_ONLY:
-                    raise ApiError(404, f"Not available when {NAME} runs as a server.")
+                    raise ApiError(404, tr("Not available when {name} runs as a server.", name=NAME))
                 if self.server.logins is not None and method == "POST" and url.path == "/api/logout":
                     self._body(json_required=True)
                     self._logout()
                     return
             elif url.path.startswith("/api/trash"):
-                raise ApiError(404, "Not found.")
+                raise ApiError(404, tr("Not found."))
             if method == "GET" and url.path == "/favicon.ico":  # asked for by a tab with a picture
                 self._static("logo.svg")
                 return
@@ -1043,7 +1080,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._static(url.path[len("/static/"):])
                 return
             if not url.path.startswith("/api/"):
-                raise ApiError(404, "Not found.")
+                raise ApiError(404, tr("Not found."))
             if method == "GET" and url.path.startswith("/api/preview/"):
                 size = (parse_qs(url.query).get("size") or ["screen"])[0]
                 data = self.server.web.preview(url.path[len("/api/preview/"):], size)
@@ -1082,7 +1119,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(exc.status, exc.message.encode("utf-8"), "text/plain; charset=utf-8")
         except Exception as exc:  # a bug must not kill the server thread silently
             log.exception("web request failed: %s %s", method, self.path)
-            self._send_json(500, {"error": f"Internal error: {exc}"})
+            self._send_json(500, {"error": tr("Internal error: {error}", error=exc)})
 
     def _media(self, path: Path) -> None:
         """A video for the browser's player, in the byte ranges it asks for. A
@@ -1117,11 +1154,12 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             token = logins.attempt(self.client_address[0], str(body.get("password", "")))
         except servermode.TooManyTries as exc:
-            self._send(429, json.dumps({"error": str(exc)}).encode(), "application/json; charset=utf-8",
+            message = tr("Too many wrong passwords; try again in {seconds} s.", seconds=f"{exc.seconds:.0f}")
+            self._send(429, json.dumps({"error": message}).encode(), "application/json; charset=utf-8",
                        {"Retry-After": str(max(1, int(exc.seconds + 0.999)))})
             return
         if token is None:
-            raise ApiError(403, "That isn't the password.")
+            raise ApiError(403, tr("That isn't the password."))
         self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
             "Set-Cookie": f"{cookie_name(self.server.port)}={token}{mode.cookie_flags()}"})
 
@@ -1145,23 +1183,26 @@ class _Handler(BaseHTTPRequestHandler):
             })
             return
         if not self._authorized():
-            raise ApiError(403, f"Open {NAME} through the address it printed in the terminal.")
+            raise ApiError(403, tr("Open {name} through the address it printed in the terminal.", name=NAME))
         self._static("index.html")
 
     def _static(self, name: str) -> None:
         target = (STATIC_DIR / name).resolve()
         if STATIC_DIR.resolve() not in target.parents or not target.is_file():
-            raise ApiError(404, "Not found.")
+            raise ApiError(404, tr("Not found."))
         content_type = _CONTENT_TYPES.get(target.suffix)
         if content_type is None:
-            raise ApiError(404, "Not found.")
-        headers = {"Content-Security-Policy": _CSP} if target.suffix == ".html" else None
-        self._send(200, target.read_bytes(), content_type, headers)
+            raise ApiError(404, tr("Not found."))
+        if target.suffix == ".html":
+            body = _translated(target.read_text(encoding="utf-8")).encode("utf-8")
+            self._send(200, body, content_type, {"Content-Security-Policy": _CSP})
+            return
+        self._send(200, target.read_bytes(), content_type)
 
     def _api(self, method: str, path: str, query: dict, body: dict):
         web = self.server.web
         if method == "GET" and path == "/api/state":
-            self.server.visited.set()  # the flow starts with the first visit
+            self._visit()
             since = (query.get("since") or ["0"])[0]
             since_rev = int(since) if since.isdigit() else 0
             # Long poll: wait briefly for something new, so progress shows
@@ -1171,7 +1212,7 @@ class _Handler(BaseHTTPRequestHandler):
         if method == "POST" and path == "/api/answer":
             qid = body.get("id")
             if not isinstance(qid, int):
-                raise ApiError(400, "Which question?")
+                raise ApiError(400, tr("Which question?"))
             web.answer(qid, body.get("value"))
             return {"ok": True}
         if method == "GET" and path == "/api/folders":
@@ -1184,10 +1225,10 @@ class _Handler(BaseHTTPRequestHandler):
             from .viewer import show_in_folder
             file_id = body.get("id")
             if not isinstance(file_id, str):
-                raise ApiError(400, "Which file?")
+                raise ApiError(400, tr("Which file?"))
             how = show_in_folder(web.media(file_id))
             if how is None:
-                raise ApiError(500, "No file manager could be started.")
+                raise ApiError(500, tr("No file manager could be started."))
             return {"how": how}
         if method == "POST" and path == "/api/stop-tool":
             from . import handoff
@@ -1200,7 +1241,7 @@ class _Handler(BaseHTTPRequestHandler):
             return {"ok": True}
         if method == "POST" and path in ("/api/ping", "/api/closing", "/api/close"):
             return {"ok": True}
-        raise ApiError(404, "Not found.")
+        raise ApiError(404, tr("Not found."))
 
 
 def _say(message: str) -> None:
@@ -1220,26 +1261,26 @@ def _check_for_update(web: WebFront) -> None:
         web.offer_update(version, selfupdate.how_installed(version))
 
 
-def _server(web: WebFront, port: int) -> tuple[_Server, bool]:
+def _server(web: WebFront, port: int, language: str) -> tuple[_Server, bool]:
     """The page's server; after an update on the address the old keepbest had
     (True), so its tab carries on. Taken meanwhile: a new address."""
     restarted = os.environ.pop(RESTART_ENV, "")
     old_port, _, old_token = restarted.partition(" ")
     if old_port.isdigit() and old_token:
         try:
-            return _Server(web, old_token, int(old_port)), True
+            return _Server(web, old_token, int(old_port), language=language), True
         except OSError:
             pass
-    return _Server(web, secrets.token_urlsafe(24), port), False
+    return _Server(web, secrets.token_urlsafe(24), port, language=language), False
 
 
 # The page's first line: its address, which run_cli and dbus_service read
-# (again after an update on the page restarted keepbest).
+# (again after an update on the page restarted keepbest): the same in every language.
 RUNNING_LINE = f"{NAME} is running at {{url}}"
 
 
 def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", announce=_say,
-                  echo: bool = True, trash_days: int | None = None) -> int:
+                  echo: bool = True, trash_days: int | None = None, language: str = i18n.SYSTEM) -> int:
     """Server mode: *flow* once, for the home network, from the first visit
     on. A closed page cancels nothing (another device carries on with the
     open question), and the flow returns to its start screen after every run.
@@ -1251,28 +1292,30 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
     web = WebFront(echo=echo)
     web.mode, web.optimizer_host, web.trash_days = mode, optimizer_host, trash_days
     cleaner = trashview.AutoEmpty(mode.root, trash_days, announce) if trash_days else None
-    server = _Server(web, "", mode=mode)
+    server = _Server(web, "", mode=mode, language=language)
     threading.Thread(target=server.serve_forever, name=f"{NAME}-web", daemon=True).start()
     code = 130
     interrupted = False
     try:   # from here on: the stop can come as soon as the address is printed
         names = mode.addresses()
         announce(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
-        login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
-                 else f"{NAME}'s own password")
-        announce(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
-        announce(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+        announce(tr("Server mode, behind the reverse proxy's login (its key on every request).") if mode.login == "proxy"
+                 else tr("Server mode, behind {name}'s own password.", name=NAME))
+        announce(tr("Open it at: {addresses}", addresses=", ".join(f"{mode.scheme}://{h}/" for h in names)))
+        announce(tr("It shows {folder} and nothing outside it. Stop with Ctrl+C.", folder=mode.root))
         if cleaner is not None:
-            announce(f"Automatic clean-up of the trash is on: files are deleted for good after {trash_days} day(s).")
+            announce(trn("Automatic clean-up of the trash is on: files are deleted for good after {n} day.",
+                         "Automatic clean-up of the trash is on: files are deleted for good after {n} days.",
+                         trash_days))
             cleaner.start()
         else:
-            announce("Automatic clean-up of the trash is off (--trash-days DAYS switches it on).")
+            announce(tr("Automatic clean-up of the trash is off (--trash-days DAYS switches it on)."))
         if trashview.use_recycle_bin:
             bins = [str(folder) for folder, _ in trashview.recycle_bins(mode.root)]
-            announce(f"Files are moved to the NAS's recycle bin: {', '.join(bins)}. Without one above it, "
-                     "a file goes to the trash as usual." if bins else
-                     f"--recycle-bin: no {trashview.RECYCLE} folder here that can be written to. "
-                     "Files go to the trash as usual.")
+            announce(tr("Files are moved to the NAS's recycle bin: {folders}. Without one above it, "
+                        "a file goes to the trash as usual.", folders=", ".join(bins)) if bins else
+                     tr("--recycle-bin: no {folder} folder here that can be written to. "
+                        "Files go to the trash as usual.", folder=trashview.RECYCLE))
         sys.stdout.flush()
         while not server.visited.wait(0.5):
             pass
@@ -1283,13 +1326,13 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
             code = _exit_code(exc)
         except Cancelled:
             code = 130
-            announce("Stopped on the page.")
+            announce(tr("Stopped on the page."))
         except KeyboardInterrupt:  # Ctrl+C or the container's stop: no waiting for Start again
             code, interrupted = 130, True
-            announce("\nProgram aborted by user.")
+            announce("\n" + tr("Program aborted by user."))
         except Exception as exc:  # shown on the page and here, not lost
             code = 1
-            web.show("error", {"text": f"{NAME} stopped on an error: {exc}"})
+            web.show("error", {"text": tr("{name} stopped on an error: {error}", name=NAME, error=exc)})
             traceback.print_exc()
         finally:
             front_mod.use(None)
@@ -1307,7 +1350,7 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
 
 
 def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: bool = True,
-          check_updates: bool = False, unvisited: float = 0) -> int:
+          check_updates: bool = False, unvisited: float = 0, language: str = i18n.SYSTEM) -> int:
     """Run *flow* (no arguments, returns an exit code) with the page as its
     front end, in this thread; returns its exit code. With *echo* the
     terminal gets a log of the messages; with *check_updates* the page offers
@@ -1317,7 +1360,7 @@ def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: b
     from . import running
 
     web = WebFront(echo=echo)
-    server, restarted = _server(web, port)
+    server, restarted = _server(web, port, language)
     token = server.token
     if restarted:  # the tab is still open
         open_browser = False
@@ -1328,10 +1371,11 @@ def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: b
     announce(RUNNING_LINE.format(url=url))
     opened = open_browser and container.open_url(url)
     if not opened and not restarted:  # after an update the tab is still open
-        announce("Open that address in your browser.")
+        announce(tr("Open that address in your browser."))
         if os.environ.get("SSH_CONNECTION"):
-            announce(f"Over SSH, forward the port first: ssh -L {server.port}:127.0.0.1:{server.port} <this computer>")
-    announce("Close the page when done, or press Ctrl+C here.")
+            announce(tr("Over SSH, forward the port first: {command}",
+                        command=f"ssh -L {server.port}:127.0.0.1:{server.port} <{tr('this computer')}>"))
+    announce(tr("Close the page when done, or press Ctrl+C here."))
     sys.stdout.flush()
 
     def watch() -> None:
@@ -1354,7 +1398,7 @@ def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: b
             if server.stop.is_set():
                 return 0
             if unvisited and time.monotonic() - began > unvisited:
-                announce(f"Nobody opened the page in {unvisited:.0f} s - stopping.")
+                announce(tr("Nobody opened the page in {seconds} s - stopping.", seconds=f"{unvisited:.0f}"))
                 return 130
         front_mod.use(web)
         try:
@@ -1365,14 +1409,14 @@ def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: b
             code, restart = 0, True
         except Cancelled:
             code = 130
-            announce("Stopped on the page." if web.stopping else
-                     "The page was closed: stopped at the open question. Saved progress is kept.")
+            announce(tr("Stopped on the page.") if web.stopping else
+                     tr("The page was closed: stopped at the open question. Saved progress is kept."))
         except KeyboardInterrupt:  # Ctrl+C or a SIGTERM here, not on the page
             code, interrupted = 130, True
-            announce("\nProgram aborted by user.")
+            announce("\n" + tr("Program aborted by user."))
         except Exception as exc:  # shown on the page and here, not lost
             code = 1
-            web.show("error", {"text": f"{NAME} stopped on an error: {exc}"})
+            web.show("error", {"text": tr("{name} stopped on an error: {error}", name=NAME, error=exc)})
             traceback.print_exc()
         finally:
             front_mod.use(None)
@@ -1393,7 +1437,7 @@ def serve(flow, open_browser: bool = True, port: int = 0, announce=_say, echo: b
         running.set_address(None)
     if restart:
         running.release()
-        announce(f"Starting {NAME} {web.update['version']}.")
+        announce(tr("Starting {name} {version}.", name=NAME, version=web.update["version"]))
         os.environ[RESTART_ENV] = f"{server.port} {token}"
         selfupdate.restart(selfupdate.restart_argv())
     return code

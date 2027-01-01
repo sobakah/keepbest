@@ -13,6 +13,8 @@ from typing import NamedTuple
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
+from .i18n import mark
+
 try:  # Colour-profile conversion (bundled with the official Pillow wheels)
     from PIL import ImageCms
     _SRGB = ImageCms.createProfile("sRGB")
@@ -134,7 +136,7 @@ def _to_8_bit(img):
 
 def _check_finite(*values):
     if not all(math.isfinite(v) for v in values):
-        raise ValueError("pixel values are not finite (NaN or infinity), can't be compared")
+        raise ValueError(mark("pixel values are not finite (NaN or infinity), can't be compared"))
 
 
 # Formats whose extra frames are an animation. In others they are further pictures

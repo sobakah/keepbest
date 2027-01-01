@@ -367,7 +367,7 @@ def test_coming_back_to_a_saved_dry_run_changes_nothing(three_groups, run_cli, t
     result = run_cli(three_groups.path, keys=["", "", "", "", ""])
     assert [q.get("screen") or q["kind"] for q in result.questions][:5] == [
         "StartScreen", "OverviewScreen", "AfterDryRunScreen", "confirm", "AfterDryRunScreen"]
-    assert "Carry out the dry run: move 3 file(s) to the trash?" in shown(result)
+    assert "Carry out the dry run: move 3 files to the trash?" in shown(result)
     assert "Nothing changed - the dry run stays saved." in result.stdout
     assert three_groups.files() == before
     assert not (tmp_path / "state" / "journal.jsonl").exists()      # no real run started
@@ -392,7 +392,7 @@ def test_dry_run_is_not_carried_out_right_after_it_finished(three_groups, run_cl
 
 def test_a_dry_run_chosen_on_the_start_screen_can_still_be_carried_out(three_groups, run_cli):
     result = run_cli(three_groups.path, keys=["4", "", "", "y"])    # trash -> dry run, start, carry out, yes
-    assert "Carry it out: move 3 file(s) to the trash" in shown(result)
+    assert "Carry it out: move 3 files to the trash" in shown(result)
     assert len(three_groups.files()) == 3
 
 

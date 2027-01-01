@@ -22,8 +22,15 @@ The start screen's choices apply to the current run only. They aren't written to
 | `log_file` | `null` | `null` (default place), `false` (no log) or a path |
 | `journal_file` | `null` | The same for the [journal](INTERFACES.md#the-file-journal) |
 | `color` | `auto` | Colours in the terminal: `auto`, `always` or `never` |
+| `language` | `system` | `system`, `en` (English) or `de` (German): see [below](#the-language) |
 
 The remaining keys adjust the visual comparison. They are in [How keepbest compares](COMPARING.md#adjusting-the-comparison).
+
+## The language
+
+With `system`, the page and the terminal follow the system's language. Where the system doesn't name one, as on Windows, the page follows the browser. In [server mode](SERVER.md) the browser comes first. Any other language becomes English.
+
+`--help`, the log and what other programs read are always in English.
 
 ## Permanent deletion
 

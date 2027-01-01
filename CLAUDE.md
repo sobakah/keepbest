@@ -127,9 +127,11 @@ keepbest/           The package; all imports inside are relative
   selfupdate.py     A newer keepbest: release tags via git, the pipx command, the restart
   running.py        The folder lock: one JSON file per process; does nothing on Windows
   trashview.py      Server mode's Trash view and the NAS's recycle bin (the same file in media-optimizer)
-  container.py, servermode.py   lyrembed's, unchanged
+  i18n.py, static/i18n.js   Languages: tr() and trn(); the texts are in translations/de.po
+  container.py, servermode.py, i18n.py, static/i18n.js   lyrembed's, unchanged
   viewer.py, desktop.py, migrate.py   Comparison apps, app-menu entry, the old name's folders
   static/           The page
+tools/translations.py   Keeps translations/*.po in step with the source and checks them
 Dockerfile          Server mode's image (docs/SERVER.md), on media-optimizer's with BASE; nas-services builds
                     the NAS's from both. .dockerignore lets only the listed files in
 docs/               COMPARING, CONFIGURATION, INTERFACES, SERVER (for users), DOCUMENTATION (how to write),
@@ -146,7 +148,8 @@ tests/              See Testing
 ```bash
 python3 -m pytest -q                  # about 2.5 minutes
 python3 -m pytest -q -k video         # a subset
-python3 -m pyflakes keepbest tests run.py
+python3 -m pyflakes keepbest tests run.py tools
+python3 tools/translations.py         # new and changed texts into translations/*.po, to translate there
 ./run.py ~/Pictures --dry-run         # run from the checkout
 ```
 
@@ -349,6 +352,15 @@ found.
   new kind of message needs an entry in `terminal._MESSAGES` and `web.message_data`.
 - Texts are worded for the page: no "press x". Key badges only for Enter and the numbers; other keys
   are a bold letter in the label.
+- **Every text a person reads is a whole English sentence in `tr()` or `trn()`**, with `{names}`, in Python and
+  on the page. Constants read before a language is chosen go in `mark()`, and through `tr()` where used.
+- **A commit that adds or changes a text also has its German.** `tools/translations.py` names what is missing,
+  and the suite fails while anything is. The head of `de.po` lists the words used.
+- **Code never compares translated words**: messages and questions carry fields for that (`step`, `canCancel`).
+- English stay `--help`, set-up errors, D-Bus, `RUNNING_LINE`, `--groups`' errors, the action log and the journal.
+- The flow's texts are made once for all pages, so the first visit's language becomes everybody's
+  (`_Handler._visit`). A thread started for a request before that needs `i18n.bound`.
+- `trashview.py` works without an `i18n.py`, as media-optimizer has none.
 - A held key answers one question only: `Question` ignores repeats.
 - Pictures stay off until switched on. Forms stay shown until their next state arrives: `_ask` doesn't tell
   the page of the moment without a question, and only new work ends `held`.
@@ -367,7 +379,7 @@ found.
 ## Testing
 
 - `tests/conftest.py` isolates every test: own HOME, XDG folders, trash and `KEEPBEST_STATE_DIR`, no
-  container, no session bus, an update repository that doesn't exist.
+  container, no session bus, an update repository that doesn't exist, English. Tests about German set `LANG`.
 - **`run_cli(folder, *args, keys=[...])`** runs the real CLI and answers its page over the API, one
   key per question. A key the question doesn't offer lands in `.typos`. When keys run out, the page
   closes (exit 130).

@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import NAME, OLD_NAME, expand, project_dir
+from .i18n import tr
 from .ui import warn
 
 try:
@@ -77,7 +78,8 @@ def resolve_log_path(setting) -> Path | None:
         return None
     base = None if state_override() else project_dir()
     if base is not None and not os.access(base, os.W_OK):
-        warn(f"The project folder {base} is not writable - logging to {state_dir()} instead.")
+        warn(tr("The project folder {folder} is not writable - logging to {other} instead.", folder=base,
+                other=state_dir()))
         base = None
     if base is None:
         base = state_dir()
@@ -115,7 +117,7 @@ class ActionLog:
                 handle.write(line + "\n")
         except OSError as exc:
             self._failed = True
-            warn(f"Could not write the log file {self.path}: {exc}")
+            warn(tr("Could not write the log file {path}: {error}", path=self.path, error=exc))
 
     def action(self, kind: str, path: Path, kept: Path | None = None, detail: str = "") -> None:
         parts = [_stamp(), f"{kind:<8}", str(path)]
@@ -193,7 +195,7 @@ class SessionStore:
         except OSError as exc:
             if not self._warned:
                 self._warned = True
-                warn(f"Could not save progress to {self.path}: {exc}")
+                warn(tr("Could not save progress to {path}: {error}", path=self.path, error=exc))
             return
         if self._legacy != self.path:  # moved to the new location: drop the old copy
             try:
@@ -208,7 +210,7 @@ class SessionStore:
             except FileNotFoundError:
                 pass
             except OSError as exc:
-                warn(f"Could not delete saved progress {path}: {exc}")
+                warn(tr("Could not delete saved progress {path}: {error}", path=path, error=exc))
         self.saved = False
 
 
@@ -265,7 +267,7 @@ class IgnoreList:
         try:
             self._pairs.update(self._read(source))
         except (OSError, ValueError) as exc:
-            warn(f"Could not read {source} ({exc}); marked pairs are ignored this time.")
+            warn(tr("Could not read {path} ({error}); marked pairs are ignored this time.", path=source, error=exc))
 
     @contextlib.contextmanager
     def _locked(self):
@@ -318,7 +320,7 @@ class IgnoreList:
         except OSError as exc:
             if not self._warned:
                 self._warned = True
-                warn(f"Could not save the 'not duplicates' marks to {self.path}: {exc}")
+                warn(tr("Could not save the 'not duplicates' marks to {path}: {error}", path=self.path, error=exc))
             return
         if self._old_path == self.path:
             return
@@ -327,4 +329,4 @@ class IgnoreList:
         except FileNotFoundError:
             pass
         except OSError as exc:
-            warn(f"Could not remove the old marks file {self._old_path}: {exc}")
+            warn(tr("Could not remove the old marks file {path}: {error}", path=self._old_path, error=exc))

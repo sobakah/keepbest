@@ -8,6 +8,8 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Added
 
+- **keepbest speaks German:** the page and the terminal follow the system's language. `language` in the config
+  file chooses English or German instead. In server mode the first browser decides.
 - **A `Dockerfile` for server mode**: build keepbest's container image yourself, alone or together with
   media-optimizer. See *In a container* in `docs/SERVER.md`.
 - **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the

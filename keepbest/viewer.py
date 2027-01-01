@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import container
 from .front import warn  # on the page when it runs there
+from .i18n import tr
 
 # Comparison apps: viewer name -> (display name, Flatpak app id, native command or None).
 COMPARE_APPS = {
@@ -58,16 +59,17 @@ def _open_compare_app(viewer: str, paths: list[str]) -> str | None:
         return name
     installed = _flatpak_installed(app_id)
     if installed is None:
-        warn(f"{name} needs Flatpak, which is not installed. Falling back to the default viewer.")
+        warn(tr("{name} needs Flatpak, which is not installed. Falling back to the default viewer.", name=name))
         return None
     if not installed:
-        warn(f"{name} is not installed. Install it with:  flatpak install flathub {app_id}")
-        warn("Falling back to the default viewer.")
+        warn(tr("{name} is not installed. Install it with:  flatpak install flathub {app_id}", name=name,
+                app_id=app_id))
+        warn(tr("Falling back to the default viewer."))
         return None
     # The sandbox cannot see your folders; --file-forwarding with @@ ... @@ hands
     # exactly these files to the app through the document portal.
     if not _start(container.flatpak_on_host(["flatpak", "run", "--file-forwarding", app_id, "@@", *paths, "@@"])):
-        warn(f"{name} could not be started. Falling back to the default viewer.")
+        warn(tr("{name} could not be started. Falling back to the default viewer.", name=name))
         return None
     return name
 
@@ -93,10 +95,10 @@ def open_image_viewer(filepaths, viewer_mode: str = "auto") -> str | None:
                 pass
         elif _start(container.host_command([opener, path])):
             continue
-        warn(f"No viewer could be started ({'no default app' if sys.platform == 'win32' else opener + ' not found'}). "
-             f"Set \"viewer\" in the config to one that is installed.")
+        warn(tr("No viewer could be started ({reason}). Set \"viewer\" in the config to one that is installed.",
+                reason=tr("no default app") if sys.platform == "win32" else tr("{program} not found", program=opener)))
         return None
-    return "the default viewer"
+    return tr("the default viewer")
 
 
 def show_in_folder(path) -> str | None:
@@ -113,5 +115,5 @@ def show_in_folder(path) -> str | None:
              "--object-path", "/org/freedesktop/FileManager1",
              "--method", "org.freedesktop.FileManager1.ShowItems", f"['{path.as_uri()}']", ""],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0:
-        return "the file manager"
-    return "the file manager" if _start(container.host_command(["xdg-open", str(path.parent)])) else None
+        return tr("the file manager")
+    return tr("the file manager") if _start(container.host_command(["xdg-open", str(path.parent)])) else None

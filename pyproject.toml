@@ -39,7 +39,7 @@ Homepage = "https://github.com/sobakah/keepbest"
 packages = ["keepbest"]
 
 [tool.setuptools.package-data]
-keepbest = ["static/*.html", "static/*.js", "static/*.css", "static/*.svg", "static/vendor/*"]
+keepbest = ["static/*.html", "static/*.js", "static/*.css", "static/*.svg", "static/vendor/*", "translations/*.po"]
 
 [tool.setuptools.dynamic]
 # Single source of truth; read statically, the package is not imported.

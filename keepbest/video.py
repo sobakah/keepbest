@@ -19,6 +19,8 @@ import threading
 from collections import Counter
 from pathlib import Path
 
+from .i18n import tr, trn
+
 VIDEO_EXTENSIONS = {'.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.wmv', '.flv',
                     '.mpg', '.mpeg', '.ts', '.m2ts', '.mts', '.3gp', '.ogv'}
 
@@ -360,22 +362,25 @@ def describe(meta: dict) -> str:
     if extra:
         parts[0] += f" +{len(extra)} video"
     if meta.get("rotation"):
-        parts.append(f"rotated {meta['rotation']}°")
+        parts.append(tr("rotated {degrees}°", degrees=meta["rotation"]))
     audio, subs = meta["audio"], meta["subtitles"]
     if audio:
         langs = ", ".join(a[2] for a in audio)
-        parts.append(f"{len(audio)} audio ({langs})")
+        parts.append(tr("{n} audio ({languages})", n=len(audio), languages=langs))
         default = meta.get("default_audio", 0)
         if default:
-            parts.append(f"starts with audio {default + 1}")
+            parts.append(tr("starts with audio {number}", number=default + 1))
         offset = next((o for o in meta.get("sound_offsets", []) if o is not None and abs(o) > SOUND_OFFSET), 0)
         if offset:
-            parts.append(f"sound {abs(offset):.1f} s {'late' if offset > 0 else 'early'}")
+            seconds = f"{abs(offset):.1f}".replace(".", tr("."))
+            parts.append(tr("sound {seconds} s late", seconds=seconds) if offset > 0 else
+                         tr("sound {seconds} s early", seconds=seconds))
     else:
-        parts.append("no audio")
+        parts.append(tr("no audio"))
     if subs:
-        parts.append(f"{len(subs)} subtitle{'s' if len(subs) != 1 else ''} ({', '.join(s[1] for s in subs)})")
+        parts.append(trn("{n} subtitle ({languages})", "{n} subtitles ({languages})", len(subs),
+                         languages=", ".join(s[1] for s in subs)))
     data = meta.get("data", [])
     if data:
-        parts.append(f"{len(data)} data ({', '.join(data)})")
+        parts.append(tr("{n} data ({kinds})", n=len(data), kinds=", ".join(data)))
     return " · ".join(parts)

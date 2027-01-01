@@ -44,6 +44,7 @@ media-optimizer runs as a server too when you start it from keepbest, on a port 
 ## What's different on the page
 
 - Every device sees the same run. Closing the tab stops nothing, and another device can answer the open question.
+- The page is in the language of the first browser that opens it after a start, and then the same on every device. `language` in the [config file](CONFIGURATION.md#the-language) sets one for good.
 - There is no **Quit**: keepbest keeps running, and **Back to settings** after a run leads to the next one.
 - **Stop run**, at the top while a run is going, ends it at the next safe point and leads back to the settings. Groups already found are saved, as with *Quit* on your own computer.
 - There is no **Show in folder**, no setting **Viewer** and no update check: apps would open on the server. Use **Show pictures** to compare.

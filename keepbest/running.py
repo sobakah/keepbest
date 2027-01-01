@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 
+from .i18n import tr
 from .session import state_dir
 
 try:
@@ -131,8 +132,8 @@ def release() -> None:
 
 
 def busy_message(entry: dict) -> str:
-    text = (f"Another keepbest (process {entry.get('pid')}) is working on {entry.get('folder')}. "
-            f"Let it finish first, or choose a folder that doesn't overlap with it.")
+    text = tr("Another keepbest (process {pid}) is working on {folder}. Let it finish first, or choose a folder "
+              "that doesn't overlap with it.", pid=entry.get("pid"), folder=entry.get("folder"))
     if entry.get("address"):
-        text += f" Its page: {entry['address']}"
+        text += " " + tr("Its page: {address}", address=entry["address"])
     return text

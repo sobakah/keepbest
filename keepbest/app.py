@@ -12,14 +12,16 @@ from pathlib import Path, PurePosixPath
 
 from . import container, crops, handoff, running
 from .config import NAME, __version__, expand
-from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_from_session,
+from .core_logic import (CONFIRM_OPTIONS, PRESET_NAMES,
+                        ExactGroup, Group, RunContext, Stats, UserQuit, stats_from_session,
                         apply_dry_run, find_exact_duplicates, find_remuxes, find_similar_images,
-                        dry_run_from_session, planned_changes, remaining_dry_run,
+                        dry_run_from_session, permanent_question, planned_changes, remaining_dry_run,
                         resolve_limit, resume_review)
 from .front import (AfterDryRunScreen, BackToStart, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen,
                     Note, SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
                     current, error, exit_script, info, page_address, serving, show, success, transient, typed_path,
                     warn)
+from .i18n import mark, tr, trn
 from .image_utils import IMAGE_EXTENSIONS, STRICTNESS_PRESETS
 from .video import VIDEO_EXTENSIONS, is_other_file, is_video
 from .video import tools_available as video_tools_available
@@ -31,27 +33,33 @@ _NATURAL_RE = re.compile(r"(\d+)")
 ROOT = "."
 
 # Choices per setting, in the order the setting key cycles through them.
-STAGE_OPTIONS = {"1,2,3": "all", "1,2": "identical copies (1+2)", "3": "visual only (3)"}
+STAGE_OPTIONS = mark({"1,2,3": "all", "1,2": "identical copies (1+2)", "3": "visual only (3)"})
 _LEGACY_STAGES = {"both": "1,2,3", "1": "1,2", "2": "3"}  # values stored by older sessions
 
 
 def stage_options(current: str) -> dict:
     """The start screen's stage choices, plus *current* if it is another combination."""
     if current in STAGE_OPTIONS:
-        return STAGE_OPTIONS
-    return {**STAGE_OPTIONS, current: f"stages {current}"}
+        return worded(STAGE_OPTIONS)
+    return {**worded(STAGE_OPTIONS), current: tr("stages {stages}", stages=current)}
+
+
+def worded(options: dict) -> dict:
+    """A setting's choices in the language in use."""
+    return {value: tr(text) for value, text in options.items()}
 
 
 def session_stages(matching: dict, fallback: str) -> str:
     stages = matching.get("stages", fallback)
     return _LEGACY_STAGES.get(stages, stages) if matching.get("stages_version") != 2 else stages
-CONFIRM_OPTIONS = {"uncertain": "borderline only", "always": "every group", "never": "never"}
-MODE_OPTIONS = {"trash": "trash", "dry_run": "dry run", "permanent": "permanent"}
-VIEWER_OPTIONS = {"auto": "system viewer", "identity": "Identity", "imagecompare": "Image Compare"}
-SUBFOLDER_OPTIONS = {False: "excluded", True: "included"}
-RENAME_OPTIONS = {True: "on", False: "off"}
-VIDEO_OPTIONS = {True: "included", False: "excluded"}
-SIMILAR_OPTIONS = {True: "ask about them", False: "not looked for"}
+
+MODE_OPTIONS = mark({"trash": "trash", "dry_run": "dry run", "permanent": "permanent"})
+VIEWER_OPTIONS = {"auto": mark("system viewer"), "identity": "Identity", "imagecompare": "Image Compare"}
+SUBFOLDER_OPTIONS = mark({False: "excluded", True: "included"})
+RENAME_OPTIONS = mark({True: "on", False: "off"})
+VIDEO_OPTIONS = mark({True: "included", False: "excluded"})
+SIMILAR_OPTIONS = mark({True: "ask about them", False: "not looked for"})
+
 
 
 # --- file discovery ----------------------------------------------------------
@@ -154,7 +162,7 @@ def load_groups(path: Path) -> tuple[list[list[Path]], str]:
         if len(files) >= 2:
             groups.append(files)
     sender = data.get("from")
-    return groups, sender if isinstance(sender, str) and sender else "another program"
+    return groups, sender if isinstance(sender, str) and sender else tr("another program")
 
 
 # Below system folders, but where pictures are: removable drives (/run/media, macOS's
@@ -232,7 +240,7 @@ def save_groups_excluded(target: Path, excluded: set[str], before: set[str]) -> 
         path.write_text(json.dumps({"about": f"Folders left out of {NAME} --groups runs (picktag's Find Duplicates).",
                                     "excluded": new}, indent=1, ensure_ascii=True), encoding="utf-8")
     except OSError as exc:
-        warn(f"Could not remember the folders left out ({path}): {exc}")
+        warn(tr("Could not remember the folders left out ({path}): {error}", path=path, error=exc))
 
 
 class FolderIndex:
@@ -253,7 +261,7 @@ class FolderIndex:
     def folder_kinds(self, base_dir: Path) -> dict[str, tuple[int, int]]:
         """(images, videos) directly in each folder that has some, relative in '/' form."""
         if base_dir not in self._kinds:
-            with transient("Counting files..."):
+            with transient(tr("Counting files...")):
                 if base_dir in self._fixed:          # those still there: a run may have removed some
                     files = [p for p in self._fixed[base_dir] if p.is_file()]
                 else:
@@ -314,8 +322,9 @@ def is_protected(path: Path) -> bool:
 
 def protected_message(path: Path) -> str:
     """The one message for a refused folder, with and without --auto."""
-    return (f"The home folder, the folders above it, the root folder and system folders ({path}) are not "
-            f"scanned, to prevent large-scale deletions by accident. Please choose a specific picture folder.")
+    return tr("The home folder, the folders above it, the root folder and system folders ({path}) are not "
+              "scanned, to prevent large-scale deletions by accident. Please choose a specific picture folder.",
+              path=path)
 
 
 def resolve_directory(initial: Path | None, index: FolderIndex,
@@ -346,13 +355,15 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
                         return resolved
                     error("\n" + running.busy_message(other))
                 else:
-                    warn(f"\nNo supported images or videos found in '{resolved}' (including subfolders).")
+                    warn("\n" + tr("No supported images or videos found in '{folder}' (including subfolders).",
+                                   folder=resolved))
             elif not resolved.exists():
-                error(f"\nPath does not exist: {resolved}")
+                error("\n" + tr("Path does not exist: {path}", path=resolved))
             else:
-                error(f"\nPath is not a directory: {resolved}")
+                error("\n" + tr("Path is not a directory: {path}", path=resolved))
 
-        raw = ask_path("Picture folder (empty to cancel): " if allow_cancel else "Picture folder: ", start)
+        raw = ask_path(tr("Picture folder (empty to cancel): ") if allow_cancel else tr("Picture folder: "), start,
+                       can_cancel=allow_cancel)
 
         cleaned = typed_path(raw)
         if not cleaned or cleaned.lower() == "q":
@@ -367,9 +378,10 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
 # --- folder picker -----------------------------------------------------------
 def media_text(images: int, videos: int, videos_scanned: bool = True) -> str:
     """'3 images · 1 video', '2 videos', ... or '' when there are none."""
-    parts = [f"{images} image{'s' if images != 1 else ''}"] if images else []
+    parts = [trn("{n} image", "{n} images", images)] if images else []
     if videos:
-        parts.append(f"{videos} video{'s' if videos != 1 else ''}" + ("" if videos_scanned else " (not scanned)"))
+        parts.append(trn("{n} video", "{n} videos", videos) if videos_scanned
+                     else trn("{n} video (not scanned)", "{n} videos (not scanned)", videos))
     return " · ".join(parts)
 
 
@@ -437,14 +449,15 @@ def choose_folders(base_dir: Path, index: FolderIndex, settings: dict) -> None:
         kinds = index.folder_kinds(base_dir)
         videos_on = settings.get("videos", True)
         main_on = ROOT not in excluded
-        files_text = f"{media_text(*kinds.get(ROOT, (0, 0)), videos_on) or 'no files'} directly in it"
+        files_text = tr("{files} directly in it",
+                        files=media_text(*kinds.get(ROOT, (0, 0)), videos_on) or tr("no files"))
         header = FolderHeader(count=len(entries), main_on=main_on, files_text=files_text)
         if not entries:
             show("folder_header", header=header)
-            info("This folder has no subfolders with images or videos.")
+            info(tr("This folder has no subfolders with images or videos."))
             if ROOT in excluded:
                 excluded.discard(ROOT)
-                info("The main folder was switched back on, since it is the only folder.")
+                info(tr("The main folder was switched back on, since it is the only folder."))
             return
 
         listed = []
@@ -455,20 +468,20 @@ def choose_folders(base_dir: Path, index: FolderIndex, settings: dict) -> None:
                                       amount=media_text(*kinds.get(rel, (0, 0)), videos_on) or "—"))
         chosen = sum(1 for rel, _ in entries if rel not in excluded)
         choice = ask(FolderScreen(
-            prompt="Folders: ", primary="Done",
-            menu=[("Select", [
-                (f"1-{len(entries)}", "Switch a folder on/off (asks about its subfolders)"),
-                ("a", "Select all subfolders"),
-                ("n", "Select no subfolders"),
-                ("m", "Switch the main folder on/off"),
+            prompt=tr("Folders: "), primary=tr("Done"),
+            menu=[(tr("Select"), [
+                (f"1-{len(entries)}", tr("Switch a folder on/off (asks about its subfolders)")),
+                ("a", tr("Select all subfolders")),
+                ("n", tr("Select no subfolders")),
+                ("m", tr("Switch the main folder on/off")),
             ])],
             header=header, entries=listed, chosen=chosen,
-            scope_text=media_text(*index.in_scope(base_dir, settings)) or "no files"))
+            scope_text=media_text(*index.in_scope(base_dir, settings)) or tr("no files")))
         if choice == "":
             if chosen == 0 and not main_on:
-                warn("Nothing selected - no files would be scanned.")
+                warn(tr("Nothing selected - no files would be scanned."))
             elif chosen == 0:
-                warn("No subfolder selected - only the main folder will be scanned.")
+                warn(tr("No subfolder selected - only the main folder will be scanned."))
             return
         if choice == "m":
             if main_on:
@@ -482,13 +495,14 @@ def choose_folders(base_dir: Path, index: FolderIndex, settings: dict) -> None:
         else:
             numbers = parse_numbers(choice, len(entries))
             if numbers is None:
-                warn("Unknown option.")
+                warn(tr("Unknown option."))
                 continue
             parents, count = subfolders_along(excluded, entries, numbers)
             along = True
             if parents:
                 names = ", ".join(f"{rel}/" for rel in parents)
-                along = confirm(f"Also switch the {count} subfolder{'s' if count != 1 else ''} below {names}?",
+                along = confirm(trn("Also switch the {n} subfolder below {names}?",
+                                    "Also switch the {n} subfolders below {names}?", count, names=names),
                                 default=True)
             switch_folders(excluded, entries, numbers, with_subfolders=along)
 
@@ -524,13 +538,13 @@ def strictness_choices(config: dict, cap: int | None) -> tuple[dict, str, set, i
     be used, since loosening would need a new scan."""
     limit, preset = resolve_limit(config)
     effective = limit if cap is None else min(limit, cap)
-    options = {name: f"{name} ({value})" for name, value in STRICTNESS_PRESETS.items()}
+    options = {name: f"{tr(PRESET_NAMES[name])} ({value})" for name, value in STRICTNESS_PRESETS.items()}
     by_value = {value: name for name, value in STRICTNESS_PRESETS.items()}
     current = by_value.get(effective, "custom")
     if current == "custom":
-        options = {"custom": f"custom ({effective})", **options}
+        options = {"custom": f"{tr(PRESET_NAMES['custom'])} ({effective})", **options}
     if cap is not None and cap not in by_value and cap != effective:
-        options["saved"] = f"session ({cap})"
+        options["saved"] = f"{tr(PRESET_NAMES['session'])} ({cap})"
     unavailable = {name for name, value in STRICTNESS_PRESETS.items() if cap is not None and value > cap}
     return options, current, unavailable, effective
 
@@ -545,20 +559,23 @@ def matching_settings(config: dict, settings: dict, target: Path, index: FolderI
     """What decided the groups of a session; stored with it and shown on resume."""
     limit, preset = resolve_limit(config)
     if settings.get("groups") is not None:
-        folders = f"{len(settings['groups'])} groups from {settings['groups_from']}"
+        folders = trn("{n} group from {program}", "{n} groups from {program}", len(settings["groups"]),
+                      program=settings["groups_from"])
         if settings["excluded"]:
-            folders += f", {len(settings['excluded'])} folder(s) left out"
+            folders += ", " + trn("{n} folder left out", "{n} folders left out", len(settings["excluded"]))
     elif not settings["recursive"]:
-        folders = "this folder only"
+        folders = tr("this folder only")
     else:
         entries = index.entries(target)
         chosen = sum(1 for rel, _ in entries if rel not in settings["excluded"])
-        main = "main folder" if ROOT not in settings["excluded"] else "main folder excluded"
-        folders = f"{main} + " + ("all subfolders" if chosen == len(entries) else f"{chosen} of {len(entries)} subfolders")
+        main = tr("main folder") if ROOT not in settings["excluded"] else tr("main folder excluded")
+        folders = f"{main} + " + (tr("all subfolders") if chosen == len(entries) else
+                                  trn("{chosen} of {n} subfolder", "{chosen} of {n} subfolders", len(entries),
+                                      chosen=chosen))
     return {"limit": limit, "preset": preset, "stages": settings["stages"], "stages_version": 2,
             "recursive": settings["recursive"], "excluded": sorted(settings["excluded"]),
             "videos": settings.get("videos", True), "similar": config["similar_copies"],
-            "description": f"{preset} ({limit}) · {folders}"}
+            "description": f"{tr(PRESET_NAMES[preset])} ({limit}) · {folders}"}
 
 
 def session_settings(settings: dict, saved: dict | None) -> dict:
@@ -595,14 +612,24 @@ def saved_dry_run(saved: dict, rename: bool) -> "DryRun":
     return result
 
 
+_MONTHS = mark({1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun", 7: "Jul", 8: "Aug", 9: "Sep",
+                10: "Oct", 11: "Nov", 12: "Dec"})
+
+
+def moment(time: datetime) -> str:
+    """'05 Mar 2026 14:30', with the month in the language in use (strftime follows the system's)."""
+    return tr("{day} {month} {year} {time}", day=f"{time.day:02}", month=tr(_MONTHS[time.month]), year=time.year,
+              time=f"{time:%H:%M}")
+
+
 def session_panel(saved: dict, plan: "DryRun | None") -> SessionPanel:
     """*plan*: what a finished dry run would do (saved_dry_run)."""
     groups = saved["groups"]
     dry, finished, open_ = session_state(saved)
     try:
-        when = datetime.fromisoformat(saved.get("updated", "")).strftime("%d %b %Y %H:%M")
+        when = moment(datetime.fromisoformat(saved.get("updated", "")))
     except ValueError:
-        when = "earlier"
+        when = tr("earlier")
     panel = SessionPanel(dry=dry, finished=finished, when=when, groups=len(groups),
                          done=sum(g["status"] == "done" for g in groups),
                          skipped=sum(g["status"] == "skipped" for g in groups),
@@ -614,9 +641,13 @@ def session_panel(saved: dict, plan: "DryRun | None") -> SessionPanel:
     return panel
 
 
-def _fate(mode: str, count: int) -> str:
-    return {"trash": f"move {count} file(s) to the trash",
-            "permanent": f"permanently delete {count} file(s)"}.get(mode, f"remove {count} file(s)")
+def _plan_text(mode: str, remove: int, rename: int) -> str:
+    """What carrying out a dry run does: 'move 3 files to the trash, rename 1'."""
+    if mode == "permanent":
+        what = trn("permanently delete {n} file", "permanently delete {n} files", remove)
+    else:
+        what = trn("move {n} file to the trash", "move {n} files to the trash", remove)
+    return tr("{what}, rename {n}", what=what, n=rename) if rename else what
 
 
 def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
@@ -644,10 +675,12 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         forced_dry = bool(config.get("_cli_dry_run"))
         blocked = None
         if forced_dry and session and not saved_dry:
-            blocked = ("--dry-run was given, but the saved session is a real run that would delete files. "
-                       "Start keepbest without --dry-run to resume it, or start over to discard it.")
+            blocked = tr("--dry-run was given, but the saved session is a real run that would delete files. Start "
+                         "keepbest without --dry-run to resume it, or start over to discard it.")
         matching = (saved or {}).get("matching") or {}
-        fixed = "fixed by the saved session"
+        fixed = tr("fixed by the saved session")
+        confirms, modes, names = worded(CONFIRM_OPTIONS), worded(MODE_OPTIONS), worded(RENAME_OPTIONS)
+        videos, similar, subfolders = worded(VIDEO_OPTIONS), worded(SIMILAR_OPTIONS), worded(SUBFOLDER_OPTIONS)
         cap = session_limit(saved) if session and not saved_finished else None
         strictness, strict_current, strict_unavailable, _ = strictness_choices(config, cap)
         if forced_dry or (session and saved_dry and not saved_finished):
@@ -660,112 +693,118 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         rows = []
         if session:
             stages = session_stages(matching, settings["stages"])
-            rows.append(SettingRow("1", "Stages", stage_options(stages), stages, locked=fixed))
+            rows.append(SettingRow("1", tr("Stages"), stage_options(stages), stages, locked=fixed))
         else:
-            rows.append(SettingRow("1", "Stages", stage_options(settings["stages"]), settings["stages"]))
+            rows.append(SettingRow("1", tr("Stages"), stage_options(settings["stages"]), settings["stages"]))
         if saved_finished:
             locked_limit = session_limit(saved)
-            rows.append(SettingRow("2", "Strictness", {"s": f"limit {locked_limit}"}, "s",
-                                   locked="carried out as the dry run showed"))
+            rows.append(SettingRow("2", tr("Strictness"), {"s": tr("limit {limit}", limit=locked_limit)}, "s",
+                                   locked=tr("carried out as the dry run showed")))
         else:
-            rows.append(SettingRow("2", "Strictness", strictness, strict_current, unavailable=strict_unavailable))
+            rows.append(SettingRow("2", tr("Strictness"), strictness, strict_current, unavailable=strict_unavailable))
             if cap is not None:
-                rows.append(Note(f"Stricter than the session's limit ({cap}) works without a new scan; looser needs one."))
-        rows.append(SettingRow("3", "Confirm", CONFIRM_OPTIONS, settings["confirm"]))
+                rows.append(Note(tr("Stricter than the session's limit ({limit}) works without a new scan; looser "
+                                    "needs one.", limit=cap)))
+        rows.append(SettingRow("3", tr("Confirm"), confirms, settings["confirm"]))
         if forced_dry:
-            rows.append(SettingRow("4", "Delete mode", MODE_OPTIONS, "dry_run", locked="--dry-run on the command line"))
+            rows.append(SettingRow("4", tr("Delete mode"), modes, "dry_run",
+                                   locked=tr("--dry-run on the command line")))
         elif session and saved_dry and not saved_finished:
-            rows.append(SettingRow("4", "Delete mode", MODE_OPTIONS, "dry_run", locked="a dry run resumes as a dry run"))
+            rows.append(SettingRow("4", tr("Delete mode"), modes, "dry_run",
+                                   locked=tr("a dry run resumes as a dry run")))
         elif session:
-            rows.append(SettingRow("4", "Delete mode", MODE_OPTIONS, mode, danger="permanent", unavailable={"dry_run"}))
+            rows.append(SettingRow("4", tr("Delete mode"), modes, mode, danger="permanent", unavailable={"dry_run"}))
         else:
-            rows.append(SettingRow("4", "Delete mode", MODE_OPTIONS, mode, danger="permanent"))
+            rows.append(SettingRow("4", tr("Delete mode"), modes, mode, danger="permanent"))
         if not serving():   # the apps would open on the server
-            rows.append(SettingRow("5", "Viewer", VIEWER_OPTIONS, config["viewer"]))
+            rows.append(SettingRow("5", tr("Viewer"), worded(VIEWER_OPTIONS), config["viewer"]))
         if saved_finished:
-            rows.append(SettingRow("6", "Rename (1)", RENAME_OPTIONS, saved_rename(saved, config),
-                                   locked="carried out as the dry run showed"))
+            rows.append(SettingRow("6", tr("Rename (1)"), names, saved_rename(saved, config),
+                                   locked=tr("carried out as the dry run showed")))
         else:
-            rows.append(SettingRow("6", "Rename (1)", RENAME_OPTIONS, config["rename_numbered"]))
+            rows.append(SettingRow("6", tr("Rename (1)"), names, config["rename_numbered"]))
         if session:
-            rows.append(SettingRow("7", "Videos", VIDEO_OPTIONS, matching.get("videos", settings["videos"]), locked=fixed))
-            rows.append(SettingRow("8", "Cropped copies", SIMILAR_OPTIONS, matching.get("similar", False), locked=fixed))
-            rows.append(SettingRow("r", "Subfolders", SUBFOLDER_OPTIONS, matching.get("recursive", settings["recursive"]),
+            rows.append(SettingRow("7", tr("Videos"), videos, matching.get("videos", settings["videos"]), locked=fixed))
+            rows.append(SettingRow("8", tr("Cropped copies"), similar, matching.get("similar", False), locked=fixed))
+            rows.append(SettingRow("r", tr("Subfolders"), subfolders, matching.get("recursive", settings["recursive"]),
                                    locked=fixed))
         else:
-            rows.append(SettingRow("7", "Videos", VIDEO_OPTIONS, settings["videos"]))
+            rows.append(SettingRow("7", tr("Videos"), videos, settings["videos"]))
             if settings["videos"] and not video_tools_available():
-                rows.append(Note("ffmpeg not found: identical video copies are found, remuxes are not."))
-            rows.append(SettingRow("8", "Cropped copies", SIMILAR_OPTIONS, config["similar_copies"]))
+                rows.append(Note(tr("ffmpeg not found: identical video copies are found, remuxes are not.")))
+            rows.append(SettingRow("8", tr("Cropped copies"), similar, config["similar_copies"]))
             if config["similar_copies"] and settings["confirm"] == "never":
-                rows.append(Note("Cropped copies are always asked about, so with Confirm \"never\" they are not looked for."))
+                rows.append(Note(tr("Cropped copies are always asked about, so with Confirm \"never\" they are not "
+                                    "looked for.")))
             elif config["similar_copies"] and not crops.available():
-                rows.append(Note("numpy not found: cropped copies can't be looked for."))
+                rows.append(Note(tr("numpy not found: cropped copies can't be looked for.")))
             if not grouped:
-                rows.append(SettingRow("r", "Subfolders", SUBFOLDER_OPTIONS, settings["recursive"]))
+                rows.append(SettingRow("r", tr("Subfolders"), subfolders, settings["recursive"]))
         if grouped:
-            rows.append(Note(f"Only files in the same group are compared, every pair by its pixels: "
-                             f"{len(settings['groups'])} groups from {settings['groups_from']}.", style="hint"))
+            rows.append(Note(trn("Only files in the same group are compared, every pair by its pixels: {n} group "
+                                 "from {program}.",
+                                 "Only files in the same group are compared, every pair by its pixels: {n} groups "
+                                 "from {program}.",
+                                 len(settings["groups"]), program=settings["groups_from"]), style="hint"))
         if session and matching.get("recursive"):
             description = matching.get("description", "").split(" · ", 1)[-1]
-            rows.append(SettingRow("f", "Folders", {"d": description}, "d", locked=fixed))
+            rows.append(SettingRow("f", tr("Folders"), {"d": description}, "d", locked=fixed))
         elif not session and (settings["recursive"] or grouped):
             entries = index.entries(target)
-            rows.append(FolderRow("f", "Folders", main_on=ROOT not in settings["excluded"],
+            rows.append(FolderRow("f", tr("Folders"), main_on=ROOT not in settings["excluded"],
                                   chosen=sum(1 for rel, _ in entries if rel not in settings["excluded"]),
                                   total=len(entries)))
         if session:
-            rows.append(Note("Locked settings belong to the saved session. "
-                             "Start over to change them all.", style="hint"))
+            rows.append(Note(tr("Locked settings belong to the saved session. Start over to change them all."), style="hint"))
             if settings["excluded"] and settings["excluded"] != shown["excluded"]:
-                rows.append(Note("--exclude doesn't apply to this session: it keeps the folders it was scanned "
-                                 "with. Start over to use yours."))
+                rows.append(Note(tr("--exclude doesn't apply to this session: it keeps the folders it was scanned "
+                                    "with. Start over to use yours.")))
         if mode == "dry_run":
-            rows.append(Note("Dry runs change nothing and are not logged; their progress is saved."))
+            rows.append(Note(tr("Dry runs change nothing and are not logged; their progress is saved.")))
 
         primary = None
         if blocked:
             pass
         elif saved and saved_finished:
             # Enter only looks: carrying it out is a button of its own that asks first.
-            what = _fate(carry_out_mode(config), plan.to_remove)
-            if plan.to_rename:
-                what += f", rename {plan.to_rename}"
-            primary = "Open the saved dry run (changes nothing)"
-            rows.append(Note("--dry-run was given: the saved dry run can be opened, not carried out." if forced_dry else
-                             "Opening it changes nothing; the delete mode applies when you carry it out."))
+            what = _plan_text(carry_out_mode(config), plan.to_remove, plan.to_rename)
+            primary = tr("Open the saved dry run (changes nothing)")
+            rows.append(Note(tr("--dry-run was given: the saved dry run can be opened, not carried out.") if forced_dry else
+                             tr("Opening it changes nothing; the delete mode applies when you carry it out.")))
         elif saved and open_groups:
-            label = "dry run" if saved_dry else "session"
-            primary = f"Resume saved {label} ({open_groups} open group(s))"
+            primary = (trn("Resume saved dry run ({n} open group)", "Resume saved dry run ({n} open groups)", open_groups)
+                       if saved_dry else
+                       trn("Resume saved session ({n} open group)", "Resume saved session ({n} open groups)", open_groups))
         elif in_scope >= 2:
-            primary = f"Start scan ({in_scope} files)"
+            primary = trn("Start scan ({n} file)", "Start scan ({n} files)", in_scope)
         elif grouped:
-            rows.append(Note("Fewer than two files of the groups are still there - nothing to compare."))
+            rows.append(Note(tr("Fewer than two files of the groups are still there - nothing to compare.")))
         else:
             hidden_videos = index.in_scope(target, {**shown, "videos": True})[1] - scope_videos
-            rows.append(Note(f"Nothing to scan here - {'include videos, ' if hidden_videos else ''}"
-                             "include subfolders or change the directory."))
+            rows.append(Note(tr("Nothing to scan here - include videos, include subfolders or change the directory.")
+                             if hidden_videos else
+                             tr("Nothing to scan here - include subfolders or change the directory.")))
 
         numbers = ("1-4", "6-8") if serving() else ("1-8",)
-        settings_menu = [(keys, "Next choice (not greyed-out ones)" if session else "Next choice for a setting")
+        settings_menu = [(keys, tr("Next choice (not greyed-out ones)") if session else tr("Next choice for a setting"))
                          for keys in numbers]
         if grouped:
-            settings_menu.append(("f", "Choose folders to leave out"))
+            settings_menu.append(("f", tr("Choose folders to leave out")))
         elif not session:
-            settings_menu.append(("r", "Toggle subfolders"))
+            settings_menu.append(("r", tr("Toggle subfolders")))
             if settings["recursive"]:
-                settings_menu.append(("f", "Choose folders"))
-        groups_menu = [("Settings", settings_menu)]
+                settings_menu.append(("f", tr("Choose folders")))
+        groups_menu = [(tr("Settings"), settings_menu)]
         if saved:
-            session_menu = [("n", "Start over: discard the session, unlock all settings")]
+            session_menu = [("n", tr("Start over: discard the session, unlock all settings"))]
             if saved_finished and not forced_dry:
-                session_menu.insert(0, ("a", f"Carry it out: {what}"))
-            groups_menu.append(("Session", session_menu))
-        groups_menu.append(("Navigate", ([] if grouped else [("c", "Change directory")])
-                            + ([] if serving() else [("q", "Quit")])))
+                session_menu.insert(0, ("a", tr("Carry it out: {what}", what=what)))
+            groups_menu.append((tr("Session"), session_menu))
+        groups_menu.append((tr("Navigate"), ([] if grouped else [("c", tr("Change directory"))])
+                            + ([] if serving() else [("q", tr("Quit"))])))
 
         choice = ask(StartScreen(
-            prompt="Action: ", primary=primary, menu=groups_menu, target=target, in_scope=in_scope,
+            prompt=tr("Action: "), primary=primary, menu=groups_menu, target=target, in_scope=in_scope,
             scope_videos=scope_videos,
             more_in_subfolders=0 if shown["recursive"] or session else
             sum(index.in_scope(target, {**shown, "recursive": True, "excluded": {ROOT}})),
@@ -786,20 +825,20 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         elif grouped and choice == "f":
             choose_folders(target, index, settings)
         elif grouped and choice in ("c", "r"):
-            warn("Unknown option.")
+            warn(tr("Unknown option."))
         elif choice == "c":
             return "change", None
         elif choice == "a" and saved and saved_finished and not forced_dry:
             return "apply_saved", saved
         elif choice == "n" and saved:
-            if confirm("Discard the saved session for this folder?", tone="warn"):
+            if confirm(tr("Discard the saved session for this folder?"), tone="warn"):
                 store.delete()
                 saved = plan = None
-                info("Saved session discarded - all settings can be changed now; Enter starts a new scan.")
+                info(tr("Saved session discarded - all settings can be changed now; Enter starts a new scan."))
         elif session and choice in ("1", "7", "8", "r", "f"):
-            warn("That setting belongs to the saved session. Start over to change all settings.")
+            warn(tr("That setting belongs to the saved session. Start over to change all settings."))
         elif choice == "2" and saved_finished:
-            warn("A finished dry run is carried out as it showed. Start over to change all settings.")
+            warn(tr("A finished dry run is carried out as it showed. Start over to change all settings."))
         elif choice == "1":
             settings["stages"] = _cycle(settings["stages"], STAGE_OPTIONS)
         elif choice == "2":
@@ -809,24 +848,25 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             elif nxt == "saved":
                 config["max_pixel_diff"] = cap
             if cap is not None and nxt == strict_current:
-                warn(f"Only stricter than the session's limit ({cap}) is possible without a new scan.")
+                warn(tr("Only stricter than the session's limit ({limit}) is possible without a new scan.",
+                        limit=cap))
         elif choice == "3":
             settings["confirm"] = _cycle(settings["confirm"], CONFIRM_OPTIONS)
         elif choice == "4":
             if forced_dry:
-                warn("--dry-run was given on the command line: this run deletes nothing.")
+                warn(tr("--dry-run was given on the command line: this run deletes nothing."))
             elif session and saved_dry and not saved_finished:
-                warn("A dry run resumes as a dry run. Start over to change all settings.")
+                warn(tr("A dry run resumes as a dry run. Start over to change all settings."))
             else:
                 unavailable = {"dry_run"} if session else set()
                 config["delete_mode"] = _cycle_available(mode, MODE_OPTIONS, unavailable)
                 if config["delete_mode"] == "permanent":
-                    warn("Files will be deleted permanently, not moved to the trash.")
+                    warn(tr("Files will be deleted permanently, not moved to the trash."))
         elif choice == "5":
             config["viewer"] = _cycle(config["viewer"], VIEWER_OPTIONS)
         elif choice == "6":
             if saved_finished:
-                warn("A finished dry run is carried out as it showed. Start over to change all settings.")
+                warn(tr("A finished dry run is carried out as it showed. Start over to change all settings."))
             else:
                 config["rename_numbered"] = not config["rename_numbered"]
         elif choice == "7":
@@ -838,7 +878,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
         elif choice == "f" and settings["recursive"]:
             choose_folders(target, index, settings)
         else:
-            warn("Unknown option.")
+            warn(tr("Unknown option."))
 
 
 # --- running -----------------------------------------------------------------
@@ -944,10 +984,10 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
     totals_note = None
     if resume and resume.get("stats"):
         try:
-            since = datetime.fromisoformat(resume.get("created", "")).strftime("%d %b %Y %H:%M")
+            since = moment(datetime.fromisoformat(resume.get("created", "")))
         except ValueError:
-            since = "the first run"
-        totals_note = f"Totals for the whole session since {since}, including earlier runs."
+            since = tr("the first run")
+        totals_note = tr("Totals for the whole session since {since}, including earlier runs.", since=since)
 
     def rel(path: Path) -> str:
         try:
@@ -959,19 +999,24 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
     try:
         keep_session = False
         if resume:
-            info(f"\nOpening the saved dry run for {target} - it changes nothing" if open_overview
-                 else f"\nResuming the saved {'dry run' if dry else 'session'} for {target}")
+            info("\n" + tr("Opening the saved dry run for {target} - it changes nothing", target=target) if open_overview
+                 else "\n" + tr("Resuming the saved dry run for {target}", target=target) if dry
+                 else "\n" + tr("Resuming the saved session for {target}", target=target))
             keep_session = resume_review(resume, config, settings["confirm"], stats, rel, ctx, open_overview)
         elif from_dry:
-            info(f"\nApplying the dry run for real ({MODE_OPTIONS[config['delete_mode']]}) - no rescan")
+            info("\n" + tr("Applying the dry run for real ({mode}) - no rescan",
+                           mode=tr(MODE_OPTIONS[config["delete_mode"]])))
             apply_dry_run(from_dry.exact_groups, from_dry.groups, config, stats, rel, ctx)
         else:
             videos = sum(1 for f in files if is_video(f))
+            found = tr("{images} and {videos}", images=trn("{n} image", "{n} images", len(files) - videos),
+                       videos=trn("{n} video", "{n} videos", videos))
             if grouped:
-                info(f"\nComparing {len(files) - videos} images and {videos} videos in "
-                     f"{len(settings['groups'])} groups from {settings['groups_from']}, below {target}")
+                info("\n" + tr("Comparing {files} in {groups}, below {target}", files=found, target=target,
+                               groups=trn("{n} group from {program}", "{n} groups from {program}",
+                                          len(settings["groups"]), program=settings["groups_from"])))
             else:
-                info(f"\nScanning {len(files) - videos} images and {videos} videos in {target}")
+                info("\n" + tr("Scanning {files} in {target}", files=found, target=target))
             stages = set(settings["stages"].split(","))
             remaining, exact_groups, remux_groups = files, [], []
             if "1" in stages:
@@ -991,18 +1036,18 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
                                                                stats, rel, ctx, hints)
                     ctx.groups = groups
                 else:
-                    warn("\nNot enough images left for a visual comparison.")
+                    warn("\n" + tr("Not enough images left for a visual comparison."))
     except UserQuit:
         ctx.flush()
         journal.end(1 if stats.failed else 0, interrupted=False)
-        warn("\nStopped by user.")
+        warn("\n" + tr("Stopped by user."))
         note = None
         if ctx.has_saved_session:
-            if confirm("Save progress so you can continue this comparison later?", default=True):
-                note = "Progress saved - choose this folder again to resume."
+            if confirm(tr("Save progress so you can continue this comparison later?"), default=True):
+                note = tr("Progress saved - choose this folder again to resume.")
             else:
                 store.delete()
-                note = "Saved progress deleted."
+                note = tr("Saved progress deleted.")
         action_log.end(f"quit by user · {_summary_text(stats)}")
         show_summary(stats, config["delete_mode"], action_log, note, totals_note)
         return stats, True, None
@@ -1014,12 +1059,12 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
         action_log.end(f"interrupted · {_summary_text(stats)}")
         note = None
         if ctx.has_saved_session:
-            note = "Progress saved - run keepbest on this folder again to resume."
+            note = tr("Progress saved - run keepbest on this folder again to resume.")
         elif applying and store is not None and store.load() is not None:
-            note = ("The saved dry run is still there - carry it out again to finish; "
-                    "files already handled are skipped.")
+            note = tr("The saved dry run is still there - carry it out again to finish; files already handled are "
+                      "skipped.")
         elif fresh:
-            note = "Stopped early, and there is nothing to resume: the next run starts over."
+            note = tr("Stopped early, and there is nothing to resume: the next run starts over.")
         blank()
         show_summary(stats, config["delete_mode"], action_log, note, totals_note)
         raise
@@ -1044,15 +1089,15 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
             if result.has_changes:
                 ctx.save(finished=True)  # kept until it is carried out
                 if config.get("_cli_dry_run"):
-                    note = ("Dry run saved - to carry it out without a rescan, start keepbest on this "
-                            "folder again without --dry-run and carry it out from the start screen.")
+                    note = tr("Dry run saved - to carry it out without a rescan, start keepbest on this folder "
+                              "again without --dry-run and carry it out from the start screen.")
                 else:
-                    note = "Dry run saved - it can also be carried out later from the start screen."
+                    note = tr("Dry run saved - it can also be carried out later from the start screen.")
             else:
                 store.delete()
     elif store is not None:
         if keep_session:
-            note = "Session kept - choose this folder again to review the skipped groups."
+            note = tr("Session kept - choose this folder again to review the skipped groups.")
         else:
             store.delete()
     action_log.end(f"finished · {_summary_text(stats)}")
@@ -1070,11 +1115,11 @@ def normalize_excluded(target: Path, folders) -> set[str]:
         try:
             path = path.relative_to(target)
         except ValueError:
-            warn(f"--exclude {folder} is not inside {target}, ignored.")
+            warn(tr("--exclude {folder} is not inside {target}, ignored.", folder=folder, target=target))
             continue
         rel = path.as_posix().strip("/") or ROOT
         if rel != ROOT and not (target / rel).is_dir():
-            warn(f"--exclude {folder}: no such folder in {target}, ignored.")
+            warn(tr("--exclude {folder}: no such folder in {target}, ignored.", folder=folder, target=target))
             continue
         result.add(rel)
         if rel != ROOT:  # like the folder list: a folder takes its subfolders along
@@ -1097,7 +1142,7 @@ def run(initial: Path | None, base_config: dict, base_settings: dict, auto: bool
     if auto:
         target = expand(initial).resolve()
         if not target.is_dir():
-            error(f"Not a directory: {target}")
+            error(tr("Not a directory: {target}", target=target))
             return 2
         if is_protected(target):
             error(protected_message(target))
@@ -1120,11 +1165,11 @@ def run(initial: Path | None, base_config: dict, base_settings: dict, auto: bool
             if action == "change":
                 changed = resolve_directory(None, index, allow_cancel=True, start=target)
                 if changed is None:
-                    info("Keeping the current folder.")
+                    info(tr("Keeping the current folder."))
                 else:
                     target = changed
                     settings["excluded"] = set()  # folder choices belong to the old folder
-                    success(f"Switched to {target}.")
+                    success(tr("Switched to {target}.", target=target))
                 continue
 
             current().start_afresh()
@@ -1176,7 +1221,7 @@ def run(initial: Path | None, base_config: dict, base_settings: dict, auto: bool
                 if changed is not None:
                     target = changed
                     settings["excluded"] = set()
-                    success(f"Switched to {target}.")
+                    success(tr("Switched to {target}.", target=target))
             elif choice != "back":
                 exit_script(1 if stats.failed else 0)
         except BackToStart:   # a server's page: stopped, or left the review
@@ -1189,7 +1234,7 @@ def run_groups(groups: list[list[Path]], sender: str, base_config: dict, base_se
     folder to choose or change and no saved sessions; the folder lock covers the
     folder all files are in, so no other run deletes among them meanwhile."""
     if not groups:
-        info(f"No groups from {sender} with two or more files left - nothing to compare.")
+        info(tr("No groups from {sender} with two or more files left - nothing to compare.", sender=sender))
         return 0
     target = groups_folder(groups)
     other = running.claim(target)
@@ -1203,7 +1248,8 @@ def run_groups(groups: list[list[Path]], sender: str, base_config: dict, base_se
     settings = {**base_settings, "recursive": True, "excluded": excluded, "groups": groups,
                 "groups_from": sender, "groups_base": target}
     if excluded:
-        info(f"Left out: {len(excluded)} folder(s)" + (" (as last time)" if not exclude else "") + ".")
+        info(trn("{n} folder left out.", "{n} folders left out.", len(excluded)) if exclude else
+             trn("{n} folder left out, as last time.", "{n} folders left out, as last time.", len(excluded)))
     if auto:
         stats, _, _ = run_scan(target, dict(base_config), settings, index, store=None)
         return 1 if stats.failed else 0
@@ -1246,14 +1292,14 @@ def end_menu(target: Path, settings: dict, index: FolderIndex, offer_optimizer: 
     while True:
         groups = []
         if optimizer:
-            groups.append(("Next", [("m", "Optimize this folder with media-optimizer (on its page)")]))
-        change = [("c", "Change directory")] if can_change else []
+            groups.append((tr("Next"), [("m", tr("Optimize this folder with media-optimizer (on its page)"))]))
+        change = [("c", tr("Change directory"))] if can_change else []
         if serving():   # it doesn't end: Enter leads back
-            groups.append(("Navigate", change))
-            answer = ask(EndScreen(prompt="Action: ", primary="Back to settings", menu=groups)) or "b"
+            groups.append((tr("Navigate"), change))
+            answer = ask(EndScreen(prompt=tr("Action: "), primary=tr("Back to settings"), menu=groups)) or "b"
         else:
-            groups.append(("Navigate", [("b", "Back to settings (scan again)"), *change, ("q", "Quit")]))
-            answer = ask(EndScreen(prompt="Action: ", primary="Quit", menu=groups))
+            groups.append((tr("Navigate"), [("b", tr("Back to settings (scan again)")), *change, ("q", tr("Quit"))]))
+            answer = ask(EndScreen(prompt=tr("Action: "), primary=tr("Quit"), menu=groups))
         if answer == "m" and optimizer:
             run_optimizer(target, settings, freed)
             index.clear()  # media-optimizer converts and renames files
@@ -1261,20 +1307,19 @@ def end_menu(target: Path, settings: dict, index: FolderIndex, offer_optimizer: 
             continue
         if answer in ("", "q", "b") or (answer == "c" and can_change):
             return {"b": "back", "c": "change"}.get(answer, "quit")
-        warn("Unknown option.")  # a typo must not end the program
+        warn(tr("Unknown option."))  # a typo must not end the program
 
-
-OPTIMIZER_BANNER = "Next · media-optimizer"
 
 
 def run_optimizer(target: Path, settings: dict, freed: int = 0) -> None:
     check_stop()
-    banner(OPTIMIZER_BANNER)  # a step of its own on the page, as keepbest's stages
-    info(f"Starting media-optimizer on {target}.")
+    banner(tr("Next · media-optimizer"), step="optimizer")  # a step of its own on the page, as keepbest's stages
+    info(tr("Starting media-optimizer on {target}.", target=target))
     if not settings["recursive"]:
-        info("It gets the same choice: only the main folder, no subfolders.")
+        info(tr("It gets the same choice: only the main folder, no subfolders."))
     elif settings["excluded"]:
-        info(f"It gets the same folder choice: {len(settings['excluded'])} folder(s) left out.")
+        info(trn("It gets the same folder choice: {n} folder left out.",
+                 "It gets the same folder choice: {n} folders left out.", len(settings["excluded"])))
     # Its page takes over this tab and leads back here.
     show("tool_start", name="media-optimizer", handoff=True, command=f"media-optimizer run {target} --web")
     with tempfile.TemporaryDirectory(prefix=f"{NAME}_mo_") as tmp:
@@ -1288,21 +1333,23 @@ def run_optimizer(target: Path, settings: dict, freed: int = 0) -> None:
         raise KeyboardInterrupt  # the tab is on the page that just went away: nobody would answer here
     if code == 127:
         # The home folder is shared: one installed on the host is on PATH here, its Python isn't.
-        error("media-optimizer could not be started." + (
-            " It is installed outside this container: install it inside it too." if container.container() else ""))
+        error(tr("media-optimizer could not be started.") + (
+            " " + tr("It is installed outside this container: install it inside it too.")
+            if container.container() else ""))
     elif results is None and code == 0:
-        info("media-optimizer was closed without a run.")  # a run writes its results
-    success(f"Back in {NAME}. Scan again{'' if serving() else ', quit'} or change the directory.")
+        info(tr("media-optimizer was closed without a run."))  # a run writes its results
+    success(tr("Back in {name}. Scan again or change the directory.", name=NAME) if serving() else
+            tr("Back in {name}. Scan again, quit or change the directory.", name=NAME))
 
 
 def confirm_permanent() -> bool:
     """Asked once before an interactive run deletes permanently: only the groups
     you decide on are asked about one by one, everything else is not."""
-    warn("\nPermanent mode: files are deleted for good, not moved to the trash. Identical copies, "
-         "remuxes and clear matches are removed without asking; only the groups you decide on ask again.")
-    if confirm("Delete permanently?", tone="danger"):
+    warn("\n" + tr("Permanent mode: files are deleted for good, not moved to the trash. Identical copies, remuxes "
+                   "and clear matches are removed without asking; only the groups you decide on ask again."))
+    if confirm(tr("Delete permanently?"), tone="danger"):
         return True
-    info("Nothing started.")
+    info(tr("Nothing started."))
     return False
 
 
@@ -1312,11 +1359,12 @@ def resume_mode(saved: dict, config: dict, quiet: bool = False) -> str:
     if saved.get("dry_run"):
         mode = "dry_run"
         if config["delete_mode"] != mode and not quiet:
-            info("The saved session is a dry run, so it continues as a dry run.")
+            info(tr("The saved session is a dry run, so it continues as a dry run."))
     else:
         mode = config["delete_mode"] if config["delete_mode"] != "dry_run" else real_delete_mode(config)
         if config["delete_mode"] == "dry_run" and not quiet:
-            info(f"The saved session is a real run, so it continues with: {MODE_OPTIONS[mode]}.")
+            info(tr("The saved session is a real run, so it continues with: {mode}.",
+                    mode=tr(MODE_OPTIONS[mode])))
     return mode
 
 
@@ -1325,12 +1373,12 @@ def carry_out_dry_run(target: Path, config: dict, base_config: dict, settings: d
     """Apply a dry run for real, after a yes (default no) in every mode. None if declined."""
     real_mode = mode or real_delete_mode(base_config)
     if real_mode == "permanent":
-        if not confirm(f"Permanently delete {dry.to_remove} file(s)? This cannot be undone.", tone="danger"):
+        if not confirm(permanent_question(dry.to_remove), tone="danger"):
             return None
     else:
-        what = _fate(real_mode, dry.to_remove) + (f" and rename {dry.to_rename}" if dry.to_rename else "")
-        if not confirm(f"Carry out the dry run: {what}?", tone="warn"):
-            info("Nothing changed - the dry run stays saved." if store is not None else "Nothing changed.")
+        what = _plan_text(real_mode, dry.to_remove, dry.to_rename)
+        if not confirm(tr("Carry out the dry run: {what}?", what=what), tone="warn"):
+            info(tr("Nothing changed - the dry run stays saved.") if store is not None else tr("Nothing changed."))
             return None
     real_config = {**config, "delete_mode": real_mode}
     try:
@@ -1354,7 +1402,7 @@ def continue_after_dry_run(target: Path, config: dict, base_config: dict, settin
         choice = after_dry_run_menu(dry, real_mode, can_open=store is not None, can_change=can_change)
         if choice == "quit":
             if store is not None:
-                info("The dry run stays saved - choose this folder again to carry it out.")
+                info(tr("The dry run stays saved - choose this folder again to carry it out."))
             exit_script(0)
         if choice in ("back", "change"):
             return choice
@@ -1367,7 +1415,7 @@ def continue_after_dry_run(target: Path, config: dict, base_config: dict, settin
             dry = result or dry
             continue
         if choice != "apply":
-            warn("Unknown option.")
+            warn(tr("Unknown option."))
             continue
         stats = carry_out_dry_run(target, config, base_config, settings, index, store, dry)
         if stats is not None:
@@ -1376,15 +1424,13 @@ def continue_after_dry_run(target: Path, config: dict, base_config: dict, settin
 
 def after_dry_run_menu(dry: DryRun, real_mode: str, can_open: bool = True, can_change: bool = True) -> str:
     """Offer to carry out the dry run (asked first). Returns 'apply', 'open', 'back', 'change' or 'quit'."""
-    what = _fate(real_mode, dry.to_remove)
-    if dry.to_rename:
-        what += f", rename {dry.to_rename}"
-    menu = [("Navigate", [("b", "Back to settings")] + ([("c", "Change directory")] if can_change else [])
-             + ([] if serving() else [("q", "Quit")]))]
+    what = _plan_text(real_mode, dry.to_remove, dry.to_rename)
+    menu = [(tr("Navigate"), [("b", tr("Back to settings"))] + ([("c", tr("Change directory"))] if can_change else [])
+             + ([] if serving() else [("q", tr("Quit"))]))]
     if can_open:
-        menu.insert(0, ("Dry run", [("o", "Open its groups again (still a dry run, changes nothing)")]))
+        menu.insert(0, (tr("Dry run"), [("o", tr("Open its groups again (still a dry run, changes nothing)"))]))
     answer = ask(AfterDryRunScreen(
-        prompt="Action: ", primary=f"Carry it out: {what}", menu=menu, real_mode=real_mode))
+        prompt=tr("Action: "), primary=tr("Carry it out: {what}", what=what), menu=menu, real_mode=real_mode))
     if answer == "c" and not can_change:
         return "unknown"
     return {"": "apply", "o": "open", "b": "back", "c": "change", "q": "quit"}.get(answer, "unknown")

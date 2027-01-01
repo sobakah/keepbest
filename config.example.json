@@ -10,6 +10,7 @@
     "hash_size": 8,
     "hash_max_distance": 28,
     "color": "auto",
+    "language": "system",
     "include_videos": true,
     "similar_copies": true,
     "prefer_jxl": false,

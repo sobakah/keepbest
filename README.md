@@ -96,7 +96,9 @@ For each group you can also:
 - mark a file with **Not a duplicate**. Dry runs save these marks too.
 - open the pictures in an app made for comparing: [Image Compare](https://github.com/gimletlove/imagecompare) or [Identity](https://apps.gnome.org/Identity/).
 
-Buttons have keyboard shortcuts: the bold letter in their label.
+Buttons have keyboard shortcuts: the bold letter in their label, and the tooltip names it too.
+
+**Languages**: keepbest is in English and German and follows the system's language. The config file can [choose one](docs/CONFIGURATION.md#the-language).
 
 **Over SSH**, keepbest prints the page's address and how to forward its port.
 

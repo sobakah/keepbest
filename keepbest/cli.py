@@ -11,8 +11,9 @@ import sys
 import threading
 from pathlib import Path
 
-from . import selfupdate, ui
+from . import i18n, selfupdate, ui
 from .config import NAME, __version__, load_config
+from .i18n import tr
 from .migrate import migrate_old_locations
 
 REQUIRED_PACKAGES = {"PIL": "Pillow", "send2trash": "send2trash"}
@@ -169,12 +170,13 @@ def _desktop_entry(install: bool) -> int:
     try:
         if install:
             entry, icon, command = desktop.install()
-            ui.success(f"Added {NAME} to the app menu: {entry}")
-            ui.info(f"It starts: {' '.join(command + desktop.PAGE_ARGUMENTS)}")
-            ui.info(f"Run this again after installing {NAME} elsewhere (pipx, another checkout).")
+            ui.success(tr("Added {name} to the app menu: {path}", name=NAME, path=entry))
+            ui.info(tr("It starts: {command}", command=" ".join(command + desktop.PAGE_ARGUMENTS)))
+            ui.info(tr("Run this again after installing {name} elsewhere (pipx, another checkout).", name=NAME))
         else:
             removed = desktop.remove()
-            ui.success("Removed: " + ", ".join(str(p) for p in removed) if removed else "There was no app-menu entry.")
+            ui.success(tr("Removed: {paths}", paths=", ".join(str(p) for p in removed)) if removed else
+                       tr("There was no app-menu entry."))
     except desktop.DesktopError as exc:
         ui.error(str(exc))
         return 2
@@ -187,16 +189,18 @@ def _dbus_service(install: bool) -> int:
     try:
         if install:
             path, command, unreloaded = dbus_service.install_service_file()
-            ui.success(f"The session bus starts {NAME} for {dbus_service.BUS_NAME}: {path}")
-            ui.info(f"It starts: {' '.join(command)} --dbus")
+            ui.success(tr("The session bus starts {name} for {bus}: {path}", name=NAME, bus=dbus_service.BUS_NAME,
+                          path=path))
+            ui.info(tr("It starts: {command}", command=f"{' '.join(command)} --dbus"))
             if unreloaded:
-                ui.warn(f"Could not tell the bus to read it ({unreloaded}); it does at the next login.")
-            ui.info(f"Run this again after installing {NAME} elsewhere (pipx, another checkout).")
+                ui.warn(tr("Could not tell the bus to read it ({error}); it does at the next login.", error=unreloaded))
+            ui.info(tr("Run this again after installing {name} elsewhere (pipx, another checkout).", name=NAME))
         else:
             removed = dbus_service.remove_service_file()
-            ui.success(f"Removed: {removed}" if removed else "There was no D-Bus service file.")
+            ui.success(tr("Removed: {paths}", paths=removed) if removed else tr("There was no D-Bus service file."))
     except OSError as exc:
-        ui.error(f"Could not {'write' if install else 'remove'} the D-Bus service file: {exc}")
+        ui.error(tr("Could not write the D-Bus service file: {error}", error=exc) if install else
+                 tr("Could not remove the D-Bus service file: {error}", error=exc))
         return 2
     return 0
 
@@ -262,6 +266,10 @@ def main(argv: list[str] | None = None) -> int:
 
     moved, migration_warnings = migrate_old_locations()  # before the config is looked for
     config, warnings = load_config(args.config)
+    if not args.dbus:   # programs read its answers, in English
+        i18n.set_default(i18n.choose(config["language"], i18n.environment()))
+        if i18n.language() != i18n.SOURCE:
+            _, warnings = load_config(args.config)   # again, for warnings in that language
     warnings = migration_warnings + warnings
     if args.color:
         config["color"] = args.color
@@ -271,8 +279,8 @@ def main(argv: list[str] | None = None) -> int:
         # --auto asks nothing, borderline groups included: a config set up for the
         # page must not delete for good in a script.
         config["delete_mode"] = "trash"
-        warnings.append("delete_mode is \"permanent\" in the config file, but --auto deletes permanently "
-                        "only with --permanent: files go to the trash.")
+        warnings.append(tr("delete_mode is \"permanent\" in the config file, but --auto deletes permanently "
+                           "only with --permanent: files go to the trash."))
     config["_configured_delete_mode"] = config["delete_mode"]  # what "for real" means after a dry run
     if args.dry_run:
         config["delete_mode"] = "dry_run"
@@ -293,19 +301,19 @@ def main(argv: list[str] | None = None) -> int:
     for message in moved:
         ui.info(message)
     for message in warnings:
-        ui.warn(f"Warning: {message}")
+        ui.warn(tr("Warning: {message}", message=message))
     if args.config and not args.config.is_file():
-        ui.error(f"Config file not found: {args.config}")
+        ui.error(tr("Config file not found: {path}", path=args.config))
         return 2
 
     missing = missing_packages()
     if missing:
-        ui.error(f"Missing required packages: {', '.join(missing)}")
-        print(f"To run {NAME} without installing it, set up the packages once in the project folder:")
+        ui.error(tr("Missing required packages: {packages}", packages=", ".join(missing)))
+        print(tr("To run {name} without installing it, set up the packages once in the project folder:", name=NAME))
         print("  python3 -m venv .venv")
         print(f"  .venv/bin/pip install {' '.join(missing)}")
         print("  .venv/bin/python run.py /path/to/pictures")
-        print(f"Or install {NAME} with pipx, which takes care of this (see the README).")
+        print(tr("Or install {name} with pipx, which takes care of this (see the README).", name=NAME))
         return 2
     if args.dbus:
         from . import dbus_service
@@ -335,17 +343,18 @@ def main(argv: list[str] | None = None) -> int:
         initial = Path(args.path) if args.path else None  # from the app menu: the page asks
         return web.serve(lambda: app.run(initial, config, settings, auto=False, exclude=args.exclude, groups=groups),
                          open_browser=not args.no_browser and graphical_session(),
-                         check_updates=config["check_for_updates"], unvisited=args.unvisited_timeout)
+                         check_updates=config["check_for_updates"], unvisited=args.unvisited_timeout,
+                         language=config["language"])
     update = _UpdateCheck() if config["check_for_updates"] else None
     try:
         code = app.run(Path(args.path or "."), config, settings, auto=args.auto, exclude=args.exclude, groups=groups)
         sys.stdout.flush()
     except KeyboardInterrupt:
-        print("\n\nProgram aborted by user.")
+        print("\n\n" + tr("Program aborted by user."))
         return 130
     except BrokenPipeError:   # "keepbest --auto | head": nobody reads the rest
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())   # or Python complains at its end
-        print("The output was closed, so the run stopped there.", file=sys.stderr)
+        print(tr("The output was closed, so the run stopped there."), file=sys.stderr)
         return 1
     if update is not None:
         update.report()
@@ -377,9 +386,10 @@ def _serve_network(args, app, config: dict, settings: dict) -> int:
     initial = Path(args.path) if args.path and mode.is_inside(Path(args.path)) else None
     try:
         return web.serve_network(lambda: app.run(initial, config, settings, auto=False, exclude=args.exclude),
-                                 mode, optimizer_host=args.optimizer_host or "", trash_days=args.trash_days)
+                                 mode, optimizer_host=args.optimizer_host or "", trash_days=args.trash_days,
+                                 language=config["language"])
     except OSError as exc:
-        ui.error(f"Cannot listen at {args.listen}: {exc.strerror or exc}")
+        ui.error(tr("Cannot listen at {address}: {error}", address=args.listen, error=exc.strerror or exc))
         return 2
 
 
@@ -401,7 +411,8 @@ class _UpdateCheck:
         if self.found is not None:
             how = selfupdate.how_installed(self.found)
             print()
-            ui.info(f"{NAME} {self.found} is available (this is {__version__}). To update:")
+            ui.info(tr("{name} {version} is available (this is {current}). To update:", name=NAME,
+                       version=self.found, current=__version__))
             for line in how.command.splitlines():
                 print(f"  {line}")
 

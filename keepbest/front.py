@@ -32,9 +32,9 @@ class Front:
         """A yes/no question; *tone* "warn" or "danger" colours it."""
         raise NotImplementedError
 
-    def ask_path(self, prompt: str, start: Path | None = None) -> str:
+    def ask_path(self, prompt: str, start: Path | None = None, can_cancel: bool = False) -> str:
         """A folder path, as typed (unstripped). *start*: the current folder,
-        where the page's folder picker opens."""
+        where the page's folder picker opens; *can_cancel*: an empty answer keeps it."""
         raise NotImplementedError
 
     def progress(self, label: str, total: int):
@@ -100,8 +100,9 @@ def show(kind: str, **data) -> None:
     current().show(kind, data)
 
 
-def banner(text: str) -> None:
-    show("banner", text=text)
+def banner(text: str, step: str = "") -> None:
+    """A heading in the log. *step*: the stage it begins ("1" to "3", "optimizer"), for the page's step bar."""
+    show("banner", text=text, step=step)
 
 
 def info(text: str) -> None:
@@ -159,8 +160,8 @@ def typed_path(raw: str) -> str:
     return raw
 
 
-def ask_path(prompt: str, start: Path | None = None) -> str:
-    return current().ask_path(prompt, start)
+def ask_path(prompt: str, start: Path | None = None, can_cancel: bool = False) -> str:
+    return current().ask_path(prompt, start, can_cancel)
 
 
 def progress(label: str, total: int):

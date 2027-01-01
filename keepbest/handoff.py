@@ -22,6 +22,7 @@ from pathlib import Path
 from . import trashview
 from .core_logic import format_size
 from .front import stopping
+from .i18n import tr
 
 COMMAND = "media-optimizer"
 _child: subprocess.Popen | None = None   # the media-optimizer running now, for interrupt()
@@ -153,34 +154,35 @@ def summary(results: dict | None, freed: int = 0) -> dict | None:
     dry = bool(results.get("dry_run"))
     before, after = int(results.get("before") or 0), int(results.get("after") or 0)
     saved = before - after
-    tiles = [("Would be converted" if dry else "Converted",
+    tiles = [(tr("Would be converted") if dry else tr("Converted"),
               sum(_count(s, "dry") for s in stages) if dry else int(results.get("converted") or 0))]
     if before:
-        tiles.append(("Space saved" if saved >= 0 else "Space added", format_size(abs(saved))))
+        tiles.append((tr("Space saved") if saved >= 0 else tr("Space added"), format_size(abs(saved))))
     together = None
     if freed > 0 and saved > 0 and not dry:
-        tiles.append(("Freed together", format_size(freed + saved)))
-        together = (f"{format_size(freed)} by keepbest + {format_size(saved)} by media-optimizer: "
-                    f"{format_size(freed + saved)} less in this folder.")
-    tiles += [("Skipped", sum(_count(s, "skipped", "cached") for s in stages)),
-              ("Failed", int(results.get("failed") or 0))]
+        tiles.append((tr("Freed together"), format_size(freed + saved)))
+        together = tr("{freed} by keepbest + {saved} by media-optimizer: {total} less in this folder.",
+                      freed=format_size(freed), saved=format_size(saved), total=format_size(freed + saved))
+    tiles += [(tr("Skipped"), sum(_count(s, "skipped", "cached") for s in stages)),
+              (tr("Failed"), int(results.get("failed") or 0))]
     lines = []
     for s in stages:
         title = s.get("title") or s.get("stage")
         if s.get("state") == "earlier":
-            lines.append(f"{title}: done in the run it resumed")
+            lines.append(tr("{title}: done in the run it resumed", title=title))
         elif s.get("state") == "waiting":
-            lines.append(f"{title}: not reached")
+            lines.append(tr("{title}: not reached", title=title))
         else:
-            parts = [f"{n} {label}" for n, label in ((_count(s, "converted"), "converted"),
-                                                       (_count(s, "dry"), "would be converted"),
-                                                       (_count(s, "skipped", "cached"), "skipped"),
-                                                       (_count(s, "discarded"), "kept (result larger)"),
-                                                       (_count(s, "failed"), "failed")) if n]
+            counted = [(_count(s, "converted"), tr("converted")),
+                       (_count(s, "dry"), tr("would be converted")),
+                       (_count(s, "skipped", "cached"), tr("skipped")),
+                       (_count(s, "discarded"), tr("kept (result larger)")),
+                       (_count(s, "failed"), tr("failed"))]
+            parts = [f"{n} {label}" for n, label in counted if n]
             if s.get("before"):
                 parts.append(f"{format_size(s['before'])} → {format_size(s.get('after') or 0)}")
-            lines.append(f"{title}: {', '.join(parts) or 'nothing to do'}"
-                         + (" (stopped here)" if s.get("state") == "running" else ""))
+            lines.append(f"{title}: {', '.join(parts) or tr('nothing to do')}"
+                         + (" " + tr("(stopped here)") if s.get("state") == "running" else ""))
     return {"tiles": tiles, "stages": lines, "together": together, "dry": dry, "code": results.get("code")}
 
 

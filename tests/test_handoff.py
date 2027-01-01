@@ -95,7 +95,7 @@ def test_the_folder_choice_is_passed_on(one_copy, run_cli, optimizer):
     command = optimizer()
     result = run_cli(one_copy.path, "-r", "--exclude", "Urlaub", "--exclude", "Familie: 2024",
                      keys=["", "m", "q"])
-    assert "3 folder(s) left out" in result.stdout, result.stdout
+    assert "3 folders left out" in result.stdout, result.stdout
     assert command.folders() == 'include ["Familie: 2024", "Urlaub", "Urlaub/Strand"]'
 
 

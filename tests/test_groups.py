@@ -207,7 +207,7 @@ def test_groups_count_only_pairs_that_pass_the_pre_check(pairs, run_cli, tmp_pat
     lib = pairs
     groups = groups_file(tmp_path, [lib / "one/a.png", lib / "two/a.jpg", lib / "one/b.png", lib / "two/b small.jpg"])
     result = run_cli("--groups", groups, "--auto", "--dry-run")
-    assert "2 candidate pair(s)" in result.stdout and summary(result)["visual"] == 2
+    assert "2 candidate pairs" in result.stdout and summary(result)["visual"] == 2
 
 
 # --- review fixes ------------------------------------------------------------------
@@ -278,7 +278,7 @@ def test_exclude_on_the_command_line_is_not_remembered(library, run_cli, tmp_pat
     library.copy_of("one/a.png", "two/a.png")
     groups = groups_file(tmp_path, [library / "one/a.png", library / "one/a copy.png", library / "two/a.png"])
     result = run_cli("--groups", groups, "--exclude", "two", "--dry-run", keys=["", "q"])
-    assert "Left out: 1 folder(s)." in result.stdout and summary(result)["exact"] == 1
+    assert "1 folder left out." in result.stdout and summary(result)["exact"] == 1
     assert not (isolated / "state" / app.GROUPS_FOLDERS_FILE).exists()
     again = run_cli("--groups", groups, "--dry-run", keys=["", "q"])
     assert "Left out" not in again.stdout and asked(again, "StartScreen")[0]["inScope"] == 3

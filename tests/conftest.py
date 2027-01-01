@@ -55,7 +55,14 @@ def isolated(tmp_path, monkeypatch):
     # No session bus: --install-dbus-service must not tell the real one to reload (tests/test_dbus.py makes one).
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", f"unix:path={tmp_path / 'no-bus'}")
     monkeypatch.delenv("DBUS_STARTER_ADDRESS", raising=False)
-    return tmp_path
+    # English, whatever the system speaks; tests about a language set LANG or call i18n.use.
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", "C.UTF-8")
+    yield tmp_path
+    from keepbest import i18n
+    i18n.set_default("en")
+    i18n.use("")
 
 
 @pytest.fixture(autouse=True)

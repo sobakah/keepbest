@@ -4,6 +4,7 @@
 // its keyboard shortcuts. File names are only ever text.
 import { html, render, useState, useEffect, useRef } from '/static/vendor/preact-htm.js';
 import { Icon } from '/static/icons.js';
+import { language, tr, trn } from '/static/i18n.js';
 
 async function api(path, body) {
   const options = {};
@@ -16,7 +17,7 @@ async function api(path, body) {
   try {
     response = await fetch('/api' + path, options);
   } catch (err) {
-    throw new Error('keepbest is not responding. Is it still running?');
+    throw new Error(tr('keepbest is not responding. Is it still running?'));
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
@@ -26,13 +27,14 @@ async function api(path, body) {
 // Server mode: how long the page waits for keepbest to start again before it says it hasn't.
 const RESTART_WAIT_MS = 30000;
 
-const STEPS = [['settings', 'Settings', 'settings'], ['1', 'Identical', 'layers'], ['2', 'Remux', 'film'],
-  ['3', 'Visual', 'image'], ['summary', 'Summary', 'flag']];
-const OPTIMIZE_STEP = ['optimize', 'media-optimizer', 'tools'];  // shown once it was started from the end menu
+const STEPS = [['settings', tr('Settings'), 'settings'], ['1', tr('Identical'), 'layers'], ['2', tr('Remux'), 'film'],
+  ['3', tr('Visual'), 'image'], ['summary', tr('Summary'), 'flag']];
+const OPTIMIZE_STEP = ['optimizer', 'media-optimizer', 'tools'];  // shown once it was started from the end menu
 const STEP_ICONS = Object.fromEntries([...STEPS, OPTIMIZE_STEP].map(([id, , icon]) => [id, icon]));
-const MODES = { trash: ['Trash', 'b-keep'], dry_run: ['Dry run', 'b-plain'], permanent: ['Permanent', 'b-danger'] };
-const STATUS = { done: ['Done', 'b-ok'], skipped: ['Skipped', 'b-borderline'], ignored: ['Not duplicates', 'b-notdup'],
-  pending: ['Open', 'b-plain'], over: ['Settled', 'b-plain'] };
+const MODES = { trash: [tr('Trash'), 'b-keep'], dry_run: [tr('Dry run'), 'b-plain'], permanent: [tr('Permanent'), 'b-danger'] };
+
+const STATUS = { done: [tr('Done'), 'b-ok'], skipped: [tr('Skipped'), 'b-borderline'], ignored: [tr('Not duplicates'), 'b-notdup'],
+  pending: [tr('Still open'), 'b-plain'], over: [tr('Settled'), 'b-plain'] };
 const MARKS = { success: '✓', warn: '!', error: '✗' };
 const URL_PATTERN = /https?:\/\/[^\s)\]]*[^\s)\].,;:!?'"]/g;
 
@@ -45,14 +47,8 @@ function StepIcon({ name, size = 14 }) {
     <path d="M3 16.5h4"></path><path d="M17 7.5h4"></path><path d="M17 16.5h4"></path></svg>`;
 }
 
-// The step a banner starts: "Stage 2 · Remuxed videos" is step 2; "Next ·
-// media-optimizer" (app.OPTIMIZER_BANNER) is the program started afterwards.
-function stepOf(text) {
-  const stage = /^Stage (\d)/.exec(text);
-  if (stage) return stage[1];
-  if (/^Next · media-optimizer/.test(text)) return 'optimize';
-  return /^Summary/.test(text) ? 'summary' : null;
-}
+// A stage's banner is "Stage 2 · Remuxed videos"; the step bar has the number already.
+const stageTitle = (event) => (/^\d$/.test(event.step || '') ? event.text.replace(/^[^·]*· /, '') : event.text);
 
 // Text with its web links clickable (another keepbest's page); never markup from the text.
 function Linked({ text }) {
@@ -72,14 +68,15 @@ const Mode = ({ mode }) => {
   const [text, cls] = MODES[mode] || [String(mode).toUpperCase(), 'b-plain'];
   return html`<span class=${'badge ' + cls}>${text}</span>`;
 };
-const WHY_ASKED = { similar: 'Similar', folders: 'Different folders' };
+const WHY_ASKED = { similar: tr('Similar'), folders: tr('Different folders') };
+const BORDERLINE = tr('Borderline');
 const Verdict = ({ borderline, why }) => (borderline
-  ? html`<span class="badge b-borderline">${WHY_ASKED[why] || 'Borderline'}</span>` : html`<span class="badge b-ok">Confident</span>`);
-const Key = ({ k }) => (k === '' ? html`<kbd>Enter</kbd>` : html`<kbd>${k}</kbd>`);
+  ? html`<span class="badge b-borderline">${WHY_ASKED[why] || BORDERLINE}</span>` : html`<span class="badge b-ok">${tr('Confident')}</span>`);
+const Key = ({ k }) => html`<kbd>${k === '' ? tr('Enter') : k}</kbd>`;
 
 // Key badges are only shown for Enter and the numbers that keep another file.
 // The other keys still work: the letter a key comes from is bold in its label
-// ("Skip" for s), and every button names its key on hover.
+// ("Skip" for s) where the label has it, and every button names its key on hover.
 function Label({ text, k }) {
   const value = String(text);
   if (!k || !/^[a-z]$/.test(k)) return value;
@@ -89,16 +86,17 @@ function Label({ text, k }) {
   // One span: buttons lay out their children with gaps, a word must stay whole.
   return html`<span>${value.slice(0, at)}<b class="hotkey">${value[at]}</b>${value.slice(at + 1)}</span>`;
 }
-const keyTitle = (k) => (k === '' ? 'Key: Enter' : k ? `Key: ${k}` : undefined);
+const keyTitle = (k) => (k === undefined ? undefined : tr('Key: {key}', { key: k === '' ? tr('Enter') : k }));
 
 // Server mode (--listen): set from the state; the file manager would open on the server.
 let SERVER = null;
+const decimal = (n, places) => n.toLocaleString(language, { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false });
 const fmtBytes = (n) => {
   for (const unit of ['B', 'KB', 'MB', 'GB']) {
-    if (n < 1024) return unit === 'B' ? `${n} B` : `${n.toFixed(1)} ${unit}`;
+    if (n < 1024) return unit === 'B' ? `${n} B` : `${decimal(n, 1)} ${unit}`;
     n /= 1024;
   }
-  return `${n.toFixed(1)} TB`;
+  return `${decimal(n, 1)} TB`;
 };
 
 // The trash (server mode): on a NAS the removed copies lie in a trash folder its
@@ -116,40 +114,47 @@ function TrashView({ onClose, onError, ready }) {
   });
   const act = async (what) => {
     const ids = [...chosen];
-    if (what === 'delete' && !confirm(`Delete ${ids.length} file${ids.length === 1 ? '' : 's'} for good? They can't be brought back.`)) return;
+    if (what === 'delete' && !confirm(trn("Delete {n} file for good? It can't be brought back.",
+      "Delete {n} files for good? They can't be brought back.", ids.length))) return;
     setBusy(true);
     try {
       const r = await api(`/trash/${what}`, { ids });
       setData(r);
       setChosen(new Set());
-      setNote([`${r.count} file${r.count === 1 ? '' : 's'} ${what === 'restore' ? 'restored' : 'deleted for good'}.`, ...r.problems].join(' '));
+      setNote([what === 'restore' ? trn('{n} file restored.', '{n} files restored.', r.count)
+        : trn('{n} file deleted for good.', '{n} files deleted for good.', r.count), ...r.problems].join(' '));
     } catch (err) { onError(err.message); }
     setBusy(false);
   };
   const entries = data ? data.entries : [];
   const all = entries.length > 0 && chosen.size === entries.length;
   return html`<section class="section stack">
-    <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> Back</button></div>
-    <h1>Trash</h1>
-    <p class="muted">Files keepbest and media-optimizer moved to the trash from ${data ? data.root : 'this folder'}.
-      ${data && data.recycleBin ? 'Those in the NAS\'s recycle bin are listed too.'
-        : 'The NAS\'s own recycle bin doesn\'t hold them: restore them here, or delete them for good.'}</p>
+    <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> ${tr('Back')}</button></div>
+    <h1>${tr('Trash')}</h1>
+    <p class="muted">${data ? tr('Files keepbest and media-optimizer moved to the trash from {folder}.', { folder: data.root })
+      : tr('Files keepbest and media-optimizer moved to the trash from this folder.')} ${data && data.recycleBin
+      ? tr("Those in the NAS's recycle bin are listed too.")
+      : tr("The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good.")}</p>
     ${data && (data.days
-      ? html`<p class="note note-info"><strong>Automatic clean-up is on:</strong> keepbest deletes files for good after ${data.days === 1 ? 'a day' : `${data.days} days`} in the trash.</p>`
-      : html`<p class="note note-gray"><strong>Automatic clean-up is off:</strong> keepbest deletes nothing here by itself. The option <code>--trash-days</code> switches it on.</p>`)}
-    ${data && data.recycleBin && html`<p class="note note-gray">The NAS empties its recycle bin itself, as set there.</p>`}
-    ${!ready && html`<p class="note note-warn">The trash can be changed on the start screen, the end screen or the folder question.</p>`}
+      ? html`<p class="note note-info"><strong>${tr('Automatic clean-up is on:')}</strong> ${trn(
+        'keepbest deletes files for good after {n} day in the trash.',
+        'keepbest deletes files for good after {n} days in the trash.', data.days)}</p>`
+      : html`<p class="note note-gray"><strong>${tr('Automatic clean-up is off:')}</strong> ${tr(
+        'keepbest deletes nothing here by itself. The option {option} switches it on.',
+        { option: html`<code>--trash-days</code>` })}</p>`)}
+    ${data && data.recycleBin && html`<p class="note note-gray">${tr('The NAS empties its recycle bin itself, as set there.')}</p>`}
+    ${!ready && html`<p class="note note-warn">${tr('The trash can be changed on the start screen, the end screen or the folder question.')}</p>`}
     ${note && html`<p class="note note-info">${note}</p>`}
-    ${!data ? html`<p class="muted">Looking in the trash…</p>` : entries.length === 0 ? html`<p class="muted">The trash is empty.</p>` : html`
+    ${!data ? html`<p class="muted">${tr('Looking in the trash…')}</p>` : entries.length === 0 ? html`<p class="muted">${tr('The trash is empty.')}</p>` : html`
       <div class="row">
-        <label><input type="checkbox" checked=${all} onChange=${() => setChosen(all ? new Set() : new Set(entries.map((e) => e.id)))} /> All (${entries.length})</label>
-        <button class="btn btn-primary" disabled=${busy || !ready || !chosen.size} onClick=${() => act('restore')}><${Icon} name="undo" /> Restore</button>
-        <button class="btn btn-danger" disabled=${busy || !ready || !chosen.size} onClick=${() => act('delete')}><${Icon} name="trash" /> Delete for good</button>
+        <label><input type="checkbox" checked=${all} onChange=${() => setChosen(all ? new Set() : new Set(entries.map((e) => e.id)))} /> ${tr('All ({n})', { n: entries.length })}</label>
+        <button class="btn btn-primary" disabled=${busy || !ready || !chosen.size} onClick=${() => act('restore')}><${Icon} name="undo" /> ${tr('Restore')}</button>
+        <button class="btn btn-danger" disabled=${busy || !ready || !chosen.size} onClick=${() => act('delete')}><${Icon} name="trash" /> ${tr('Delete for good')}</button>
       </div>
       <div class="card">${entries.map((e) => html`<label class="list-row" key=${e.id}>
         <input type="checkbox" checked=${chosen.has(e.id)} onChange=${() => toggle(e.id)} />
         <span class="grow"><span class="mono">${e.path}</span><br />
-          <span class="small muted">${e.deleted.replace('T', ' ')}${e.folder ? ' · a folder' : ` · ${fmtBytes(e.size)}`}</span></span>
+          <span class="small muted">${e.deleted.replace('T', ' ')} · ${e.folder ? tr('a folder') : fmtBytes(e.size)}</span></span>
       </label>`)}</div>`}
   </section>`;
 }
@@ -169,20 +174,21 @@ function FileActions({ id, video = false, open = false, onToggle = null, noOpen 
   return html`<span class="file-actions">
     ${noOpen ? null : onToggle
       ? html`<button class="btn btn-small" aria-pressed=${open} onClick=${toggle}
-          title=${video ? (open ? 'Hide the player' : 'Play it below') : (open ? 'Hide the picture' : 'Show the picture below')}>
-          <${Icon} name=${open ? 'x' : 'image'} size=${14} /> ${open ? 'Hide' : 'Open'}</button>`
+          title=${video ? (open ? tr('Hide the player') : tr('Play it below')) : (open ? tr('Hide the picture') : tr('Show the picture below'))}>
+          <${Icon} name=${open ? 'x' : 'image'} size=${14} /> ${open ? tr('Hide') : tr('Open')}</button>`
       : html`<a class="btn btn-small" href=${`/api/file/${encodeURIComponent(id)}`} target="_blank" rel="noopener"
-          title=${video ? 'Play it in a new tab' : 'Open it in a new tab'}><${Icon} name="link" size=${14} /> Open</a>`}
-    ${!SERVER && html`<button class="btn btn-small" onClick=${reveal} title="Open its folder in the file manager"><${Icon} name="folder" size=${14} /> Show in folder</button>`}
+          title=${video ? tr('Play it in a new tab') : tr('Open it in a new tab')}><${Icon} name="link" size=${14} /> ${tr('Open')}</a>`}
+    ${!SERVER && html`<button class="btn btn-small" onClick=${reveal} title=${tr('Open its folder in the file manager')}><${Icon} name="folder" size=${14} /> ${tr('Show in folder')}</button>`}
     ${note && html`<span class="small k-error">${note}</span>`}
   </span>`;
 }
 
 // Why a file is kept: score_image's criteria in which it ranks above the others.
 const CRITERIA = {
-  part: 'fuller view',
-  resolution: 'larger resolution', lossless: 'lossless format', format: 'preferred format',
-  name: 'name without a copy number', bpp: 'less compressed (more bits per pixel)', age: 'older file',
+  /* Translators: why a file is kept, after "Kept #0:" */
+  part: tr('fuller view'),
+  resolution: tr('larger resolution'), lossless: tr('lossless format'), format: tr('preferred format'),
+  name: tr('name without a copy number'), bpp: tr('less compressed (more bits per pixel)'), age: tr('older file'),
 };
 // The table cell each criterion is shown in.
 const CRITERION_CELLS = { resolution: 'resolution', lossless: 'type', format: 'format', name: 'file', bpp: 'bpp' };
@@ -202,26 +208,28 @@ function Why({ group, keepIndex, decided }) {
   const list = reasons(group, keepIndex);
   if (!list.length) return null;
   const all = group.images.length - 1;
-  return html`<p class="why"><span class="muted">${decided ? 'Kept' : 'Recommended'} #${keepIndex} for its</span>
-    ${list.map((r, i) => html`<span key=${r.criterion}>${i ? (i === list.length - 1 ? ' and ' : ', ') : ' '}<b>${r.text}</b>${
-      r.against.length < all ? html` <span class="muted">(than ${r.against.map((n) => `#${n}`).join(', ')})</span>` : ''}</span>`)}<span class="muted">.</span></p>`;
+  return html`<p class="why"><span class="muted">${decided ? tr('Kept #{number}:', { number: keepIndex })
+    : tr('Recommended #{number}:', { number: keepIndex })}</span>
+    ${list.map((r, i) => html`<span key=${r.criterion}>${i ? ', ' : ' '}<b>${r.text}</b>${
+      r.against.length < all ? html` <span class="muted">(${tr('compared with {files}', { files: r.against.map((n) => `#${n}`).join(', ') })})</span>` : ''}</span>`)}</p>`;
 }
 
 // What a picture of a similar group shows, next to the group's #0 (crops.py's place).
 function partText({ place }) {
   if (!place) return '';
   const share = place[2] * place[3];
-  const percent = (v) => `${Math.min(99, Math.max(1, Math.round(v * 100)))}%`;
-  return share < 1 ? `shows ${percent(share)} of #0` : `shows more: #0 is ${percent(1 / share)} of it`;
+  const percent = (v) => (Math.min(99, Math.max(1, Math.round(v * 100))) / 100).toLocaleString(language, { style: 'percent' });
+  return share < 1 ? tr('shows {percent} of #0', { percent: percent(share) })
+    : tr('shows more: #0 is {percent} of it', { percent: percent(1 / share) });
 }
 
 // --- the log ----------------------------------------------------------------------
 // A picture opened in its table row; a click shows it at full size in a new tab.
 function InlinePicture({ image }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return html`<span class="small muted">No preview here. <a href=${`/api/file/${encodeURIComponent(image.file)}`}
-    target="_blank" rel="noopener">Try it in a new tab</a>.</span>`;
-  return html`<a href=${`/api/file/${encodeURIComponent(image.file)}`} target="_blank" rel="noopener" title="Full size in a new tab">
+  if (failed) return html`<span class="small muted">${tr('No preview here.')} <a href=${`/api/file/${encodeURIComponent(image.file)}`}
+    target="_blank" rel="noopener">${tr('Try it in a new tab')}</a></span>`;
+  return html`<a href=${`/api/file/${encodeURIComponent(image.file)}`} target="_blank" rel="noopener" title=${tr('Full size in a new tab')}>
     <img class="inline-picture" src=${previewSrc(image.preview, false)} alt=${image.name} onError=${() => setFailed(true)} /></a>`;
 }
 
@@ -236,6 +244,10 @@ function useOpenRows() {
   return [(i) => opened.has(i), toggle];
 }
 
+// What happens to a file (Keep, Remove), or what did.
+const BADGES = { keep: [tr('Keep'), 'b-keep'], remove: [tr('Remove'), 'b-remove'], kept: [tr('Kept'), 'b-keep'], gone: [tr('Gone'), 'b-gone'] };
+const TYPES = { lossless: tr('lossless'), lossy: tr('lossy'), unknown: tr('unknown') };
+
 function VisualTable({ group, keepIndex = 0, done = false, actions = null }) {
   // The kept file's cells that decided against another file are bold.
   const won = new Set(reasons(group, keepIndex).map((r) => CRITERION_CELLS[r.criterion]));
@@ -244,18 +256,18 @@ function VisualTable({ group, keepIndex = 0, done = false, actions = null }) {
   const inline = (i) => ({ open: isOpen(i), onToggle: group.images[i].preview ? () => toggle(i) : null });
   const actionsOf = actions || ((i, opener) => html`<${FileActions} id=${group.images[i].file} ...${opener} />`);
   return html`<div class="table-box"><table>
-    <thead><tr><th>#</th><th>Action</th><th>File</th><th>Format</th><th>Type</th><th class="num">Resolution</th>
-      <th class="num">Size</th><th class="num">BPP</th><th class="num">Diff</th><th></th></tr></thead>
+    <thead><tr><th>#</th><th>${tr('Action')}</th><th>${tr('File')}</th><th>${tr('Format')}</th><th>${tr('Type')}</th><th class="num">${tr('Resolution')}</th>
+      <th class="num">${tr('Size')}</th><th class="num">${tr('BPP')}</th><th class="num">${tr('Diff')}</th><th></th></tr></thead>
     <tbody>${group.images.map((image, i) => {
       const kept = i === keepIndex;
-      const badge = done ? (kept ? ['Kept', 'b-keep'] : ['Gone', 'b-gone']) : (kept ? ['Keep', 'b-keep'] : ['Remove', 'b-remove']);
+      const badge = (done ? (kept ? BADGES.kept : BADGES.gone) : (kept ? BADGES.keep : BADGES.remove));
       const hot = image.diff !== null && image.diff > group.borderlineAbove;
       return html`<tr class=${kept ? 'kept' : ''} key=${i}>
         <td class="mono">${i}</td><td><span class=${'badge ' + badge[1]}>${badge[0]}</span></td>
         <td class=${cell(i, 'file', 'file')}>${image.name}${image.place && html` <span class="small muted">(${partText(image)})</span>`}</td><td class=${cell(i, 'format')}>${image.format}</td>
-        <td class=${cell(i, 'type')}>${image.type}</td>
+        <td class=${cell(i, 'type')}>${TYPES[image.type]}</td>
         <td class=${cell(i, 'resolution', 'num')}>${image.width}×${image.height}</td><td class="num">${image.size}</td>
-        <td class=${cell(i, 'bpp', 'num')}>${image.bpp ?? ''}</td>
+        <td class=${cell(i, 'bpp', 'num')}>${image.bpp === null ? '' : decimal(image.bpp, 2)}</td>
         <td class=${'num' + (hot ? ' diff-hot' : '')}>${image.diff === null ? '—' : image.diff}</td>
         <td class="actions"><div class="cell-actions">${actionsOf(i, inline(i))}</div></td>
       </tr>
@@ -271,12 +283,12 @@ function ExactTable({ group, keepIndex = 0 }) {
   const [isOpen, toggle] = useOpenRows();
   const columns = remux ? 6 : 4;
   return html`<div class="table-box"><table>
-    <thead><tr><th>#</th><th>Action</th><th>File</th>${remux && html`<th class="num">Size</th><th>Streams</th>`}
+    <thead><tr><th>#</th><th>${tr('Action')}</th><th>${tr('File')}</th>${remux && html`<th class="num">${tr('Size')}</th><th>${tr('Streams')}</th>`}
       <th></th></tr></thead>
     <tbody>${group.files.map((file, i) => {
       const kept = keepIndex === null || i === keepIndex;
       return html`<tr class=${i === keepIndex ? 'kept' : ''} key=${i}>
-        <td class="mono">${i}</td><td><span class=${'badge ' + (kept ? 'b-keep' : 'b-remove')}>${kept ? 'Keep' : 'Remove'}</span></td>
+        <td class="mono">${i}</td><td><span class=${'badge ' + (kept ? BADGES.keep : BADGES.remove)[1]}>${(kept ? BADGES.keep : BADGES.remove)[0]}</span></td>
         <td class="file">${file.name}</td>
         ${remux && html`<td class="num">${file.size}</td><td class="small muted">${file.streams}</td>`}
         <td class="actions"><div class="cell-actions"><${FileActions} id=${file.file} video=${remux || file.video}
@@ -284,7 +296,7 @@ function ExactTable({ group, keepIndex = 0 }) {
       </tr>
       ${isOpen(i) && file.file && html`<tr class="picture-row" key=${'open' + i}><td></td><td colspan=${columns - 1}>${
         remux || file.video
-          ? html`<${Player} file=${file} hint="Show in folder opens it in your file manager." />`
+          ? html`<${Player} file=${file} hint=${tr('Show in folder opens it in your file manager.')} />`
           : html`<${InlinePicture} image=${{ name: file.name, preview: file.file, file: file.file }} />`}</td></tr>`}`;
     })}</tbody>
   </table></div>`;
@@ -293,18 +305,17 @@ function ExactTable({ group, keepIndex = 0 }) {
 function Summary({ event }) {
   const s = event.stats;
   const dry = event.mode === 'dry_run';
-  const verb = dry ? 'to remove' : 'removed';
-  const tiles = [['Scanned', s.scanned], [`Exact copies ${verb}`, s.exact_deleted]];
-  if (s.remux_deleted) tiles.push([`Remuxed videos ${verb}`, s.remux_deleted]);
-  tiles.push([`Identical images ${verb}`, s.similar_deleted], [dry ? 'To rename' : 'Renamed', s.renamed],
-    ['Groups skipped', s.groups_skipped]);
-  if (s.groups_ignored) tiles.push(['Not duplicates', s.groups_ignored]);
-  tiles.push(['Failed', s.failed], [dry ? 'Space that would be freed' : 'Space freed', event.sizeFreed]);
+  const tiles = [[tr('Scanned'), s.scanned], [dry ? tr('Exact copies to remove') : tr('Exact copies removed'), s.exact_deleted]];
+  if (s.remux_deleted) tiles.push([dry ? tr('Remuxed videos to remove') : tr('Remuxed videos removed'), s.remux_deleted]);
+  tiles.push([dry ? tr('Identical images to remove') : tr('Identical images removed'), s.similar_deleted],
+    [dry ? tr('To rename') : tr('Renamed'), s.renamed], [tr('Groups skipped'), s.groups_skipped]);
+  if (s.groups_ignored) tiles.push([tr('Not duplicates'), s.groups_ignored]);
+  tiles.push([tr('Failed'), s.failed], [dry ? tr('Space that would be freed') : tr('Space freed'), event.sizeFreed]);
   return html`<div class="stack-tight">
     <dl class="tiles">${tiles.map(([label, value]) => html`<div class="tile" key=${label}><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
     ${event.totalsNote && html`<p class="line k-dim">${event.totalsNote}</p>`}
-    ${dry && html`<p class="line k-dim">Nothing was deleted or renamed.</p>`}
-    ${event.logEntries > 0 && html`<p class="line k-dim">Log (${event.logEntries} entries): <span class="mono">${event.logPath}</span></p>`}
+    ${dry && html`<p class="line k-dim">${tr('Nothing was deleted or renamed.')}</p>`}
+    ${event.logEntries > 0 && html`<p class="line k-dim">${trn('Log ({n} entry):', 'Log ({n} entries):', event.logEntries)} <span class="mono">${event.logPath}</span></p>`}
     ${event.note && html`<p class="line">${event.note}</p>`}
   </div>`;
 }
@@ -315,7 +326,7 @@ function ToolResults({ results }) {
   return html`<div class="stack-tight">
     <dl class="tiles">${results.tiles.map(([label, value]) => html`<div class="tile" key=${label}><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
     ${results.stages.map((line) => html`<p class="line k-dim">${line}</p>`)}
-    ${results.dry && html`<p class="line k-dim">A preview: nothing was converted.</p>`}
+    ${results.dry && html`<p class="line k-dim">${tr('A preview: nothing was converted.')}</p>`}
     ${results.together && html`<p class="line k-success"><span class="mark">${MARKS.success}</span>${results.together}</p>`}
   </div>`;
 }
@@ -333,24 +344,24 @@ function Tool({ event }) {
   });
   const scrolled = (e) => { stick.current = e.target.scrollTop + e.target.clientHeight >= e.target.scrollHeight - 40; };
   const stop = async () => {
-    if (!confirm(`Stop ${event.name}? It stops as on Ctrl+C and can continue next time.`)) return;
+    if (!confirm(tr('Stop {program}? It stops as on Ctrl+C and can continue next time.', { program: event.name }))) return;
     setStopping(true);
     await api('/stop-tool', {}).catch(() => {});
   };
   const status = event.running
-    ? html`<span class="row small"><span class="spinner" aria-hidden="true"></span> ${event.handoff ? 'running on its own page' : 'running'}</span>`
-    : event.code === 0 ? html`<span class="small k-success">done</span>`
-      : html`<span class="small k-error">${event.code === 127 ? 'could not be started' : `exit code ${event.code}`}</span>`;
+    ? html`<span class="row small"><span class="spinner" aria-hidden="true"></span> ${event.handoff ? tr('running on its own page') : tr('running')}</span>`
+    : event.code === 0 ? html`<span class="small k-success">${tr('done')}</span>`
+      : html`<span class="small k-error">${event.code === 127 ? tr('could not be started') : tr('exit code {code}', { code: event.code })}</span>`;
   return html`<div class="tool">
     <div class="row tool-head"><b>${event.name}</b><span class="mono small muted">${event.command}</span>${status}
       ${event.running && html`<button class="btn btn-small push" disabled=${stopping} onClick=${stop}>
-        <${Icon} name="stop" size=${14} /> ${stopping ? 'Stopping…' : `Stop ${event.name}`}</button>`}</div>
+        <${Icon} name="stop" size=${14} /> ${stopping ? tr('Stopping…') : tr('Stop {program}', { program: event.name })}</button>`}</div>
     ${event.handoff && event.running && html`<p class="line">${event.url
-      ? html`It asks for its settings and shows the run on its page. <a href=${event.url}>Go to ${event.name}'s page</a>; it leads back here when done.`
-      : 'Starting its page…'}</p>`}
+      ? html`${tr('It asks for its settings and shows the run on its page, which leads back here when done.')} <a href=${event.url}>${tr("Go to {program}'s page", { program: event.name })}</a>`
+      : tr('Starting its page…')}</p>`}
     ${event.results && html`<${ToolResults} results=${event.results} />`}
     ${event.lines.length > 0 && (event.handoff || !event.running   // once done, its numbers come first
-      ? html`<details><summary class="small muted">Its output</summary><pre class="tool-body">${event.lines.join('\n')}</pre></details>`
+      ? html`<details><summary class="small muted">${tr('Its output')}</summary><pre class="tool-body">${event.lines.join('\n')}</pre></details>`
       : html`<pre class="tool-body" ref=${body} onScroll=${scrolled}>${event.lines.join('\n')}</pre>`)}
   </div>`;
 }
@@ -368,30 +379,32 @@ function Item({ event }) {
         <span class="name">${event.name}</span></p>`;
     case 'exact_heading':
       return html`<h3 class="group-head"><span class="mono">[${event.number}/${event.total}]</span>
-        <span class=${'badge ' + (event.groupKind === 'remux' ? 'b-keep' : 'b-notdup')}>${event.groupKind === 'remux' ? 'Remux' : 'Identical'}</span>
-        ${event.tracks && event.tracks !== 'same' && html`<span class="badge b-borderline">${TRACK_BADGE[event.tracks] || 'Tracks differ'}</span>`}
-        <span class="muted">${event.count} files · ${event.groupKind === 'remux' ? 'same video stream in different containers' : `${event.size} each`}</span></h3>`;
+        <span class=${'badge ' + (event.groupKind === 'remux' ? 'b-keep' : 'b-notdup')}>${event.groupKind === 'remux' ? tr('Remux') : tr('Identical')}</span>
+        ${event.tracks && event.tracks !== 'same' && html`<span class="badge b-borderline">${TRACK_BADGE[event.tracks] || TRACK_BADGE.differ}</span>`}
+        <span class="muted">${trn('{n} file', '{n} files', event.count)} · ${event.groupKind === 'remux' ? tr('same video stream in different containers')
+          : tr('{size} each', { size: event.size })}</span></h3>`;
     case 'exact_table':
       return html`<${ExactTable} group=${event.group} keepIndex=${event.keepIndex} />`;
     case 'group_line':
       return html`<h3 class="group-head"><span class="mono">[${event.position}]</span><${Verdict} borderline=${event.borderline} why=${event.why} />
-        <span class="muted">worst difference ${event.worst} of ${event.limit} allowed (0 = pixel-identical)</span></h3>`;
+        <span class="muted">${tr('worst difference {worst} of {limit} allowed (0 = pixel-identical)', { worst: event.worst, limit: event.limit })}</span></h3>`;
     case 'group_table':
       return html`<${VisualTable} group=${event.group} keepIndex=${event.keepIndex} done=${event.done} />`;
     case 'stage3_header':
-      return html`<p class="line row"><span>Limit ${event.limit} (${event.preset})</span><span class="muted">·</span>
-        <span>Confirm: ${event.confirm}</span><${Mode} mode=${event.mode} /></p>`;
+      return html`<p class="line row"><span>${tr('Limit {limit} ({preset})', { limit: event.limit, preset: event.preset })}</span><span class="muted">·</span>
+        <span>${tr('Confirm: {choice}', { choice: event.confirm })}</span><${Mode} mode=${event.mode} /></p>`;
     case 'summary':
       return html`<${Summary} event=${event} />`;
     case 'folder_header':
-      return html`<p class="line">Main folder: ${event.main_on ? 'included' : 'excluded'} · ${event.files_text}</p>`;
+      return html`<p class="line">${event.main_on ? tr('Main folder: included') : tr('Main folder: excluded')} · ${event.files_text}</p>`;
     case 'progress':
       if (!event.total) return null;
       return event.running
-        ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span><span>${event.label}…</span>
+        ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span><span>${tr('{text}…', { text: event.label })}</span>
             <span class="bar"><span style=${{ width: `${event.total ? (100 * event.done) / event.total : 100}%` }}></span></span>
             <span class="mono small">${event.done}/${event.total}</span></div>`
-        : html`<p class="line k-dim">${event.label}: ${event.done < event.total ? `${event.done} of ${event.total}` : event.total} done</p>`;
+        : html`<p class="line k-dim">${event.label}: ${event.done < event.total ? tr('{done} of {total} done', { done: event.done, total: event.total })
+          : tr('{total} done', { total: event.total })}</p>`;
     case 'status':
       return event.running ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span>${event.text}</div>` : null;
     case 'answer':
@@ -416,7 +429,7 @@ function Menu({ question, answer, sending, skip = () => false }) {
   };
   return html`<div class="row" style=${{ alignItems: 'flex-start', gap: '14px 28px' }}>
     ${question.menu.map(([title, items]) => {
-      const buttons = items.filter(([key, label]) => !skip(key) && label !== question.primary)
+      const buttons = items.filter(([key, label]) => !skip(key) && label !== question.primary)   // both in one language
         .flatMap(([key, label]) => expand(key).map((k) => [k, label]));
       if (!buttons.length) return null;
       return html`<div class="menu-group" key=${title}><span class="title">${title}</span><div class="row">
@@ -430,7 +443,7 @@ function Menu({ question, answer, sending, skip = () => false }) {
 function Primary({ question, answer, sending, danger = false }) {
   if (!question.primary) return null;
   return html`<div><button class=${'btn ' + (danger ? 'btn-danger' : 'btn-primary')} disabled=${sending}
-    onClick=${() => answer('')}><${Icon} name="check" /> ${question.primary} <kbd>Enter</kbd></button></div>`;
+    onClick=${() => answer('')}><${Icon} name="check" /> ${question.primary} <${Key} k="" /></button></div>`;
 }
 
 // A key's label in the screen's menu.
@@ -442,17 +455,18 @@ const labelOf = (q, key) => {
 // Where each file has its own Keep button: what Enter does, as a line instead of a button.
 function EnterHint({ question }) {
   if (!question.primary) return null;
-  return html`<p class="line small muted"><kbd>Enter</kbd> ${question.primary}</p>`;
+  return html`<p class="line small muted"><${Key} k="" /> ${question.primary}</p>`;
 }
 
 function SettingRow({ row, set, sending }) {
   if (row.type === 'note') return html`<p class=${'setting-note' + (row.style === 'hint' ? ' hint' : '')}>${row.text}</p>`;
   if (row.type === 'folders') {
-    const subs = row.chosen === row.total ? `all ${row.total} subfolders` : `${row.chosen} of ${row.total} subfolders`;
+    const subs = row.chosen === row.total ? trn('{n} subfolder', 'all {n} subfolders', row.total)
+      : trn('{chosen} of {n} subfolder', '{chosen} of {n} subfolders', row.total, { chosen: row.chosen });
     return html`<div class="setting"><div class="label">${row.label}</div>
-      <div class="value"><span>${row.mainOn ? 'main folder' : html`<span class="k-warn">main folder excluded</span>`} + ${subs}</span>
+      <div class="value"><span>${row.mainOn ? tr('main folder') : html`<span class="k-warn">${tr('main folder excluded')}</span>`} + ${subs}</span>
         <button class="btn btn-small" disabled=${sending} title=${keyTitle(row.key)} onClick=${() => set(row.key)}>
-          <${Icon} name="folder" size=${14} /><${Label} text="Choose folders" k=${row.key} /></button></div></div>`;
+          <${Icon} name="folder" size=${14} /><${Label} text=${tr('Choose folders')} k=${row.key} /></button></div></div>`;
   }
   const locked = row.locked !== null && row.locked !== undefined;
   return html`<div class=${'setting' + (locked ? ' locked' : '')}>
@@ -464,19 +478,21 @@ function SettingRow({ row, set, sending }) {
           disabled=${sending || locked || o.unavailable || o.current}
           onClick=${() => set(row.key, row.options.indexOf(o))}>${o.label}</button>`)}
       </div>
-      ${locked && html`<span class="small muted">Locked: ${row.locked}</span>`}
+      ${locked && html`<span class="small muted">${tr('Locked: {reason}', { reason: row.locked })}</span>`}
     </div>
   </div>`;
 }
 
 function Panel({ panel }) {
-  const kind = panel.dry ? 'Dry run' : 'Session';
+  const groups = trn('{n} group', '{n} groups', panel.groups);
+  const state = panel.finished
+    ? [tr('finished'), groups, trn('{n} file to remove', '{n} files to remove', panel.to_remove), tr('{n} to rename', { n: panel.to_rename })]
+    : [groups, tr('{n} done', { n: panel.done }), tr('{n} skipped', { n: panel.skipped }),
+      ...(panel.ignored ? [tr('{n} not duplicates', { n: panel.ignored })] : []), tr('{n} open', { n: panel.open - panel.skipped })];
   return html`<div class="note note-info">
-    <b>Saved ${kind.toLowerCase()} from ${panel.when}</b> ·
-    ${panel.finished
-      ? ` finished: ${panel.groups} group(s), ${panel.to_remove} file(s) to remove, ${panel.to_rename} to rename`
-      : ` ${panel.groups} groups: ${panel.done} done, ${panel.skipped} skipped${panel.ignored ? `, ${panel.ignored} not duplicates` : ''}, ${panel.open - panel.skipped} open`}
-    ${panel.description && html`<div class="small">Matched with: ${panel.description}.</div>`}
+    <b>${panel.dry ? tr('Saved dry run from {when}', { when: panel.when }) : tr('Saved session from {when}', { when: panel.when })}</b>
+    ${state.map((part) => ` · ${part}`)}
+    ${panel.description && html`<div class="small">${tr('Matched with: {settings}.', { settings: panel.description })}</div>`}
   </div>`;
 }
 
@@ -486,27 +502,28 @@ function StartForm({ question, answer, sending }) {
   return html`<div class="stack">
     <dl class="facts">
       ${q.groups
-        ? html`<dt>Groups</dt><dd><b>${q.groups}</b> from ${q.groupsFrom}
-            <span class="muted">· below <span class="mono" title=${q.target}>${q.targetShort}</span></span></dd>`
-        : html`<dt>Folder</dt><dd class="row"><span class="mono" title=${q.target}>${q.targetShort}</span>
+        ? html`<dt>${tr('Groups')}</dt><dd>${tr('{number} from {program}', { number: html`<b>${q.groups}</b>`, program: q.groupsFrom })}
+            <span class="muted"> · ${tr('below {folder}', { folder: html`<span class="mono" title=${q.target}>${q.targetShort}</span>` })}</span></dd>`
+        : html`<dt>${tr('Folder')}</dt><dd class="row"><span class="mono" title=${q.target}>${q.targetShort}</span>
         <button class="btn btn-small" disabled=${sending} title=${keyTitle('c')} onClick=${() => answer('c')}>
-          <${Icon} name="folder" size=${14} /><${Label} text="Change directory" k="c" /></button></dd>`}
-      <dt>Files</dt><dd><b>${q.inScope}</b> in scope <span class="muted">(${q.inScope - q.scopeVideos} images, ${q.scopeVideos} videos)</span>
-        ${q.moreInSubfolders > 0 && html` <span class="muted">· ${q.moreInSubfolders} more in subfolders</span>`}</dd>
+          <${Icon} name="folder" size=${14} /><${Label} text=${tr('Change directory')} k="c" /></button></dd>`}
+      <dt>${tr('Files')}</dt><dd>${tr('{number} in scope', { number: html`<b>${q.inScope}</b>` })} <span class="muted">(${
+        trn('{n} image', '{n} images', q.inScope - q.scopeVideos)}, ${trn('{n} video', '{n} videos', q.scopeVideos)})</span>
+        ${q.moreInSubfolders > 0 && html` <span class="muted">· ${tr('{n} more in subfolders', { n: q.moreInSubfolders })}</span>`}</dd>
     </dl>
     ${q.panel && html`<${Panel} panel=${q.panel} />`}
     <div>
-      <div class="row settings-head"><h2>Settings</h2><${Mode} mode=${q.mode} /></div>
+      <div class="row settings-head"><h2>${tr('Settings')}</h2><${Mode} mode=${q.mode} /></div>
       <div class="settings">${q.rows.map((row, i) => html`<${SettingRow} key=${i} row=${row} set=${set} sending=${sending} />`)}</div>
     </div>
     ${q.blocked && html`<p class="note note-warn">${q.blocked}</p>`}
-    ${!q.blocked && !q.primary && q.nothingToScan && html`<p class="note note-warn">Fewer than two files in scope - nothing to compare.</p>`}
+    ${!q.blocked && !q.primary && q.nothingToScan && html`<p class="note note-warn">${tr('Fewer than two files in scope - nothing to compare.')}</p>`}
     <div class="row">
       <${Primary} question=${q} answer=${answer} sending=${sending} />
       ${q.keys.includes('a') && html`<button class="btn btn-danger" disabled=${sending} title=${keyTitle('a')} onClick=${() => answer('a')}>
-        <${Icon} name="trash" /> ${labelOf(q, 'a')}…</button>`}
+        <${Icon} name="trash" /> ${tr('{text}…', { text: labelOf(q, 'a') })}</button>`}
       ${q.keys.includes('n') && html`<button class="btn" disabled=${sending} title=${keyTitle('n')} onClick=${() => answer('n')}>
-        <${Icon} name="undo" /> Start over: discard the session</button>`}
+        <${Icon} name="undo" /> ${tr('Start over: discard the session')}</button>`}
     </div>
   </div>`;
 }
@@ -533,13 +550,13 @@ function FolderTree({ question, answer, sending }) {
   };
   const toggle = (rel) => { if (opened.has(rel)) opened.delete(rel); else opened.add(rel); redraw((n) => n + 1); };
   return html`<div class="stack">
-    <p class="muted">A folder you switch off loses only its own files; you are asked whether the folders below it change too.</p>
+    <p class="muted">${tr('A folder you switch off loses only its own files; you are asked whether the folders below it change too.')}</p>
     <label class="switch-row" title=${keyTitle('m')}>
-      <span><b><${Label} text="Main folder" k="m" /></b> <span class="muted">· ${q.header.files_text}</span></span>
+      <span><b><${Label} text=${tr('Main folder')} k="m" /></b> <span class="muted">· ${q.header.files_text}</span></span>
       <input class="switch" type="checkbox" checked=${q.header.main_on} disabled=${sending} onChange=${() => answer('m')} /></label>
-    <div class="row"><span class="small muted">Subfolders</span>
-      <button class="btn btn-small" disabled=${sending} title=${keyTitle('a')} onClick=${() => answer('a')}><${Label} text="All" k="a" /></button>
-      <button class="btn btn-small" disabled=${sending} title=${keyTitle('n')} onClick=${() => answer('n')}><${Label} text="None" k="n" /></button></div>
+    <div class="row"><span class="small muted">${tr('Subfolders')}</span>
+      <button class="btn btn-small" disabled=${sending} title=${keyTitle('a')} onClick=${() => answer('a')}><${Label} text=${tr('All')} k="a" /></button>
+      <button class="btn btn-small" disabled=${sending} title=${keyTitle('n')} onClick=${() => answer('n')}><${Label} text=${tr('None')} k="n" /></button></div>
     <ul class="tree">${entries.map((e, i) => {
       if (!visible(i)) return null;
       const open = opened.has(e.rel);
@@ -547,16 +564,16 @@ function FolderTree({ question, answer, sending }) {
       return html`<li key=${e.rel} class=${e.on ? '' : 'off'}>
         <div class="tree-row" style=${{ paddingLeft: `${4 + e.depth * 26}px` }}>
           ${hasChildren[i]
-            ? html`<button class="twisty" aria-expanded=${open} aria-label=${(open ? 'Close ' : 'Open ') + e.name}
+            ? html`<button class="twisty" aria-expanded=${open} aria-label=${open ? tr('Close {name}', { name: e.name }) : tr('Open {name}', { name: e.name })}
                 onClick=${(ev) => { toggle(e.rel); ev.currentTarget.blur(); }}><${Icon} name="right" /></button>`
             : html`<span class="twisty"></span>`}
           <label><input type="checkbox" checked=${e.on} disabled=${sending} onChange=${() => answer(e.key)} />
             <span class="name">${e.name}</span>
-            ${hidden > 0 && html`<span class="small k-warn">${hidden} below off</span>`}
+            ${hidden > 0 && html`<span class="small k-warn">${tr('{n} below off', { n: hidden })}</span>`}
             <span class="amount">${e.amount}</span></label></div></li>`;
     })}</ul>
-    <p class="small"><b>Selected:</b> ${q.header.main_on ? 'main folder' : html`<span class="k-warn">main folder excluded</span>`}${
-      ` + ${q.chosen} of ${q.entries.length} subfolders · ${q.scopeText}`}</p>
+    <p class="small"><b>${tr('Selected:')}</b> ${q.header.main_on ? tr('main folder') : html`<span class="k-warn">${tr('main folder excluded')}</span>`}${' + '}${
+      trn('{chosen} of {n} subfolder', '{chosen} of {n} subfolders', q.entries.length, { chosen: q.chosen })} · ${q.scopeText}</p>
     <${Primary} question=${q} answer=${answer} sending=${sending} />
   </div>`;
 }
@@ -589,26 +606,26 @@ function FolderPicker({ question, answer, sending }) {
   const keep = () => { lastFolder = ''; answer(''); };
   return html`<div class="picker">
     <form onSubmit=${(e) => { e.preventDefault(); open(typed); }}>
-      <label class="small muted" for="folder-path" style=${{ flexBasis: '100%' }}>Folder</label>
+      <label class="small muted" for="folder-path" style=${{ flexBasis: '100%' }}>${tr('Folder')}</label>
       <input id="folder-path" type="text" value=${typed} spellcheck="false" onInput=${(e) => setTyped(e.target.value)} />
-      <button class="btn" type="submit" disabled=${sending}><${Icon} name="right" /> Go</button>
+      <button class="btn" type="submit" disabled=${sending}><${Icon} name="right" /> ${tr('Go')}</button>
     </form>
     ${error && html`<p class="line k-error"><span class="mark">✗</span>${error}</p>`}
     ${listing && html`<div class="stack-tight">
       <div class="row">
-        <button class="btn btn-small" disabled=${!listing.parent} onClick=${() => open(listing.parent)}><${Icon} name="up" size=${14} /> Up</button>
-        <button class="btn btn-small" onClick=${() => open(listing.pictures)}><${Icon} name="image" size=${14} /> Pictures</button>
-        <span class="small muted">${listing.mediaFiles} picture/video file(s) directly in this folder</span>
+        <button class="btn btn-small" disabled=${!listing.parent} onClick=${() => open(listing.parent)}><${Icon} name="up" size=${14} /> ${tr('Up')}</button>
+        <button class="btn btn-small" onClick=${() => open(listing.pictures)}><${Icon} name="image" size=${14} /> ${tr('Pictures')}</button>
+        <span class="small muted">${trn('{n} picture or video directly in this folder', '{n} pictures and videos directly in this folder', listing.mediaFiles)}</span>
       </div>
       <ul class="dirs">${listing.dirs.map((d) => html`<li key=${d.path}><button disabled=${sending} onClick=${() => open(d.path)}>
-        <span class="row"><${Icon} name="folder" /> ${d.name}</span>${d.protected && html`<span class="small">not scanned</span>`}</button></li>`)}
-        ${!listing.dirs.length && html`<li class="muted small" style=${{ padding: '9px 14px' }}>No subfolders.</li>`}</ul>
-      ${listing.truncated && html`<p class="small muted">Only the first folders are listed; type a path to go further.</p>`}
+        <span class="row"><${Icon} name="folder" /> ${d.name}</span>${d.protected && html`<span class="small">${tr('not scanned')}</span>`}</button></li>`)}
+        ${!listing.dirs.length && html`<li class="muted small" style=${{ padding: '9px 14px' }}>${tr('No subfolders.')}</li>`}</ul>
+      ${listing.truncated && html`<p class="small muted">${tr('Only the first folders are listed; type a path to go further.')}</p>`}
       <div class="row">
         <button class="btn btn-primary" disabled=${sending || listing.protected} onClick=${() => choose(listing.path)}>
-          <${Icon} name="search" /> Scan this folder</button>
-        ${listing.protected && html`<span class="small muted">The home folder, the folders above it and system folders are not scanned.</span>`}
-        ${question.prompt.includes('empty to cancel') && html`<button class="btn" disabled=${sending} onClick=${keep}>Keep the current folder</button>`}
+          <${Icon} name="search" /> ${tr('Scan this folder')}</button>
+        ${listing.protected && html`<span class="small muted">${tr('The home folder, the folders above it and system folders are not scanned.')}</span>`}
+        ${question.canCancel && html`<button class="btn" disabled=${sending} onClick=${keep}>${tr('Keep the current folder')}</button>`}
       </div>
     </div>`}
   </div>`;
@@ -661,7 +678,7 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
   return html`<div class=${'viewport' + (onPan ? ' pannable' : '')} ref=${box} style=${{ aspectRatio: aspect }}
       onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { drag.current = null; }}>
     ${!image.preview || failed
-      ? html`<span class="no-picture">${image.preview ? 'No preview: the file is gone or unreadable' : 'No preview'}</span>`
+      ? html`<span class="no-picture">${image.preview ? tr('No preview: the file is gone or unreadable') : tr('No preview')}</span>`
       : html`<div class="stage" style=${stage}>
           <img style=${image.place && { left: `${image.place[0] * 100}%`, top: `${image.place[1] * 100}%`,
             width: `${image.place[2] * 100}%`, height: `${image.place[3] * 100}%` }} src=${previewSrc(image.preview, view.z > 1.5)} alt=${label} draggable="false" onError=${() => setFailed(true)} />
@@ -671,6 +688,8 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
         </div>`}
   </div>`;
 }
+
+const KEEP_THIS = tr('Keep this file and remove the others (Key: Enter)');
 
 function GroupScreen({ question, answer, sending, covered }) {
   const q = question;
@@ -714,21 +733,21 @@ function GroupScreen({ question, answer, sending, covered }) {
     return () => removeEventListener('keydown', handler);
   }, []);
 
-  const badgeOf = (i) => (decision ? (i === keepIndex ? ['Keep', 'b-keep'] : ['Remove', 'b-remove'])
-    : g.status === 'done' ? (i === keepIndex ? ['Kept', 'b-keep'] : ['Gone', 'b-gone']) : ['Kept', 'b-keep']);
-  const diffText = (image) => (image.diff === null ? 'kept' : `diff ${image.diff}`);
+  const badgeOf = (i) => (decision ? (i === keepIndex ? BADGES.keep : BADGES.remove)
+    : g.status === 'done' && i !== keepIndex ? BADGES.gone : BADGES.kept);
+  const diffText = (image) => (image.diff === null ? tr('kept') : tr('diff {value}', { value: image.diff }));
   const hot = (image) => image.diff !== null && image.diff > g.borderlineAbove;
 
   const card = (image, i) => {
     const [text, cls] = badgeOf(i);
     return html`<article class=${'card' + (i === keepIndex ? ' keep' : '')} key=${image.name}>
       <div class="card-head"><span class="mono"><b>#${i}</b></span><span class=${'badge ' + cls}>${text}</span>
-        ${decision && i === 0 && html`<span class="small muted">recommended</span>`}
+        ${decision && i === 0 && html`<span class="small muted">${tr('recommended')}</span>`}
         <span class=${'mono small push' + (hot(image) ? ' diff-hot' : '')}>${diffText(image)}</span></div>
       <${Viewport} image=${image} view=${view} aspect=${aspect} spot=${g.spot} outline=${outline} onPan=${pan} label=${image.name} />
       <div class="card-body">
         <div class="file">${image.name}</div>
-        <div class="small muted">${image.format} · ${image.type} · ${image.width}×${image.height} · ${image.size}</div>
+        <div class="small muted">${image.format} · ${TYPES[image.type]} · ${image.width}×${image.height} · ${image.size}</div>
         ${image.place && html`<div class="small">${partText(image)}</div>`}
       </div>
       <div class="row card-actions">${choices(i)}<${FileActions} id=${image.file} noOpen=${true} /></div>
@@ -739,44 +758,46 @@ function GroupScreen({ question, answer, sending, covered }) {
   // (it offers "u") changes with another file's Keep, so it needs no Undo button.
   const changeable = !decision && q.keys.includes('u');
   const keepButton = (i) => {
-    if (changeable && i === keepIndex) return html`<button class="btn btn-primary btn-small" disabled><${Icon} name="check" size=${14} /> Kept</button>`;
+    if (changeable && i === keepIndex) return html`<button class="btn btn-primary btn-small" disabled><${Icon} name="check" size=${14} /> ${tr('Kept')}</button>`;
     return (decision || changeable) && html`<button class="btn btn-primary btn-small" disabled=${sending}
-      title=${decision && i === 0 ? 'Keep this file and remove the others (Key: Enter)'
-        : `Keep this file instead${changeable ? ': the decision changes' : ''} (Key: ${i})`}
-      onClick=${() => answer(decision && i === 0 ? '' : String(i))}><${Icon} name="check" size=${14} /> Keep${decision && i === 0 ? html` <kbd>Enter</kbd>` : ''}</button>`;
+      title=${decision && i === 0 ? KEEP_THIS
+        : changeable ? tr('Keep this file instead: the decision changes (Key: {key})', { key: i })
+          : tr('Keep this file instead (Key: {key})', { key: i })}
+      onClick=${() => answer(decision && i === 0 ? '' : String(i))}><${Icon} name="check" size=${14} /> ${tr('Keep')}${decision && i === 0 ? html` <${Key} k="" />` : ''}</button>`;
   };
   const choices = (i) => html`${keepButton(i)}${decision && i > 0 && q.keys.includes('i' + i) && html`<button
-    class="btn btn-small" disabled=${sending} title=${keyTitle('i' + i)} onClick=${() => answer('i' + i)}><${Icon} name="x" size=${14} /> Not a duplicate</button>`}`;
+    class="btn btn-small" disabled=${sending} title=${keyTitle('i' + i)} onClick=${() => answer('i' + i)}><${Icon} name="x" size=${14} /> ${tr('Not a duplicate')}</button>`}`;
   const tableActions = (i, opener) => html`${choices(i)}<${FileActions} id=${g.images[i].file} ...${opener} />`;
 
   const shown = flipShowOther ? flipOther : keepIndex;
   const [number, total] = q.position.split('/');
   return html`<div class="stack">
-    <nav class="crumbs" aria-label="Where you are">
-      ${q.keys.includes('t') && html`<button class="btn btn-small" disabled=${sending} title="Key: t"
-        onClick=${() => answer('t')}><${Icon} name="left" size=${14} /> Groups overview</button>`}
-      <b>Group ${number} of ${total}</b></nav>
+    <nav class="crumbs" aria-label=${tr('Where you are')}>
+      ${q.keys.includes('t') && html`<button class="btn btn-small" disabled=${sending} title=${keyTitle('t')}
+        onClick=${() => answer('t')}><${Icon} name="left" size=${14} /> ${tr('Groups overview')}</button>`}
+      <b>${tr('Group {number} of {total}', { number, total })}</b></nav>
     <div class="row"><${Verdict} borderline=${g.borderline} why=${g.why} />
-      <span class="muted">worst difference <b class="mono">${g.worst}</b> of ${g.limit} allowed (0 = pixel-identical)</span>
-      ${g.status === 'skipped' && decision && html`<span class="badge b-borderline">Skipped earlier</span>`}</div>
+      <span class="muted">${tr('worst difference {worst} of {limit} allowed (0 = pixel-identical)',
+        { worst: html`<b class="mono">${g.worst}</b>`, limit: g.limit })}</span>
+      ${g.status === 'skipped' && decision && html`<span class="badge b-borderline">${tr('Skipped earlier')}</span>`}</div>
 
     <${Why} group=${g} keepIndex=${keepIndex} decided=${!decision && g.status === 'done'} />
 
     <div class="toolbar">
       <label class="small switch-inline"><input class="switch" type="checkbox" checked=${pictures} onChange=${view_(togglePictures)} />
-        Show pictures</label>
-      ${pictures && html`<div class="segmented" role="group" aria-label="Layout">
-        <button aria-pressed=${layout === 'side'} class=${layout === 'side' ? 'on' : ''} onClick=${view_(() => chooseLayout('side'))}>Side by side</button>
-        <button aria-pressed=${layout === 'flip'} class=${layout === 'flip' ? 'on' : ''} onClick=${view_(() => chooseLayout('flip'))}>Flip between two</button>
+        ${tr('Show pictures')}</label>
+      ${pictures && html`<div class="segmented" role="group" aria-label=${tr('Layout')}>
+        <button aria-pressed=${layout === 'side'} class=${layout === 'side' ? 'on' : ''} onClick=${view_(() => chooseLayout('side'))}>${tr('Side by side')}</button>
+        <button aria-pressed=${layout === 'flip'} class=${layout === 'flip' ? 'on' : ''} onClick=${view_(() => chooseLayout('flip'))}>${tr('Flip between two')}</button>
       </div>
-      <div class="row" role="group" aria-label="Zoom, all pictures together">
-        <span class="small muted">Zoom</span>
+      <div class="row" role="group" aria-label=${tr('Zoom, all pictures together')}>
+        <span class="small muted">${tr('Zoom')}</span>
         ${ZOOMS.map((z) => html`<button key=${z} class=${'zoom' + (view.z === z ? ' on' : '')} aria-pressed=${view.z === z}
-          onClick=${view_(() => zoomTo(z))}>${z === 1 ? 'Fit' : `${z}×`}</button>`)}
+          onClick=${view_(() => zoomTo(z))}>${z === 1 ? tr('Fit') : `${z}×`}</button>`)}
       </div>
-      ${g.spot && html`<button class="btn btn-small" onClick=${view_(toSpot)}><${Icon} name="search" size=${14} /> Go to the most different square</button>`}
-      ${g.spot && html`<label class="small switch-inline"><input class="switch" type="checkbox" checked=${outline} onChange=${view_(toggleOutline)} /> Outline it</label>`}
-      <span class="small muted push">Drag to move · + and - zoom${layout === 'flip' ? ' · Space flips' : ''}</span>`}
+      ${g.spot && html`<button class="btn btn-small" onClick=${view_(toSpot)}><${Icon} name="search" size=${14} /> ${tr('Go to the most different square')}</button>`}
+      ${g.spot && html`<label class="small switch-inline"><input class="switch" type="checkbox" checked=${outline} onChange=${view_(toggleOutline)} /> ${tr('Outline it')}</label>`}
+      <span class="small muted push">${layout === 'flip' ? tr('Drag to move · + and - zoom · Space flips') : tr('Drag to move · + and - zoom')}</span>`}
     </div>
 
     ${!pictures ? html`<${VisualTable} group=${g} keepIndex=${keepIndex} done=${!decision && g.status === 'done'}
@@ -789,27 +810,27 @@ function GroupScreen({ question, answer, sending, covered }) {
               onPan=${pan} onToggle=${flip} label=${g.images[shown].name} />
           </div>
           <div class="flip-side stack-tight">
-            <span class="small muted">Showing</span>
+            <span class="small muted">${tr('Showing')}</span>
             <div class="row"><b class="mono">#${shown}</b><span class=${'badge ' + badgeOf(shown)[1]}>${badgeOf(shown)[0]}</span>
               <span class=${'mono small' + (hot(g.images[shown]) ? ' diff-hot' : '')}>${diffText(g.images[shown])}</span></div>
             <div class="file">${g.images[shown].name}</div>
-            <p class="small muted">Click the picture (or press Space) to switch between #${keepIndex} and the one chosen here.</p>
+            <p class="small muted">${tr('Click the picture (or press Space) to switch between #{number} and the one chosen here.', { number: keepIndex })}</p>
             <div class="row">${others.map((i) => html`<button key=${i} class=${'zoom' + (i === flipOther ? ' on' : '')}
               onClick=${view_(() => { setFlipOther(i); setFlipShowOther(true); })}>#${i}</button>`)}</div>
             <div class="row">${keepButton(shown)}</div>
           </div>
         </div>`}
 
-    ${pictures && g.spot && html`<section class="strip" aria-label="Where they differ most">
-      <div class="row"><h3>Where they differ most</h3>
-        <span class="small muted">The square with the largest difference, enlarged, from each picture</span></div>
+    ${pictures && g.spot && html`<section class="strip" aria-label=${tr('Where they differ most')}>
+      <div class="row"><h3>${tr('Where they differ most')}</h3>
+        <span class="small muted">${tr('The square with the largest difference, enlarged, from each picture')}</span></div>
       <div class="row strip-row">${g.images.map((image, i) => html`<figure key=${image.name}>
-        <${Viewport} image=${image} aspect=${aspect} spot=${g.spot} outline=${true} label=${'Detail of ' + image.name}
+        <${Viewport} image=${image} aspect=${aspect} spot=${g.spot} outline=${true} label=${tr('Detail of {name}', { name: image.name })}
           view=${clampView({ z: Math.min(16, 1 / (g.spot[2] * 5)), cx: g.spot[0] + g.spot[2] / 2, cy: g.spot[1] + g.spot[2] / 2 })} />
         <figcaption class="mono small">#${i} · ${diffText(image)}</figcaption></figure>`)}</div>
     </section>`}
 
-    ${pictures && html`<details class="details" open><summary>Details</summary>
+    ${pictures && html`<details class="details" open><summary>${tr('Details')}</summary>
       <${VisualTable} group=${g} keepIndex=${keepIndex} done=${!decision && g.status === 'done'} actions=${tableActions} /></details>`}
     ${q.note && html`<p class="line">${q.note}</p>`}
     ${decision ? html`<${EnterHint} question=${q} />` : html`<${Primary} question=${q} answer=${answer} sending=${sending} />`}
@@ -819,23 +840,23 @@ function GroupScreen({ question, answer, sending, covered }) {
 }
 
 // A video as the browser can play it; one that it can't (HEVC in MPEG-TS, ...) says so.
-function Player({ file, hint = 'The details below still show what the file holds.' }) {
+function Player({ file, hint = tr('The details below still show what the file holds.') }) {
   const [failed, setFailed] = useState(false);
   if (!file.media) return null;
   return failed
-    ? html`<div class="player no-play"><b>This browser can't play ${file.name}</b>
+    ? html`<div class="player no-play"><b>${tr("This browser can't play {name}", { name: file.name })}</b>
         <span class="small">${file.streams ? `${file.streams}. ` : ''}${hint}</span></div>`
     : html`<video class="player" key=${file.media} controls preload="metadata" src=${`/api/media/${encodeURIComponent(file.media)}`}
         onError=${() => setFailed(true)}></video>`;
 }
 
-const TRACK_BADGE = { reordered: 'Track order', differ: 'Tracks differ', playback: 'Plays differently' };
+const TRACK_BADGE = { reordered: tr('Track order'), differ: tr('Tracks differ'), playback: tr('Plays differently') };
 const TRACK_TEXT = {
-  same: 'The video and every other track are identical.',
-  covered: 'The video is identical, and #0 holds every track of the others in their order.',
-  reordered: 'The video is identical and so are the other tracks, but in another order: a player starts with another language or sound.',
-  playback: 'The video is identical, and #0 holds every track of the others, but the files play differently: the picture turned, the sound earlier or later, or another sound track to start with. The details of each file say which.',
-  differ: 'The video is identical; the files differ in their other tracks (sound, subtitles, ...).',
+  same: tr('The video and every other track are identical.'),
+  covered: tr('The video is identical, and #0 holds every track of the others in their order.'),
+  reordered: tr('The video is identical and so are the other tracks, but in another order: a player starts with another language or sound.'),
+  playback: tr('The video is identical, and #0 holds every track of the others, but the files play differently: the picture turned, the sound earlier or later, or another sound track to start with. The details of each file say which.'),
+  differ: tr('The video is identical; the files differ in their other tracks (sound, subtitles, ...).'),
 };
 
 function RemuxView({ question, answer, sending }) {
@@ -845,28 +866,27 @@ function RemuxView({ question, answer, sending }) {
   const [player, setPlayer] = useState(prefs.pictures);
   const togglePlayer = (e) => { prefs.pictures = !player; setPlayer(!player); e.currentTarget.blur(); };
   return html`<div class="stack">
-    <div class="row"><span class="mono">[${q.number}/${q.total}]</span><span class="badge b-keep">Remux</span>
+    <div class="row"><span class="mono">[${q.number}/${q.total}]</span><span class="badge b-keep">${tr('Remux')}</span>
       ${g.ask && html`<span class="badge b-borderline">${WHY_ASKED.folders}</span>`}
       ${TRACK_BADGE[g.tracks] && html`<span class="badge b-borderline">${TRACK_BADGE[g.tracks]}</span>`}
-      ${g.tracks === 'covered' && html`<span class="badge b-ok">Covering copy</span>`}</div>
+      ${g.tracks === 'covered' && html`<span class="badge b-ok">${tr('Covering copy')}</span>`}</div>
     <p class="muted">${TRACK_TEXT[g.tracks] || TRACK_TEXT.differ}</p>
-    ${g.tracks === 'differ' && html`<p class="note note-warn">No file contains all tracks of the others: removing them loses a track
-      (other sound, language or subtitles).</p>`}
-    <label class="small switch-inline"><input class="switch" type="checkbox" checked=${player} onChange=${togglePlayer} /> Show the player</label>
+    ${g.tracks === 'differ' && html`<p class="note note-warn">${tr('No file contains all tracks of the others: removing them loses a track (other sound, language or subtitles).')}</p>`}
+    <label class="small switch-inline"><input class="switch" type="checkbox" checked=${player} onChange=${togglePlayer} /> ${tr('Show the player')}</label>
     <div class=${'remux' + (player ? '' : ' no-player')}>
       ${player && html`<div class="remux-player stack-tight">
-        <div class="row" role="group" aria-label="File to play">${g.files.map((f, i) => html`<button key=${i}
+        <div class="row" role="group" aria-label=${tr('File to play')}>${g.files.map((f, i) => html`<button key=${i}
           class=${'zoom' + (i === playing ? ' on' : '')} aria-pressed=${i === playing}
           onClick=${(e) => { setPlaying(i); e.currentTarget.blur(); }}>#${i} ${f.name}</button>`)}</div>
         <${Player} key=${playing} file=${g.files[playing]} />
       </div>`}
       <div class="remux-files stack-tight">${g.files.map((f, i) => html`<article key=${i} class=${'card' + (i === 0 ? ' keep' : '')}>
-        <div class="card-head"><b class="mono">#${i}</b><span class=${'badge ' + (i === 0 ? 'b-keep' : 'b-remove')}>${i === 0 ? 'Keep' : 'Remove'}</span>
-          ${i === 0 && html`<span class="small muted">recommended</span>`}<span class="mono small push">${f.size}</span></div>
+        <div class="card-head"><b class="mono">#${i}</b><span class=${'badge ' + (i === 0 ? BADGES.keep : BADGES.remove)[1]}>${(i === 0 ? BADGES.keep : BADGES.remove)[0]}</span>
+          ${i === 0 && html`<span class="small muted">${tr('recommended')}</span>`}<span class="mono small push">${f.size}</span></div>
         <div class="card-body"><div class="file">${f.name}</div><div class="small muted">${f.streams}</div></div>
         <div class="row card-actions"><button class="btn btn-primary btn-small" disabled=${sending}
-          title=${i === 0 ? 'Keep this file and remove the others (Key: Enter)' : `Keep this file instead (Key: ${i})`}
-          onClick=${() => answer(i === 0 ? '' : String(i))}><${Icon} name="check" size=${14} /> Keep${i === 0 ? html` <kbd>Enter</kbd>` : ''}</button>
+          title=${i === 0 ? KEEP_THIS : tr('Keep this file instead (Key: {key})', { key: i })}
+          onClick=${() => answer(i === 0 ? '' : String(i))}><${Icon} name="check" size=${14} /> ${tr('Keep')}${i === 0 ? html` <${Key} k="" />` : ''}</button>
           <${FileActions} id=${f.file} video=${true} /></div>
       </article>`)}</div>
     </div>
@@ -878,7 +898,7 @@ function RemuxView({ question, answer, sending }) {
 // A small picture of a group's kept file in the overview.
 function Thumb({ id, label }) {
   const [failed, setFailed] = useState(false);
-  return !id || failed ? html`<span class="thumb no-thumb">no preview</span>`
+  return !id || failed ? html`<span class="thumb no-thumb">${tr('no preview')}</span>`
     : html`<img class="thumb" src=${`/api/preview/${encodeURIComponent(id)}?size=thumb`} alt=${label} loading="lazy"
         onError=${() => setFailed(true)} />`;
 }
@@ -892,22 +912,24 @@ function Overview({ question, answer, sending }) {
   const count = (st) => q.groups.filter((g) => g.status === st).length;
   return html`<div class="stack">
     <div class="row">
-      <span>${`${count('done')} decided · ${count('skipped')} skipped · ${count('ignored')} not duplicates · ${count('pending')} open`}</span>
+      <span>${[tr('{n} decided', { n: count('done') }), tr('{n} skipped', { n: count('skipped') }),
+        tr('{n} not duplicates', { n: count('ignored') }), tr('{n} open', { n: count('pending') })].join(' · ')}</span>
       <label class="small switch-inline push"><input class="switch" type="checkbox" checked=${pictures}
-        onChange=${(e) => { prefs.pictures = !pictures; setPictures(!pictures); e.currentTarget.blur(); }} /> Show pictures</label>
-      <div class="segmented" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Open'], ['decided', 'Decided']].map(([id, label]) =>
+        onChange=${(e) => { prefs.pictures = !pictures; setPictures(!pictures); e.currentTarget.blur(); }} /> ${tr('Show pictures')}</label>
+      <div class="segmented" role="group" aria-label=${tr('Show')}>${[['all', tr('All')], ['open', tr('Still open')], ['decided', tr('Decided')]].map(([id, label]) =>
         html`<button key=${id} class=${filter === id ? 'on' : ''} aria-pressed=${filter === id}
           onClick=${(e) => { setFilter(id); e.currentTarget.blur(); }}>${label}</button>`)}</div>
     </div>
     <ul class=${pictures ? 'grid' : 'grid list'}>${shown.map((g) => {
       const [text, cls] = STATUS[g.status] || STATUS.pending;
       return html`<li key=${g.key}><button class=${'tile-button' + (String(q.current + 1) === g.key ? ' current' : '')
-        + (open(g) ? '' : ' closed')} disabled=${sending} title="Open this group" onClick=${() => answer(g.key)}>
+        + (open(g) ? '' : ' closed')} disabled=${sending} title=${tr('Open this group')} onClick=${() => answer(g.key)}>
         ${pictures && html`<${Thumb} id=${g.preview} label=${g.keeper} />`}
         <span class="row"><b class="mono">${g.key}</b><span class=${'badge ' + cls}>${text}</span>
-          ${String(q.current + 1) === g.key && html`<span class="badge b-keep">Current</span>`}</span>
+          ${String(q.current + 1) === g.key && html`<span class="badge b-keep">${tr('Current')}</span>`}</span>
         <span class="file">${g.keeper}</span>
-        <span class=${'small ' + (g.borderline ? 'diff-hot' : 'muted')}>${g.count} images · worst ${g.worst}/${g.limit}${g.borderline ? ` · ${(WHY_ASKED[g.why] || 'Borderline').toLowerCase()}` : ''}</span>
+        <span class=${'small ' + (g.borderline ? 'diff-hot' : 'muted')}>${trn('{n} image', '{n} images', g.count)} · ${tr('worst {worst}/{limit}', { worst: g.worst, limit: g.limit })}${
+          g.borderline ? ` · ${WHY_ASKED[g.why] || BORDERLINE}` : ''}</span>
       </button><div class="tile-actions"><${FileActions} id=${g.file} /></div></li>`;
     })}</ul>
     <${Primary} question=${q} answer=${answer} sending=${sending} />
@@ -926,9 +948,9 @@ const RESTING = [...FORMS, 'EndScreen', 'AfterDryRunScreen'];
 const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
 const TITLES = {
-  StartScreen: 'Settings', FolderScreen: 'Choose folders to scan', DecisionScreen: 'Duplicate group',
-  HandledScreen: 'Duplicate group', FoundScreen: 'Duplicate groups found', OverviewScreen: 'Duplicate groups overview', RemuxScreen: 'Remuxed videos',
-  EndScreen: 'What next?', AfterDryRunScreen: 'Dry run finished',
+  StartScreen: tr('Settings'), FolderScreen: tr('Choose folders to scan'), DecisionScreen: tr('Duplicate group'),
+  HandledScreen: tr('Duplicate group'), FoundScreen: tr('Duplicate groups found'), OverviewScreen: tr('Duplicate groups overview'),
+  RemuxScreen: tr('Remuxed videos'), EndScreen: tr('What next?'), AfterDryRunScreen: tr('Dry run finished'),
 };
 
 // What Enter works by itself while it has the focus: it must not answer the question too.
@@ -981,12 +1003,12 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
   if (question.kind === 'confirm') {
     const danger = question.tone === 'danger';
     body = html`<div class="row">
-      <button class=${'btn ' + (question.default ? 'btn-primary' : '')} disabled=${sending} title="Key: y" onClick=${() => answer(true)}>
-        <${Icon} name=${danger ? 'trash' : 'check'} /><${Label} text=${danger ? 'Yes, delete' : 'Yes'} k="y" />${question.default ? html` <${Key} k="" />` : ''}</button>
-      <button class=${'btn ' + (!question.default ? 'btn-primary' : '')} disabled=${sending} title="Key: n" onClick=${() => answer(false)}>
-        <${Icon} name="x" /><${Label} text="No" k="n" />${!question.default ? html` <${Key} k="" />` : ''}</button></div>`;
+      <button class=${'btn ' + (question.default ? 'btn-primary' : '')} disabled=${sending} title=${keyTitle('y')} onClick=${() => answer(true)}>
+        <${Icon} name=${danger ? 'trash' : 'check'} /><${Label} text=${danger ? tr('Yes, delete') : tr('Yes')} k="y" />${question.default ? html` <${Key} k="" />` : ''}</button>
+      <button class=${'btn ' + (!question.default ? 'btn-primary' : '')} disabled=${sending} title=${keyTitle('n')} onClick=${() => answer(false)}>
+        <${Icon} name="x" /><${Label} text=${tr('No')} k="n" />${!question.default ? html` <${Key} k="" />` : ''}</button></div>`;
   } else if (question.kind === 'path') {
-    title = 'Choose the picture folder';
+    title = tr('Choose the picture folder');
     body = html`<${FolderPicker} ...${props} />`;
   } else {
     title = TITLES[question.screen] || question.prompt;
@@ -999,14 +1021,15 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
     if (question.screen === 'FoundScreen') {
       const { clear, borderline, files, mode } = question;
       body = html`<div class="stack">
-        <p class="row"><${Verdict} borderline=${false} /> ${clear} group${clear === 1 ? '' : 's'}:
-          ${files} file${files === 1 ? '' : 's'} removed without asking <${Mode} mode=${mode} /></p>
-        ${borderline > 0 && html`<p class="row"><${Verdict} borderline=${true} /> ${borderline} group${borderline === 1 ? '' : 's'}: you are asked about each</p>`}
+        <p class="row"><${Verdict} borderline=${false} /> ${tr('{groups}: {files} without asking', {
+          groups: trn('{n} group', '{n} groups', clear), files: trn('{n} file removed', '{n} files removed', files) })} <${Mode} mode=${mode} /></p>
+        ${borderline > 0 && html`<p class="row"><${Verdict} borderline=${true} /> ${
+          trn('{n} group: you are asked about it', '{n} groups: you are asked about each', borderline)}</p>`}
         ${body}</div>`;
     }
     if (question.screen === 'AfterDryRunScreen') {
-      body = html`<div class="stack"><p class="row">The groups found are kept, so continuing needs no rescan. Real runs use
-        the delete mode <${Mode} mode=${question.realMode} /> from your config.</p>${body}</div>`;
+      body = html`<div class="stack"><p>${tr('The groups found are kept, so continuing needs no rescan. Real runs use the delete mode {mode} from your config.',
+        { mode: html`<${Mode} mode=${question.realMode} />` })}</p>${body}</div>`;
     }
   }
   const page = question.kind === 'path' || PAGES.includes(question.screen);
@@ -1031,30 +1054,30 @@ function UpdateNotice({ update, onError }) {
   if (state === 'installing' || state === 'restarting') {
     return html`<div class="update row" role="status"><span class="spinner" aria-hidden="true"></span>
       ${state === 'installing'
-        ? `Installing keepbest ${version}; this takes a minute or two, then keepbest starts again.`
-        : `keepbest ${version} is installed and starts again…`}</div>`;
+        ? tr('Installing keepbest {version}; this takes a minute or two, then keepbest starts again.', { version })
+        : tr('keepbest {version} is installed and starts again…', { version })}</div>`;
   }
   if (state === 'installed') {
-    return html`<div class="update" role="status">keepbest ${version} is installed. Start keepbest again to use it.</div>`;
+    return html`<div class="update" role="status">${tr('keepbest {version} is installed. Start keepbest again to use it.', { version })}</div>`;
   }
   const failed = state === 'failed';
-  const where = 'Possible on the start screen, the end screen or the folder question, not during a run';
+  const where = tr('Possible on the start screen, the end screen or the folder question, not during a run');
   return html`<div class="update stack-tight" role="status">
     <div class="row">
       ${failed
-        ? html`<span class="k-error">The update to keepbest ${version} didn't work (exit code ${update.code}).</span>`
-        : html`<span><b>keepbest ${version} is available</b> <span class="muted">(this is ${update.current})</span></span>`}
+        ? html`<span class="k-error">${tr("The update to keepbest {version} didn't work (exit code {code}).", { version, code: update.code })}</span>`
+        : html`<span><b>${tr('keepbest {version} is available', { version })}</b> <span class="muted">${tr('(this is {version})', { version: update.current })}</span></span>`}
       ${update.installable && html`<button class="btn btn-small" disabled=${!update.ready || sending}
-        title=${update.ready ? 'Install it with pipx, then keepbest starts again here' : where}
-        onClick=${install}><${Icon} name="down" size=${14} /> ${failed ? 'Try again' : 'Update'}</button>`}
-      <a class="small" href=${update.notes} target="_blank" rel="noopener noreferrer">What's new <${Icon} name="link" size=${13} /></a>
-      ${!failed && html`<button class="btn btn-small" onClick=${() => setHidden(true)}>Not now</button>`}
-      ${update.installable && !update.ready && html`<span class="small muted">Update: on the start or end screen</span>`}
+        title=${update.ready ? tr('Install it with pipx, then keepbest starts again here') : where}
+        onClick=${install}><${Icon} name="down" size=${14} /> ${failed ? tr('Try again') : tr('Update')}</button>`}
+      <a class="small" href=${update.notes} target="_blank" rel="noopener noreferrer">${tr("What's new")} <${Icon} name="link" size=${13} /></a>
+      ${!failed && html`<button class="btn btn-small" onClick=${() => setHidden(true)}>${tr('Not now')}</button>`}
+      ${update.installable && !update.ready && html`<span class="small muted">${tr('Update: on the start or end screen')}</span>`}
     </div>
     ${failed && html`<pre class="update-command mono">${update.output}</pre>
-      <p class="small muted">All of pipx's output is in update.log in keepbest's state folder.</p>`}
+      <p class="small muted">${tr("All of pipx's output is in update.log in keepbest's state folder.")}</p>`}
     <details class="small" open=${failed}>
-      <summary>${update.installable ? 'The command, to run it in a terminal' : 'How to update'}</summary>
+      <summary>${update.installable ? tr('The command, to run it in a terminal') : tr('How to update')}</summary>
       <pre class="update-command mono">${update.command}</pre>
     </details>
   </div>`;
@@ -1139,7 +1162,7 @@ function App() {
             // Started again within seconds normally; after half a minute something keeps it down.
             if (!downSince) downSince = Date.now();
             if (Date.now() - downSince > RESTART_WAIT_MS) {
-              setError("keepbest hasn't started again. Its log (on a NAS, the container's) says why.");
+              setError(tr("keepbest hasn't started again. Its log (on a NAS, the container's) says why."));
             }
             await new Promise((r) => setTimeout(r, 500));
             continue;
@@ -1197,8 +1220,8 @@ function App() {
       return;
     }
     if (!confirm(server
-      ? 'Stop this run and go back to the settings? What it has done stays done, and the summary says whether the run can be resumed.'
-      : 'Stop keepbest here? What it has done stays done, and the summary says whether the run can be resumed.')) return;
+      ? tr('Stop this run and go back to the settings? What it has done stays done, and the summary says whether the run can be resumed.')
+      : tr('Stop keepbest here? What it has done stays done, and the summary says whether the run can be resumed.'))) return;
     try { await api('/quit', {}); } catch (err) { setError(err.message); }
   };
   // Links and Details give the focus back after a click, like the view buttons, so Enter goes on
@@ -1239,12 +1262,12 @@ function App() {
   for (const e of events) {
     if (!e) continue;
     if (e.kind === 'summary') {  // the terminal prints the summary under a banner of its own
-      sections.push({ title: e.mode === 'dry_run' ? 'Summary - dry run' : 'Summary', step: 'summary', items: [] });
+      sections.push({ title: e.mode === 'dry_run' ? tr('Summary - dry run') : tr('Summary'), step: 'summary', items: [] });
       step = 'summary';
     }
     if (e.kind === 'banner' || !sections.length) {
-      sections.push({ title: e.kind === 'banner' ? e.text : null, step: e.kind === 'banner' ? stepOf(e.text) : null, items: [] });
-      if (e.kind === 'banner') { step = stepOf(e.text) || step; continue; }
+      sections.push({ title: e.kind === 'banner' ? stageTitle(e) : null, step: e.step || null, items: [] });
+      if (e.kind === 'banner') { step = e.step || step; continue; }
     }
     sections[sections.length - 1].items.push(e);
   }
@@ -1253,7 +1276,7 @@ function App() {
   const covered = trashing && !!server;
   const now = isForm(shown) ? 'settings'
     : shown && shown.kind === 'path' ? null : step;
-  const steps = events.some((e) => e && e.kind === 'banner' && stepOf(e.text) === 'optimize')
+  const steps = events.some((e) => e && e.kind === 'banner' && e.step === 'optimizer')
     ? [...STEPS, OPTIMIZE_STEP] : STEPS;
   const order = steps.map(([id]) => id);
   // A form keeps its place on the page through its changes; any other question is a new one.
@@ -1264,7 +1287,7 @@ function App() {
       <div><span class="brand"><img src="/static/logo.svg" alt="" width="28" height="28" />
         <span class="brand-text"><span class="brand-name">keepbest</span>
           ${folder && html`<span class="brand-sub" title=${folder}>${folder}</span>`}</span></span></div>
-      <ol class="steps" aria-label="Workflow">
+      <ol class="steps" aria-label=${tr('Workflow')}>
         ${steps.map(([id, name, icon]) => {
           const state = id === now && finished === null ? 'now'
             : now && (order.indexOf(id) < order.indexOf(now) || (finished !== null && id === now)) ? 'done' : '';
@@ -1274,15 +1297,15 @@ function App() {
         })}
       </ol>
       <div class="topbar-end">
-        ${server && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title="What went to the trash"
-          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">Trash</span></button>`}
+        ${server && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title=${tr('What went to the trash')}
+          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">${tr('Trash')}</span></button>`}
         ${canStop && (server
-          ? html`<button class="btn" title="Stop the run and go back to the settings (key: q)" disabled=${stopping} onClick=${quit}>
-              <${Icon} name="stop" /><span class="btn-text">${stopping ? 'Stopping…' : 'Stop run'}</span></button>`
-          : html`<button class="btn" title="Quit (key: q)" disabled=${stopping} onClick=${quit}><${Icon} name="power" />
-              <span class="btn-text">${stopping ? 'Stopping…' : html`<${Label} text="Quit" k="q" />`}</span></button>`)}
-        ${server && server.logout && html`<button class="btn" title="Log out of keepbest" onClick=${logout}>
-          <${Icon} name="power" /><span class="btn-text">Log Out</span></button>`}
+          ? html`<button class="btn" title=${tr('Stop the run and go back to the settings (key: q)')} disabled=${stopping} onClick=${quit}>
+              <${Icon} name="stop" /><span class="btn-text">${stopping ? tr('Stopping…') : tr('Stop run')}</span></button>`
+          : html`<button class="btn" title=${tr('Quit (key: q)')} disabled=${stopping} onClick=${quit}><${Icon} name="power" />
+              <span class="btn-text">${stopping ? tr('Stopping…') : html`<${Label} text=${tr('Quit')} k="q" />`}</span></button>`)}
+        ${server && server.logout && html`<button class="btn" title=${tr('Log out of keepbest')} onClick=${logout}>
+          <${Icon} name="power" /><span class="btn-text">${tr('Log Out')}</span></button>`}
       </div>
     </header>
     <${UpdateNotice} update=${update} onError=${setError} /></div>
@@ -1290,7 +1313,7 @@ function App() {
       ${trashing && server && html`<${TrashView} onClose=${() => setTrashing(false)} onError=${setError} ready=${server.trash} />`}
       <div hidden=${covered}>
       ${sections.map((s, i) => html`<section class=${'section' + (i < sections.length - 1 ? ' old' : '')} key=${i}>
-        ${s.title && html`<h2><span class="dot"><${StepIcon} name=${STEP_ICONS[s.step] || 'flag'} /></span>${s.title.replace(/^Stage \d · /, '')}</h2>`}
+        ${s.title && html`<h2><span class="dot"><${StepIcon} name=${STEP_ICONS[s.step] || 'flag'} /></span>${s.title}</h2>`}
         ${s.items.map((e) => html`<${Item} key=${e.id} event=${e} />`)}
       </section>`)}
       ${under ? html`<${Question} key=${keyOf(under)} question=${under} onAnswer=${answer} stale=${true} />
@@ -1298,18 +1321,18 @@ function App() {
         : shown && html`<${Question} key=${keyOf(shown)} question=${shown} onAnswer=${answer} stale=${!question} covered=${covered} />`}
       ${finished !== null && !question && html`<section class="section status">
         <img class="status-icon" src="/static/icon.svg" alt="" />
-        <h1>${finished === 0 ? 'keepbest has finished' : finished === 130 ? 'keepbest was stopped' : `keepbest ended with exit code ${finished}`}</h1>
-        <p class="muted">${server ? 'Start again brings the page back with the settings.'
-          : finished === 0 ? 'Everything above is done.' : 'Start keepbest on the folder again to go on.'}</p>
-        <div class="row"><button class="btn btn-primary" onClick=${close}><${Icon} name=${server ? 'refresh' : 'check'} /> ${server ? 'Start again' : 'Close'}</button></div>
+        <h1>${finished === 0 ? tr('keepbest has finished') : finished === 130 ? tr('keepbest was stopped') : tr('keepbest ended with exit code {code}', { code: finished })}</h1>
+        <p class="muted">${server ? tr('Start again brings the page back with the settings.')
+          : finished === 0 ? tr('Everything above is done.') : tr('Start keepbest on the folder again to go on.')}</p>
+        <div class="row"><button class="btn btn-primary" onClick=${close}><${Icon} name=${server ? 'refresh' : 'check'} /> ${server ? tr('Start again') : tr('Close')}</button></div>
       </section>`}
       </div>
     </main>
     ${error && html`<div class="toasts"><div class="toast toast-error" role="alert"><span>${error}</span></div></div>`}
     <div class="overlay" hidden=${!closed}><div class="card status">
       <img class="status-icon" src="/static/icon.svg" alt="" />
-      <h1>keepbest has ended</h1>
-      <p class="muted">You can close this tab.</p>
+      <h1>${tr('keepbest has ended')}</h1>
+      <p class="muted">${tr('You can close this tab.')}</p>
     </div></div>
   `;
 }

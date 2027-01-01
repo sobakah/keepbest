@@ -405,7 +405,7 @@ def test_a_saved_dry_run_is_carried_out_from_the_page(library, serve, run_cli):
     assert start["panel"]["finished"] is True and start["primary"] == "Open the saved dry run (changes nothing)"
     sure = page.walk("a")[0]
     sure = page.question(sure["id"])
-    assert sure["kind"] == "confirm" and sure["default"] is False and "move 2 file(s) to the trash" in sure["prompt"]
+    assert sure["kind"] == "confirm" and sure["default"] is False and "move 2 files to the trash" in sure["prompt"]
     page.answer(sure, True)
     page.answer(page.question(sure["id"]), "q")
     assert finish(page, done) == 0
@@ -478,7 +478,7 @@ def test_every_step_of_stage_3_counts_on_the_page(library, serve):
                                "Looking for cropped copies", "Comparing cropped copies"]
     assert all(not e["running"] and e["done"] == e["total"] for e in bars.values()), bars
     analyzed = next(e["text"] for e in page.events() if e.get("text", "").startswith("Analyzed"))
-    assert f"· {bars['Comparing pixels']['total']} candidate pair(s)" in analyzed
+    assert f"· {bars['Comparing pixels']['total']} candidate pairs" in analyzed
     assert bars["Comparing pixels"]["total"] > 2   # more pairs than those in the group
     page.answer(page.question(decision["id"]), False)          # don't keep the session
     assert finish(page, result) == 0

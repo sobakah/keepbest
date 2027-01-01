@@ -1,0 +1,3309 @@
+# German translation of keepbest, worded like lyrembed's: "Sie", German quotation marks, a
+# no-break space before an ellipsis that follows a word. Probelauf (dry run), Papierkorb (trash),
+# Stufe (stage), Sitzung (session), Grenzfall (borderline), eindeutig (confident, clear),
+# Abweichung (difference), behalten (keep), durchsuchen (scan).
+msgid ""
+msgstr ""
+"Language: de\n"
+"X-Language-Name: Deutsch\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: app.py
+msgid "all"
+msgstr "alle"
+
+#: app.py
+msgid "identical copies (1+2)"
+msgstr "identische Kopien (1+2)"
+
+#: app.py
+msgid "visual only (3)"
+msgstr "nur optisch (3)"
+
+#: app.py
+msgid "stages {stages}"
+msgstr "Stufen {stages}"
+
+#: app.py
+msgid "trash"
+msgstr "Papierkorb"
+
+#: app.py
+msgid "dry run"
+msgstr "Probelauf"
+
+#: app.py
+msgid "permanent"
+msgstr "endgültig"
+
+#: app.py
+msgid "system viewer"
+msgstr "Standardprogramm"
+
+#: app.py
+msgid "excluded"
+msgstr "ausgelassen"
+
+#: app.py
+msgid "included"
+msgstr "einbezogen"
+
+#: app.py
+msgid "on"
+msgstr "ein"
+
+#: app.py
+msgid "off"
+msgstr "aus"
+
+#: app.py
+msgid "ask about them"
+msgstr "danach fragen"
+
+#: app.py
+msgid "not looked for"
+msgstr "nicht gesucht"
+
+#: app.py
+msgid "another program"
+msgstr "einem anderen Programm"
+
+#: app.py
+msgid "Could not remember the folders left out ({path}): {error}"
+msgstr "Die ausgelassenen Ordner konnten nicht gemerkt werden ({path}): {error}"
+
+#: app.py
+msgid "Counting files..."
+msgstr "Dateien werden gezählt …"
+
+#: app.py
+msgid ""
+"The home folder, the folders above it, the root folder and system folders ({path}) are not "
+"scanned, to prevent large-scale deletions by accident. Please choose a specific picture folder."
+msgstr ""
+"Der persönliche Ordner, die Ordner darüber, der Wurzelordner und Systemordner ({path}) werden "
+"nicht durchsucht, damit nicht versehentlich große Mengen gelöscht werden. Bitte wählen Sie "
+"einen bestimmten Bilderordner."
+
+#: app.py
+msgid "No supported images or videos found in '{folder}' (including subfolders)."
+msgstr ""
+"In „{folder}“ wurden keine unterstützten Bilder oder Videos gefunden (Unterordner "
+"eingeschlossen)."
+
+#: app.py
+msgid "Path does not exist: {path}"
+msgstr "Diesen Pfad gibt es nicht: {path}"
+
+#: app.py
+msgid "Path is not a directory: {path}"
+msgstr "Dieser Pfad ist kein Ordner: {path}"
+
+#: app.py
+msgid "Picture folder (empty to cancel): "
+msgstr "Bilderordner (leer lassen zum Abbrechen): "
+
+#: app.py
+msgid "Picture folder: "
+msgstr "Bilderordner: "
+
+#: app.py core_logic.py static/app.js
+msgid "{n} image"
+msgid_plural "{n} images"
+msgstr[0] "{n} Bild"
+msgstr[1] "{n} Bilder"
+
+#: app.py static/app.js
+msgid "{n} video"
+msgid_plural "{n} videos"
+msgstr[0] "{n} Video"
+msgstr[1] "{n} Videos"
+
+#: app.py
+msgid "{n} video (not scanned)"
+msgid_plural "{n} videos (not scanned)"
+msgstr[0] "{n} Video (nicht durchsucht)"
+msgstr[1] "{n} Videos (nicht durchsucht)"
+
+#: app.py
+msgid "{files} directly in it"
+msgstr "{files} direkt darin"
+
+#: app.py
+msgid "no files"
+msgstr "keine Dateien"
+
+#: app.py
+msgid "This folder has no subfolders with images or videos."
+msgstr "Dieser Ordner hat keine Unterordner mit Bildern oder Videos."
+
+#: app.py
+msgid "The main folder was switched back on, since it is the only folder."
+msgstr "Der Hauptordner wurde wieder eingeschaltet, da er der einzige Ordner ist."
+
+#: app.py
+msgid "Folders: "
+msgstr "Ordner: "
+
+#: app.py static/app.js
+msgid "Done"
+msgstr "Fertig"
+
+#: app.py
+msgid "Select"
+msgstr "Auswählen"
+
+#: app.py
+msgid "Switch a folder on/off (asks about its subfolders)"
+msgstr "Einen Ordner ein-/ausschalten (fragt nach seinen Unterordnern)"
+
+#: app.py
+msgid "Select all subfolders"
+msgstr "Alle Unterordner auswählen"
+
+#: app.py
+msgid "Select no subfolders"
+msgstr "Keine Unterordner auswählen"
+
+#: app.py
+msgid "Switch the main folder on/off"
+msgstr "Den Hauptordner ein-/ausschalten"
+
+#: app.py
+msgid "Nothing selected - no files would be scanned."
+msgstr "Nichts ausgewählt – es würden keine Dateien durchsucht."
+
+#: app.py
+msgid "No subfolder selected - only the main folder will be scanned."
+msgstr "Kein Unterordner ausgewählt – nur der Hauptordner wird durchsucht."
+
+#: app.py core_logic.py
+msgid "Unknown option."
+msgstr "Diese Auswahl gibt es hier nicht."
+
+#: app.py
+msgid "Also switch the {n} subfolder below {names}?"
+msgid_plural "Also switch the {n} subfolders below {names}?"
+msgstr[0] "Auch den {n} Unterordner unter {names} umschalten?"
+msgstr[1] "Auch die {n} Unterordner unter {names} umschalten?"
+
+#: app.py
+msgid "{n} group from {program}"
+msgid_plural "{n} groups from {program}"
+msgstr[0] "{n} Gruppe von {program}"
+msgstr[1] "{n} Gruppen von {program}"
+
+#: app.py
+msgid "{n} folder left out"
+msgid_plural "{n} folders left out"
+msgstr[0] "{n} Ordner ausgelassen"
+msgstr[1] "{n} Ordner ausgelassen"
+
+#: app.py
+msgid "this folder only"
+msgstr "nur dieser Ordner"
+
+#: app.py static/app.js
+msgid "main folder"
+msgstr "Hauptordner"
+
+#: app.py static/app.js
+msgid "main folder excluded"
+msgstr "Hauptordner ausgelassen"
+
+#: app.py
+msgid "all subfolders"
+msgstr "alle Unterordner"
+
+#: app.py static/app.js
+msgid "{chosen} of {n} subfolder"
+msgid_plural "{chosen} of {n} subfolders"
+msgstr[0] "{chosen} von {n} Unterordner"
+msgstr[1] "{chosen} von {n} Unterordnern"
+
+#: app.py
+msgid "Jan"
+msgstr "Jan."
+
+#: app.py
+msgid "Feb"
+msgstr "Feb."
+
+#: app.py
+msgid "Mar"
+msgstr "März"
+
+#: app.py
+msgid "Apr"
+msgstr "Apr."
+
+#: app.py
+msgid "May"
+msgstr "Mai"
+
+#: app.py
+msgid "Jun"
+msgstr "Juni"
+
+#: app.py
+msgid "Jul"
+msgstr "Juli"
+
+#: app.py
+msgid "Aug"
+msgstr "Aug."
+
+#: app.py
+msgid "Sep"
+msgstr "Sept."
+
+#: app.py
+msgid "Oct"
+msgstr "Okt."
+
+#: app.py
+msgid "Nov"
+msgstr "Nov."
+
+#: app.py
+msgid "Dec"
+msgstr "Dez."
+
+#: app.py
+msgid "{day} {month} {year} {time}"
+msgstr "{day}. {month} {year}, {time}"
+
+#: app.py
+msgid "earlier"
+msgstr "früher"
+
+#: app.py
+msgid "permanently delete {n} file"
+msgid_plural "permanently delete {n} files"
+msgstr[0] "{n} Datei endgültig löschen"
+msgstr[1] "{n} Dateien endgültig löschen"
+
+#: app.py
+msgid "move {n} file to the trash"
+msgid_plural "move {n} files to the trash"
+msgstr[0] "{n} Datei in den Papierkorb verschieben"
+msgstr[1] "{n} Dateien in den Papierkorb verschieben"
+
+#: app.py
+msgid "{what}, rename {n}"
+msgstr "{what}, {n} umbenennen"
+
+#: app.py
+msgid ""
+"--dry-run was given, but the saved session is a real run that would delete files. Start "
+"keepbest without --dry-run to resume it, or start over to discard it."
+msgstr ""
+"--dry-run wurde angegeben, aber die gespeicherte Sitzung ist ein echter Lauf, der Dateien "
+"löschen würde. Starten Sie keepbest ohne --dry-run, um sie fortzusetzen, oder beginnen Sie neu, "
+"um sie zu verwerfen."
+
+#: app.py
+msgid "fixed by the saved session"
+msgstr "durch die gespeicherte Sitzung festgelegt"
+
+#: app.py
+msgid "Stages"
+msgstr "Stufen"
+
+#: app.py
+msgid "Strictness"
+msgstr "Strenge"
+
+#: app.py
+msgid "limit {limit}"
+msgstr "Grenze {limit}"
+
+#: app.py
+msgid "carried out as the dry run showed"
+msgstr "wird ausgeführt, wie der Probelauf es gezeigt hat"
+
+#: app.py
+msgid "Stricter than the session's limit ({limit}) works without a new scan; looser needs one."
+msgstr ""
+"Strenger als die Grenze der Sitzung ({limit}) geht ohne neue Suche; lockerer nur mit einer "
+"neuen."
+
+#: app.py
+msgid "Confirm"
+msgstr "Nachfragen"
+
+#: app.py
+msgid "Delete mode"
+msgstr "Löschmodus"
+
+#: app.py
+msgid "--dry-run on the command line"
+msgstr "--dry-run auf der Befehlszeile"
+
+#: app.py
+msgid "a dry run resumes as a dry run"
+msgstr "ein Probelauf wird als Probelauf fortgesetzt"
+
+#: app.py
+msgid "Viewer"
+msgstr "Bildbetrachter"
+
+#: app.py
+msgid "Rename (1)"
+msgstr "„(1)“ im Namen entfernen"
+
+#: app.py
+msgid "Videos"
+msgstr "Videos"
+
+#: app.py
+msgid "Cropped copies"
+msgstr "Zugeschnittene Kopien"
+
+#: app.py static/app.js
+msgid "Subfolders"
+msgstr "Unterordner"
+
+#: app.py
+msgid "ffmpeg not found: identical video copies are found, remuxes are not."
+msgstr "ffmpeg wurde nicht gefunden: Identische Kopien von Videos werden erkannt, Remuxe nicht."
+
+#: app.py
+msgid "Cropped copies are always asked about, so with Confirm \"never\" they are not looked for."
+msgstr ""
+"Nach zugeschnittenen Kopien wird immer gefragt; mit Nachfragen „nie“ werden sie deshalb nicht "
+"gesucht."
+
+#: app.py
+msgid "numpy not found: cropped copies can't be looked for."
+msgstr "numpy wurde nicht gefunden: Zugeschnittene Kopien können nicht gesucht werden."
+
+#: app.py
+msgid ""
+"Only files in the same group are compared, every pair by its pixels: {n} group from {program}."
+msgid_plural ""
+"Only files in the same group are compared, every pair by its pixels: {n} groups from {program}."
+msgstr[0] ""
+"Nur Dateien derselben Gruppe werden verglichen, jedes Paar Pixel für Pixel: {n} Gruppe von "
+"{program}."
+msgstr[1] ""
+"Nur Dateien derselben Gruppe werden verglichen, jedes Paar Pixel für Pixel: {n} Gruppen von "
+"{program}."
+
+#: app.py
+msgid "Folders"
+msgstr "Ordner"
+
+#: app.py
+msgid "Locked settings belong to the saved session. Start over to change them all."
+msgstr ""
+"Gesperrte Einstellungen gehören zur gespeicherten Sitzung. Beginnen Sie neu, um alle zu ändern."
+
+#: app.py
+msgid ""
+"--exclude doesn't apply to this session: it keeps the folders it was scanned with. Start over "
+"to use yours."
+msgstr ""
+"--exclude gilt für diese Sitzung nicht: Sie behält die Ordner, mit denen sie gesucht hat. "
+"Beginnen Sie neu, um Ihre zu verwenden."
+
+#: app.py
+msgid "Dry runs change nothing and are not logged; their progress is saved."
+msgstr ""
+"Probeläufe ändern nichts und werden nicht protokolliert; ihr Fortschritt wird gespeichert."
+
+#: app.py
+msgid "Open the saved dry run (changes nothing)"
+msgstr "Gespeicherten Probelauf öffnen (ändert nichts)"
+
+#: app.py
+msgid "--dry-run was given: the saved dry run can be opened, not carried out."
+msgstr ""
+"--dry-run wurde angegeben: Der gespeicherte Probelauf kann geöffnet, aber nicht ausgeführt "
+"werden."
+
+#: app.py
+msgid "Opening it changes nothing; the delete mode applies when you carry it out."
+msgstr "Das Öffnen ändert nichts; der Löschmodus gilt, wenn Sie ihn ausführen."
+
+#: app.py
+msgid "Resume saved dry run ({n} open group)"
+msgid_plural "Resume saved dry run ({n} open groups)"
+msgstr[0] "Gespeicherten Probelauf fortsetzen ({n} offene Gruppe)"
+msgstr[1] "Gespeicherten Probelauf fortsetzen ({n} offene Gruppen)"
+
+#: app.py
+msgid "Resume saved session ({n} open group)"
+msgid_plural "Resume saved session ({n} open groups)"
+msgstr[0] "Gespeicherte Sitzung fortsetzen ({n} offene Gruppe)"
+msgstr[1] "Gespeicherte Sitzung fortsetzen ({n} offene Gruppen)"
+
+#: app.py
+msgid "Start scan ({n} file)"
+msgid_plural "Start scan ({n} files)"
+msgstr[0] "Suche starten ({n} Datei)"
+msgstr[1] "Suche starten ({n} Dateien)"
+
+#: app.py
+msgid "Fewer than two files of the groups are still there - nothing to compare."
+msgstr "Von den Gruppen sind weniger als zwei Dateien übrig – es gibt nichts zu vergleichen."
+
+#: app.py
+msgid "Nothing to scan here - include videos, include subfolders or change the directory."
+msgstr ""
+"Hier gibt es nichts zu durchsuchen – beziehen Sie Videos oder Unterordner ein oder wechseln Sie "
+"den Ordner."
+
+#: app.py
+msgid "Nothing to scan here - include subfolders or change the directory."
+msgstr ""
+"Hier gibt es nichts zu durchsuchen – beziehen Sie Unterordner ein oder wechseln Sie den Ordner."
+
+#: app.py
+msgid "Next choice (not greyed-out ones)"
+msgstr "Nächste Auswahl (ausgegraute nicht)"
+
+#: app.py
+msgid "Next choice for a setting"
+msgstr "Nächste Auswahl einer Einstellung"
+
+#: app.py
+msgid "Choose folders to leave out"
+msgstr "Auszulassende Ordner wählen"
+
+#: app.py
+msgid "Toggle subfolders"
+msgstr "Unterordner umschalten"
+
+#: app.py static/app.js
+msgid "Choose folders"
+msgstr "Ordner wählen"
+
+#: app.py static/app.js
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: app.py
+msgid "Start over: discard the session, unlock all settings"
+msgstr "Neu beginnen: Sitzung verwerfen, alle Einstellungen freigeben"
+
+#: app.py
+msgid "Carry it out: {what}"
+msgstr "Ausführen: {what}"
+
+#: app.py
+msgid "Session"
+msgstr "Sitzung"
+
+#: app.py core_logic.py
+msgid "Navigate"
+msgstr "Navigation"
+
+#: app.py static/app.js
+msgid "Change directory"
+msgstr "Ordner wechseln"
+
+#: app.py core_logic.py static/app.js
+msgid "Quit"
+msgstr "Beenden"
+
+#: app.py core_logic.py
+msgid "Action: "
+msgstr "Aktion: "
+
+#: app.py
+msgid "Discard the saved session for this folder?"
+msgstr "Die gespeicherte Sitzung für diesen Ordner verwerfen?"
+
+#: app.py
+msgid "Saved session discarded - all settings can be changed now; Enter starts a new scan."
+msgstr ""
+"Die gespeicherte Sitzung wurde verworfen – alle Einstellungen können jetzt geändert werden; die "
+"Eingabetaste startet eine neue Suche."
+
+#: app.py
+msgid "That setting belongs to the saved session. Start over to change all settings."
+msgstr ""
+"Diese Einstellung gehört zur gespeicherten Sitzung. Beginnen Sie neu, um alle Einstellungen zu "
+"ändern."
+
+#: app.py
+msgid "A finished dry run is carried out as it showed. Start over to change all settings."
+msgstr ""
+"Ein fertiger Probelauf wird so ausgeführt, wie er es gezeigt hat. Beginnen Sie neu, um alle "
+"Einstellungen zu ändern."
+
+#: app.py
+msgid "Only stricter than the session's limit ({limit}) is possible without a new scan."
+msgstr "Ohne neue Suche ist nur eine strengere Grenze als die der Sitzung ({limit}) möglich."
+
+#: app.py
+msgid "--dry-run was given on the command line: this run deletes nothing."
+msgstr "--dry-run wurde auf der Befehlszeile angegeben: Dieser Lauf löscht nichts."
+
+#: app.py
+msgid "A dry run resumes as a dry run. Start over to change all settings."
+msgstr ""
+"Ein Probelauf wird als Probelauf fortgesetzt. Beginnen Sie neu, um alle Einstellungen zu ändern."
+
+#: app.py
+msgid "Files will be deleted permanently, not moved to the trash."
+msgstr "Dateien werden endgültig gelöscht, nicht in den Papierkorb verschoben."
+
+#: app.py
+msgid "the first run"
+msgstr "dem ersten Lauf"
+
+#: app.py
+msgid "Totals for the whole session since {since}, including earlier runs."
+msgstr "Summen der ganzen Sitzung seit {since}, frühere Läufe eingeschlossen."
+
+#: app.py
+msgid "Opening the saved dry run for {target} - it changes nothing"
+msgstr "Der gespeicherte Probelauf für {target} wird geöffnet – er ändert nichts"
+
+#: app.py
+msgid "Resuming the saved dry run for {target}"
+msgstr "Der gespeicherte Probelauf für {target} wird fortgesetzt"
+
+#: app.py
+msgid "Resuming the saved session for {target}"
+msgstr "Die gespeicherte Sitzung für {target} wird fortgesetzt"
+
+#: app.py
+msgid "Applying the dry run for real ({mode}) - no rescan"
+msgstr "Der Probelauf wird ausgeführt ({mode}) – ohne neue Suche"
+
+#: app.py
+msgid "{images} and {videos}"
+msgstr "{images} und {videos}"
+
+#: app.py
+msgid "Comparing {files} in {groups}, below {target}"
+msgstr "{files} in {groups} werden verglichen, unter {target}"
+
+#: app.py
+msgid "Scanning {files} in {target}"
+msgstr "{files} in {target} werden durchsucht"
+
+#: app.py
+msgid "Not enough images left for a visual comparison."
+msgstr "Für einen optischen Vergleich sind nicht genug Bilder übrig."
+
+#: app.py
+msgid "Stopped by user."
+msgstr "Vom Benutzer beendet."
+
+#: app.py
+msgid "Save progress so you can continue this comparison later?"
+msgstr "Den Fortschritt speichern, damit Sie diesen Vergleich später fortsetzen können?"
+
+#: app.py
+msgid "Progress saved - choose this folder again to resume."
+msgstr "Fortschritt gespeichert – wählen Sie diesen Ordner erneut, um fortzufahren."
+
+#: app.py
+msgid "Saved progress deleted."
+msgstr "Gespeicherter Fortschritt gelöscht."
+
+#: app.py
+msgid "Progress saved - run keepbest on this folder again to resume."
+msgstr "Fortschritt gespeichert – starten Sie keepbest erneut für diesen Ordner, um fortzufahren."
+
+#: app.py
+msgid ""
+"The saved dry run is still there - carry it out again to finish; files already handled are "
+"skipped."
+msgstr ""
+"Der gespeicherte Probelauf ist noch da – führen Sie ihn erneut aus, um ihn abzuschließen; "
+"bereits erledigte Dateien werden übersprungen."
+
+#: app.py
+msgid "Stopped early, and there is nothing to resume: the next run starts over."
+msgstr "Vorzeitig beendet, und es gibt nichts fortzusetzen: Der nächste Lauf beginnt von vorn."
+
+#: app.py
+msgid ""
+"Dry run saved - to carry it out without a rescan, start keepbest on this folder again without "
+"--dry-run and carry it out from the start screen."
+msgstr ""
+"Probelauf gespeichert – um ihn ohne neue Suche auszuführen, starten Sie keepbest für diesen "
+"Ordner erneut ohne --dry-run und führen Sie ihn vom Startbildschirm aus."
+
+#: app.py
+msgid "Dry run saved - it can also be carried out later from the start screen."
+msgstr "Probelauf gespeichert – er kann auch später vom Startbildschirm ausgeführt werden."
+
+#: app.py
+msgid "Session kept - choose this folder again to review the skipped groups."
+msgstr ""
+"Sitzung behalten – wählen Sie diesen Ordner erneut, um die übersprungenen Gruppen durchzusehen."
+
+#: app.py
+msgid "--exclude {folder} is not inside {target}, ignored."
+msgstr "--exclude {folder} liegt nicht in {target} und wird ignoriert."
+
+#: app.py
+msgid "--exclude {folder}: no such folder in {target}, ignored."
+msgstr "--exclude {folder}: In {target} gibt es keinen solchen Ordner, wird ignoriert."
+
+#: app.py
+msgid "Not a directory: {target}"
+msgstr "Kein Ordner: {target}"
+
+#: app.py
+msgid "Keeping the current folder."
+msgstr "Der aktuelle Ordner wird beibehalten."
+
+#: app.py
+msgid "Switched to {target}."
+msgstr "Gewechselt zu {target}."
+
+#: app.py
+msgid "No groups from {sender} with two or more files left - nothing to compare."
+msgstr ""
+"Keine Gruppen von {sender} mit zwei oder mehr Dateien übrig – es gibt nichts zu vergleichen."
+
+#: app.py
+msgid "{n} folder left out."
+msgid_plural "{n} folders left out."
+msgstr[0] "{n} Ordner ausgelassen."
+msgstr[1] "{n} Ordner ausgelassen."
+
+#: app.py
+msgid "{n} folder left out, as last time."
+msgid_plural "{n} folders left out, as last time."
+msgstr[0] "{n} Ordner ausgelassen, wie beim letzten Mal."
+msgstr[1] "{n} Ordner ausgelassen, wie beim letzten Mal."
+
+#: app.py
+msgid "Next"
+msgstr "Weiter"
+
+#: app.py
+msgid "Optimize this folder with media-optimizer (on its page)"
+msgstr "Diesen Ordner mit media-optimizer optimieren (auf dessen Seite)"
+
+#: app.py
+msgid "Back to settings"
+msgstr "Zurück zu den Einstellungen"
+
+#: app.py
+msgid "Back to settings (scan again)"
+msgstr "Zurück zu den Einstellungen (neue Suche)"
+
+#: app.py
+msgid "Next · media-optimizer"
+msgstr "Weiter · media-optimizer"
+
+#: app.py
+msgid "Starting media-optimizer on {target}."
+msgstr "media-optimizer wird für {target} gestartet."
+
+#: app.py
+msgid "It gets the same choice: only the main folder, no subfolders."
+msgstr "Es übernimmt dieselbe Auswahl: nur den Hauptordner, keine Unterordner."
+
+#: app.py
+msgid "It gets the same folder choice: {n} folder left out."
+msgid_plural "It gets the same folder choice: {n} folders left out."
+msgstr[0] "Es übernimmt dieselbe Ordnerauswahl: {n} Ordner ausgelassen."
+msgstr[1] "Es übernimmt dieselbe Ordnerauswahl: {n} Ordner ausgelassen."
+
+#: app.py
+msgid "media-optimizer could not be started."
+msgstr "media-optimizer konnte nicht gestartet werden."
+
+#: app.py
+msgid "It is installed outside this container: install it inside it too."
+msgstr "Es ist außerhalb dieses Containers installiert: Installieren Sie es auch darin."
+
+#: app.py
+msgid "media-optimizer was closed without a run."
+msgstr "media-optimizer wurde ohne einen Lauf geschlossen."
+
+#: app.py
+msgid "Back in {name}. Scan again or change the directory."
+msgstr "Zurück in {name}. Suchen Sie erneut oder wechseln Sie den Ordner."
+
+#: app.py
+msgid "Back in {name}. Scan again, quit or change the directory."
+msgstr "Zurück in {name}. Suchen Sie erneut, beenden Sie oder wechseln Sie den Ordner."
+
+#: app.py
+msgid ""
+"Permanent mode: files are deleted for good, not moved to the trash. Identical copies, remuxes "
+"and clear matches are removed without asking; only the groups you decide on ask again."
+msgstr ""
+"Endgültiger Modus: Dateien werden unwiderruflich gelöscht, nicht in den Papierkorb verschoben. "
+"Identische Kopien, Remuxe und eindeutige Treffer werden ohne Nachfrage entfernt; nur bei "
+"Gruppen, über die Sie entscheiden, wird noch einmal gefragt."
+
+#: app.py
+msgid "Delete permanently?"
+msgstr "Endgültig löschen?"
+
+#: app.py
+msgid "Nothing started."
+msgstr "Nichts gestartet."
+
+#: app.py
+msgid "The saved session is a dry run, so it continues as a dry run."
+msgstr "Die gespeicherte Sitzung ist ein Probelauf und wird als Probelauf fortgesetzt."
+
+#: app.py
+msgid "The saved session is a real run, so it continues with: {mode}."
+msgstr "Die gespeicherte Sitzung ist ein echter Lauf und wird fortgesetzt mit: {mode}."
+
+#: app.py
+msgid "Carry out the dry run: {what}?"
+msgstr "Den Probelauf ausführen: {what}?"
+
+#: app.py
+msgid "Nothing changed - the dry run stays saved."
+msgstr "Nichts geändert – der Probelauf bleibt gespeichert."
+
+#: app.py
+msgid "Nothing changed."
+msgstr "Nichts geändert."
+
+#: app.py
+msgid "The dry run stays saved - choose this folder again to carry it out."
+msgstr "Der Probelauf bleibt gespeichert – wählen Sie diesen Ordner erneut, um ihn auszuführen."
+
+#: app.py static/app.js
+msgid "Dry run"
+msgstr "Probelauf"
+
+#: app.py
+msgid "Open its groups again (still a dry run, changes nothing)"
+msgstr "Seine Gruppen noch einmal öffnen (weiter ein Probelauf, ändert nichts)"
+
+#: cli.py
+msgid "Added {name} to the app menu: {path}"
+msgstr "{name} wurde zum App-Menü hinzugefügt: {path}"
+
+#: cli.py
+msgid "It starts: {command}"
+msgstr "Gestartet wird: {command}"
+
+#: cli.py
+msgid "Run this again after installing {name} elsewhere (pipx, another checkout)."
+msgstr ""
+"Führen Sie das erneut aus, wenn Sie {name} woanders installiert haben (pipx, ein anderer "
+"Checkout)."
+
+#: cli.py
+msgid "Removed: {paths}"
+msgstr "Entfernt: {paths}"
+
+#: cli.py
+msgid "There was no app-menu entry."
+msgstr "Es gab keinen Eintrag im App-Menü."
+
+#: cli.py
+msgid "The session bus starts {name} for {bus}: {path}"
+msgstr "Der Sitzungsbus startet {name} für {bus}: {path}"
+
+#: cli.py
+msgid "Could not tell the bus to read it ({error}); it does at the next login."
+msgstr ""
+"Der Bus konnte nicht angewiesen werden, sie zu lesen ({error}); bei der nächsten Anmeldung tut "
+"er es."
+
+#: cli.py
+msgid "There was no D-Bus service file."
+msgstr "Es gab keine D-Bus-Dienstdatei."
+
+#: cli.py
+msgid "Could not write the D-Bus service file: {error}"
+msgstr "Die D-Bus-Dienstdatei konnte nicht geschrieben werden: {error}"
+
+#: cli.py
+msgid "Could not remove the D-Bus service file: {error}"
+msgstr "Die D-Bus-Dienstdatei konnte nicht entfernt werden: {error}"
+
+#: cli.py
+msgid ""
+"delete_mode is \"permanent\" in the config file, but --auto deletes permanently only with "
+"--permanent: files go to the trash."
+msgstr ""
+"In der Konfigurationsdatei steht delete_mode auf „permanent“, aber --auto löscht nur mit "
+"--permanent endgültig: Die Dateien kommen in den Papierkorb."
+
+#: cli.py
+msgid "Warning: {message}"
+msgstr "Warnung: {message}"
+
+#: cli.py
+msgid "Config file not found: {path}"
+msgstr "Konfigurationsdatei nicht gefunden: {path}"
+
+#: cli.py
+msgid "Missing required packages: {packages}"
+msgstr "Benötigte Pakete fehlen: {packages}"
+
+#: cli.py
+msgid "To run {name} without installing it, set up the packages once in the project folder:"
+msgstr ""
+"Um {name} ohne Installation zu starten, richten Sie die Pakete einmal im Projektordner ein:"
+
+#: cli.py
+msgid "Or install {name} with pipx, which takes care of this (see the README)."
+msgstr "Oder installieren Sie {name} mit pipx, das erledigt das (siehe README)."
+
+#: cli.py web.py
+msgid "Program aborted by user."
+msgstr "Programm vom Benutzer abgebrochen."
+
+#: cli.py
+msgid "The output was closed, so the run stopped there."
+msgstr "Die Ausgabe wurde geschlossen, deshalb endete der Lauf dort."
+
+#: cli.py
+msgid "Cannot listen at {address}: {error}"
+msgstr "Unter {address} kann nicht gelauscht werden: {error}"
+
+#: cli.py
+msgid "{name} {version} is available (this is {current}). To update:"
+msgstr "{name} {version} ist verfügbar (dies ist {current}). Zum Aktualisieren:"
+
+#: config.py
+msgid "keepbest shows pictures on its page"
+msgstr "keepbest zeigt Bilder auf seiner Seite"
+
+#: config.py
+msgid "'{key}' in {file} is no longer used and is ignored."
+msgstr "„{key}“ in {file} wird nicht mehr verwendet und ignoriert."
+
+#: config.py
+msgid "Unknown key '{key}' in {file} ignored."
+msgstr "Unbekannter Schlüssel „{key}“ in {file} wird ignoriert."
+
+#: config.py
+msgid "'{key}': {value} is no longer available ({reason}), using {default}."
+msgstr "„{key}“: {value} gibt es nicht mehr ({reason}), verwendet wird {default}."
+
+#: config.py
+msgid "Invalid value {value} for '{key}', using {default}. Choices: {choices}."
+msgstr "Ungültiger Wert {value} für „{key}“, verwendet wird {default}. Möglich sind: {choices}."
+
+#: config.py
+msgid "'{key}' must be a whole number from {low} to {high}, using {default}."
+msgstr "„{key}“ muss eine ganze Zahl von {low} bis {high} sein, verwendet wird {default}."
+
+#: config.py
+msgid "'{key}' must be a number from {low} to {high}, using {default}."
+msgstr "„{key}“ muss eine Zahl von {low} bis {high} sein, verwendet wird {default}."
+
+#: config.py
+msgid "'{key}' must be true or false, using {default}."
+msgstr "„{key}“ muss true oder false sein, verwendet wird {default}."
+
+#: config.py
+msgid "'{key}' must be null, false or a path, using the default location."
+msgstr "„{key}“ muss null, false oder ein Pfad sein, verwendet wird der Standardort."
+
+#: config.py
+msgid "'{key}' must be an object, using defaults."
+msgstr "„{key}“ muss ein Objekt sein, verwendet werden die Standardwerte."
+
+#: config.py
+msgid "Unknown format '{name}' in 'format_ranks' of {file} ignored. Known: {formats}."
+msgstr ""
+"Unbekanntes Format „{name}“ in „format_ranks“ von {file} wird ignoriert. Bekannt sind: "
+"{formats}."
+
+#: config.py
+msgid "Configuration file '{path}' is invalid, using defaults: {error}"
+msgstr ""
+"Die Konfigurationsdatei „{path}“ ist ungültig, verwendet werden die Standardwerte: {error}"
+
+#: config.py
+msgid "Configuration file '{path}' is not a JSON object, using defaults."
+msgstr ""
+"Die Konfigurationsdatei „{path}“ ist kein JSON-Objekt, verwendet werden die Standardwerte."
+
+#: config.py
+msgid "'hash_max_distance' can't exceed {bits} (2 x hash_size^2), using {value}."
+msgstr ""
+"„hash_max_distance“ kann {bits} nicht überschreiten (2 x hash_size^2), verwendet wird {value}."
+
+#: config.py
+msgid "'format_ranks' values must be numbers, using the defaults."
+msgstr "Die Werte in „format_ranks“ müssen Zahlen sein, verwendet werden die Standardwerte."
+
+#: core_logic.py
+msgid "Stop and go back to settings"
+msgstr "Anhalten und zurück zu den Einstellungen"
+
+#. Translators: the decimal mark, as in 1.5
+#: core_logic.py video.py
+msgid "."
+msgstr ","
+
+#: core_logic.py
+msgid "strict"
+msgstr "streng"
+
+#: core_logic.py
+msgid "normal"
+msgstr "normal"
+
+#: core_logic.py
+msgid "loose"
+msgstr "locker"
+
+#: core_logic.py
+msgid "custom"
+msgstr "eigene"
+
+#: core_logic.py
+msgid "session"
+msgstr "Sitzung"
+
+#: core_logic.py
+msgid "borderline only"
+msgstr "nur bei Grenzfällen"
+
+#: core_logic.py
+msgid "every group"
+msgstr "bei jeder Gruppe"
+
+#: core_logic.py
+msgid "never"
+msgstr "nie"
+
+#: core_logic.py
+msgid "JPEG XL needs the optional plugin: {command}"
+msgstr "JPEG XL braucht das optionale Plugin: {command}"
+
+#: core_logic.py
+msgid ""
+"If there is no ready-made package for Python {version} yet, pip builds it, which needs a C++ "
+"compiler and cmake, which an image-based system such as Fedora Silverblue doesn't have: the "
+"README's section on these systems shows how to build it in a toolbox."
+msgstr ""
+"Gibt es für Python {version} noch kein fertiges Paket, baut pip es selbst. Dafür braucht es "
+"einen C++-Compiler und cmake, die ein abbildbasiertes System wie Fedora Silverblue nicht hat: "
+"Der README-Abschnitt zu diesen Systemen zeigt, wie man es in einer Toolbox baut."
+
+#: core_logic.py
+msgid ""
+"If there is no ready-made package for Python {version} yet, pip builds it, which needs a C++ "
+"compiler and cmake (Fedora: sudo dnf install gcc-c++ cmake)."
+msgstr ""
+"Gibt es für Python {version} noch kein fertiges Paket, baut pip es selbst. Dafür braucht es "
+"einen C++-Compiler und cmake (Fedora: sudo dnf install gcc-c++ cmake)."
+
+#: core_logic.py
+msgid "Kept file vanished, nothing deleted: {path}"
+msgstr "Die behaltene Datei ist verschwunden, nichts gelöscht: {path}"
+
+#: core_logic.py
+msgid "Kept file changed since it was compared, nothing deleted: {path}"
+msgstr "Die behaltene Datei hat sich seit dem Vergleich geändert, nichts gelöscht: {path}"
+
+#: core_logic.py static/app.js
+msgid "Kept"
+msgstr "Behalten"
+
+#: core_logic.py
+msgid "this is the kept file itself, in a folder that is there twice (mounted); left alone"
+msgstr ""
+"das ist die behaltene Datei selbst, in einem doppelt vorhandenen (eingehängten) Ordner; "
+"unangetastet gelassen"
+
+#: core_logic.py
+msgid "changed since it was compared, left alone"
+msgstr "seit dem Vergleich geändert, unangetastet gelassen"
+
+#: core_logic.py handoff.py terminal.py static/app.js
+msgid "Failed"
+msgstr "Fehler"
+
+#: core_logic.py
+msgid "Would delete"
+msgstr "Zu löschen"
+
+#: core_logic.py
+msgid "Trashed"
+msgstr "In Papierkorb"
+
+#: core_logic.py
+msgid "Deleted"
+msgstr "Gelöscht"
+
+#: core_logic.py
+msgid "(a hard link to {path}: only the extra name is removed, no space is freed)"
+msgstr ""
+"(ein harter Link auf {path}: Nur der zusätzliche Name wird entfernt, kein Speicherplatz wird "
+"frei)"
+
+#: core_logic.py
+msgid "Name taken"
+msgstr "Name belegt"
+
+#: core_logic.py
+msgid "another file would be renamed to {new}, {name} would keep its name"
+msgstr "eine andere Datei würde in {new} umbenannt, {name} behielte seinen Namen"
+
+#: core_logic.py
+msgid "{new} exists, {name} would keep its name"
+msgstr "{new} existiert, {name} behielte seinen Namen"
+
+#: core_logic.py
+msgid "Would rename"
+msgstr "Umzubenennen"
+
+#: core_logic.py
+msgid "Not renamed"
+msgstr "Nicht umbenannt"
+
+#: core_logic.py
+msgid "{name} already exists"
+msgstr "{name} existiert bereits"
+
+#: core_logic.py
+msgid "Rename failed {path}: {error}"
+msgstr "Umbenennen fehlgeschlagen {path}: {error}"
+
+#: core_logic.py terminal.py static/app.js
+msgid "Renamed"
+msgstr "Umbenannt"
+
+#: core_logic.py
+msgid "Stage 1 · Identical files"
+msgstr "Stufe 1 · Identische Dateien"
+
+#: core_logic.py
+msgid "Cannot read {path}: {error}"
+msgstr "{path} kann nicht gelesen werden: {error}"
+
+#: core_logic.py
+msgid "Hashing same-size files"
+msgstr "Gleich große Dateien einlesen"
+
+#: core_logic.py
+msgid ""
+"Identical files in different folders may be there on purpose: they are not removed here, the "
+"next stages ask."
+msgstr ""
+"Identische Dateien in verschiedenen Ordnern können Absicht sein: Sie werden hier nicht "
+"entfernt, die nächsten Stufen fragen danach."
+
+#: core_logic.py
+msgid "No exact duplicates found."
+msgstr "Keine exakten Kopien gefunden."
+
+#: core_logic.py
+msgid "delete the other {n} (dry run)"
+msgid_plural "delete the other {n} (dry run)"
+msgstr[0] "die andere löschen (Probelauf)"
+msgstr[1] "die anderen {n} löschen (Probelauf)"
+
+#: core_logic.py
+msgid "permanently delete the other {n}"
+msgid_plural "permanently delete the other {n}"
+msgstr[0] "die andere endgültig löschen"
+msgstr[1] "die anderen {n} endgültig löschen"
+
+#: core_logic.py
+msgid "move the other {n} to the trash"
+msgid_plural "move the other {n} to the trash"
+msgstr[0] "die andere in den Papierkorb verschieben"
+msgstr[1] "die anderen {n} in den Papierkorb verschieben"
+
+#: core_logic.py
+msgid "Permanently delete {n} file? This cannot be undone."
+msgid_plural "Permanently delete {n} files? This cannot be undone."
+msgstr[0] "{n} Datei endgültig löschen? Das lässt sich nicht rückgängig machen."
+msgstr[1] "{n} Dateien endgültig löschen? Das lässt sich nicht rückgängig machen."
+
+#: core_logic.py
+msgid "Remux {number}/{total} action: "
+msgstr "Remux {number}/{total}, Aktion: "
+
+#: core_logic.py
+msgid "Keep ▶ #0 {name}, {fate}"
+msgstr "▶ #0 {name} behalten, {fate}"
+
+#: core_logic.py
+msgid "Resolve"
+msgstr "Entscheiden"
+
+#: core_logic.py
+msgid "Keep that file instead"
+msgstr "Stattdessen diese Datei behalten"
+
+#: core_logic.py
+msgid "Skip, keep all files"
+msgstr "Überspringen, alle Dateien behalten"
+
+#: core_logic.py
+msgid "Skipped - all files kept."
+msgstr "Übersprungen – alle Dateien behalten."
+
+#: core_logic.py
+msgid "Nothing deleted."
+msgstr "Nichts gelöscht."
+
+#: core_logic.py
+msgid "Stage 2 · Remuxed videos"
+msgstr "Stufe 2 · Neu verpackte Videos (Remux)"
+
+#: core_logic.py
+msgid "ffmpeg/ffprobe not found - remuxed videos can't be detected (identical copies still are)."
+msgstr ""
+"ffmpeg/ffprobe wurde nicht gefunden – neu verpackte Videos werden nicht erkannt (identische "
+"Kopien schon)."
+
+#: core_logic.py
+msgid "Reading video details"
+msgstr "Videodetails lesen"
+
+#: core_logic.py
+msgid "{n} video could not be read and was left out of the remux check."
+msgid_plural "{n} videos could not be read and were left out of the remux check."
+msgstr[0] "{n} Video konnte nicht gelesen werden und wurde bei der Remux-Prüfung ausgelassen."
+msgstr[1] "{n} Videos konnten nicht gelesen werden und wurden bei der Remux-Prüfung ausgelassen."
+
+#: core_logic.py
+msgid "Hashing video streams"
+msgstr "Videospuren einlesen"
+
+#: core_logic.py
+msgid "Could not read the video stream of {path}; left out."
+msgstr "Die Videospur von {path} konnte nicht gelesen werden; ausgelassen."
+
+#: core_logic.py
+msgid "No remuxed videos found."
+msgstr "Keine neu verpackten Videos gefunden."
+
+#: core_logic.py
+msgid ""
+"Left alone: the files have the same tracks in another order (another default language or "
+"sound). Run without --auto to choose."
+msgstr ""
+"Unangetastet: Die Dateien haben dieselben Spuren in anderer Reihenfolge (andere Standardsprache "
+"oder anderer Ton). Starten Sie ohne --auto, um zu wählen."
+
+#: core_logic.py
+msgid ""
+"Left alone: the files have the same video but play differently (rotated, sound shifted, or "
+"another default sound track). Run without --auto to choose."
+msgstr ""
+"Unangetastet: Die Dateien haben dasselbe Video, werden aber anders abgespielt (gedreht, Ton "
+"verschoben oder andere Standardtonspur). Starten Sie ohne --auto, um zu wählen."
+
+#: core_logic.py
+msgid ""
+"Left alone: the files have other tracks (sound, subtitles, ...) and none contains all of them. "
+"Run without --auto to choose."
+msgstr ""
+"Unangetastet: Die Dateien haben andere Spuren (Ton, Untertitel …), und keine enthält alle. "
+"Starten Sie ohne --auto, um zu wählen."
+
+#: core_logic.py
+msgid "Finding candidates"
+msgstr "Kandidaten suchen"
+
+#: core_logic.py
+msgid "reading it ended the process (out of memory, or a damaged file)"
+msgstr "das Lesen hat den Prozess beendet (kein Speicher mehr oder eine beschädigte Datei)"
+
+#: core_logic.py
+msgid "{images}, {groups} (--no-ignore shows them again)."
+msgstr "{images}, {groups} (--no-ignore zeigt sie wieder)."
+
+#: core_logic.py
+msgid "{n} image you marked as not a duplicate was left out"
+msgid_plural "{n} images you marked as not duplicates were left out"
+msgstr[0] "{n} von Ihnen als kein Duplikat markiertes Bild wurde ausgelassen"
+msgstr[1] "{n} von Ihnen als keine Duplikate markierte Bilder wurden ausgelassen"
+
+#: core_logic.py
+msgid "{n} group remains"
+msgid_plural "{n} groups remain"
+msgstr[0] "{n} Gruppe bleibt"
+msgstr[1] "{n} Gruppen bleiben"
+
+#: core_logic.py
+msgid "Analyzing images"
+msgstr "Bilder untersuchen"
+
+#: core_logic.py
+msgid "{n} file could not be decoded and was skipped:"
+msgid_plural "{n} files could not be decoded and were skipped:"
+msgstr[0] "{n} Datei konnte nicht gelesen werden und wurde übersprungen:"
+msgstr[1] "{n} Dateien konnten nicht gelesen werden und wurden übersprungen:"
+
+#: core_logic.py
+msgid "... and {n} more"
+msgstr "… und {n} weitere"
+
+#: core_logic.py
+msgid "{n} animated image skipped (only exact duplicates are handled for those)."
+msgid_plural "{n} animated images skipped (only exact duplicates are handled for those)."
+msgstr[0] "{n} animiertes Bild übersprungen (bei ihnen zählen nur exakte Kopien)."
+msgstr[1] "{n} animierte Bilder übersprungen (bei ihnen zählen nur exakte Kopien)."
+
+#: core_logic.py
+msgid "Looking at groups"
+msgstr "Gruppen ansehen"
+
+#: core_logic.py
+msgid "Loading pictures"
+msgstr "Bilder laden"
+
+#: core_logic.py
+msgid "Comparing pixels"
+msgstr "Pixel vergleichen"
+
+#: core_logic.py
+msgid "Analyzed {n} image"
+msgid_plural "Analyzed {n} images"
+msgstr[0] "{n} Bild untersucht"
+msgstr[1] "{n} Bilder untersucht"
+
+#: core_logic.py
+msgid "{n} candidate pair"
+msgid_plural "{n} candidate pairs"
+msgstr[0] "{n} mögliches Paar"
+msgstr[1] "{n} mögliche Paare"
+
+#: core_logic.py
+msgid "{n} duplicate group"
+msgid_plural "{n} duplicate groups"
+msgstr[0] "{n} Duplikatgruppe"
+msgstr[1] "{n} Duplikatgruppen"
+
+#: core_logic.py
+msgid "Looking for cropped copies"
+msgstr "Zugeschnittene Kopien suchen"
+
+#: core_logic.py
+msgid "Comparing cropped copies"
+msgstr "Zugeschnittene Kopien vergleichen"
+
+#: core_logic.py
+msgid "Nothing was removed - the group stays open."
+msgstr "Nichts wurde entfernt – die Gruppe bleibt offen."
+
+#: core_logic.py
+msgid "holds several pictures, only ever kept"
+msgstr "enthält mehrere Bilder, wird nur behalten"
+
+#: core_logic.py
+msgid "no match"
+msgstr "keine Übereinstimmung"
+
+#: core_logic.py
+msgid "differs by {score} > {limit}"
+msgstr "weicht um {score} ab > {limit}"
+
+#: core_logic.py
+msgid "Keep ▶ #0 {name} as {new}, {fate}"
+msgstr "▶ #0 {name} als {new} behalten, {fate}"
+
+#: core_logic.py
+msgid "Keep that image instead"
+msgstr "Stattdessen dieses Bild behalten"
+
+#: core_logic.py
+msgid "Not duplicates of #0 - don't show them together again"
+msgstr "Keine Duplikate von #0 – nicht mehr zusammen zeigen"
+
+#: core_logic.py
+msgid "Only that image is not a duplicate"
+msgstr "Nur dieses Bild ist kein Duplikat"
+
+#: core_logic.py
+msgid "Only #0 is different: compare the others with each other"
+msgstr "Nur #0 ist anders: die anderen miteinander vergleichen"
+
+#: core_logic.py
+msgid "Remove \"(1)\" from kept name: on"
+msgstr "„(1)“ aus dem Namen entfernen: ein"
+
+#: core_logic.py
+msgid "Remove \"(1)\" from kept name: off"
+msgstr "„(1)“ aus dem Namen entfernen: aus"
+
+#: core_logic.py
+msgid "Compare"
+msgstr "Vergleichen"
+
+#: core_logic.py
+msgid "Open images in viewer"
+msgstr "Bilder im Bildbetrachter öffnen"
+
+#: core_logic.py
+msgid "Group {position} action: "
+msgstr "Gruppe {position}, Aktion: "
+
+#: core_logic.py
+msgid "Previous open group"
+msgstr "Vorherige offene Gruppe"
+
+#: core_logic.py static/app.js
+msgid "Groups overview"
+msgstr "Gruppenübersicht"
+
+#: core_logic.py
+msgid "Marked as not duplicates of #0 - they won't be shown together again."
+msgstr "Als keine Duplikate von #0 markiert – sie werden nicht mehr zusammen gezeigt."
+
+#: core_logic.py
+msgid "Marked #0 {path} as not a duplicate of the others."
+msgstr "#0 {path} wurde als kein Duplikat der anderen markiert."
+
+#: core_logic.py
+msgid "Comparing the other images with each other..."
+msgstr "Die anderen Bilder werden miteinander verglichen …"
+
+#: core_logic.py
+msgid "The other images are not close enough to each other - nothing left to decide here."
+msgstr ""
+"Die anderen Bilder sind einander nicht ähnlich genug – hier gibt es nichts mehr zu entscheiden."
+
+#: core_logic.py
+msgid "Kept, not a duplicate of the new #0: {path} ({shown})"
+msgstr "Behalten, kein Duplikat der neuen #0: {path} ({shown})"
+
+#: core_logic.py
+msgid "Choose an image from 1 to {last}."
+msgstr "Wählen Sie ein Bild von 1 bis {last}."
+
+#: core_logic.py
+msgid "Marked #{number} {path} as not a duplicate."
+msgstr "#{number} {path} wurde als kein Duplikat markiert."
+
+#: core_logic.py
+msgid "Opened {n} image with {app}."
+msgid_plural "Opened {n} images with {app}."
+msgstr[0] "{n} Bild geöffnet mit: {app}."
+msgstr[1] "{n} Bilder geöffnet mit: {app}."
+
+#: core_logic.py
+msgid "Comparing the other images with #{chosen}..."
+msgstr "Die anderen Bilder werden mit #{chosen} verglichen …"
+
+#: core_logic.py
+msgid ""
+"No other image is close enough to #{chosen} (limit {limit}) - nothing would be removed. Keep "
+"another image or skip the group."
+msgstr ""
+"Kein anderes Bild ist #{chosen} ähnlich genug (Grenze {limit}) – nichts würde entfernt. "
+"Behalten Sie ein anderes Bild oder überspringen Sie die Gruppe."
+
+#: core_logic.py
+msgid "Kept, not a duplicate of #{chosen}: {path} ({shown})"
+msgstr "Behalten, kein Duplikat von #{chosen}: {path} ({shown})"
+
+#: core_logic.py
+msgid ""
+"Marked as not duplicates - all files were kept. Delete .keepbest_ignore.json in the scanned "
+"folder to be asked about such pairs again."
+msgstr ""
+"Als keine Duplikate markiert – alle Dateien wurden behalten. Löschen Sie .keepbest_ignore.json "
+"im durchsuchten Ordner, um wieder nach solchen Paaren gefragt zu werden."
+
+#: core_logic.py
+msgid "Nothing left to decide: a picture of this group was removed or changed meanwhile."
+msgstr ""
+"Nichts mehr zu entscheiden: Ein Bild dieser Gruppe wurde inzwischen entfernt oder geändert."
+
+#: core_logic.py
+msgid ""
+"Already decided in this dry run: keep {kept}, {n} file would be removed. Keep another file, or "
+"skip the group, to change it."
+msgid_plural ""
+"Already decided in this dry run: keep {kept}, {n} files would be removed. Keep another file, or "
+"skip the group, to change it."
+msgstr[0] ""
+"In diesem Probelauf schon entschieden: {kept} behalten, {n} Datei würde entfernt. Um das zu "
+"ändern, behalten Sie eine andere Datei oder überspringen Sie die Gruppe."
+msgstr[1] ""
+"In diesem Probelauf schon entschieden: {kept} behalten, {n} Dateien würden entfernt. Um das zu "
+"ändern, behalten Sie eine andere Datei oder überspringen Sie die Gruppe."
+
+#: core_logic.py
+msgid "Already handled: kept {kept}, {n} file removed."
+msgid_plural "Already handled: kept {kept}, {n} files removed."
+msgstr[0] "Schon erledigt: {kept} behalten, {n} Datei entfernt."
+msgstr[1] "Schon erledigt: {kept} behalten, {n} Dateien entfernt."
+
+#: core_logic.py
+msgid "Change"
+msgstr "Ändern"
+
+#: core_logic.py
+msgid "Skip instead, keep all files"
+msgstr "Stattdessen überspringen, alle Dateien behalten"
+
+#: core_logic.py
+msgid "Undo this decision and choose again"
+msgstr "Diese Entscheidung zurücknehmen und neu wählen"
+
+#: core_logic.py
+msgid "Back to the overview"
+msgstr "Zurück zur Übersicht"
+
+#: core_logic.py
+msgid "Continue"
+msgstr "Weiter"
+
+#: core_logic.py
+msgid "That file is the one kept already."
+msgstr "Diese Datei wird bereits behalten."
+
+#: core_logic.py
+msgid "Finish and show summary"
+msgstr "Abschließen und Zusammenfassung zeigen"
+
+#: core_logic.py
+msgid "Continue with group {number}"
+msgstr "Weiter mit Gruppe {number}"
+
+#: core_logic.py
+msgid "Continue with group {number} ({n} clear group without asking)"
+msgid_plural "Continue with group {number} ({n} clear groups without asking)"
+msgstr[0] "Weiter mit Gruppe {number} ({n} eindeutige Gruppe ohne Nachfrage)"
+msgstr[1] "Weiter mit Gruppe {number} ({n} eindeutige Gruppen ohne Nachfrage)"
+
+#: core_logic.py
+msgid "Jump to group"
+msgstr "Zu Gruppe springen"
+
+#: core_logic.py
+msgid "Reached the last group."
+msgstr "Letzte Gruppe erreicht."
+
+#: core_logic.py
+msgid "Keep the saved session to come back to the {n} open group later?"
+msgid_plural "Keep the saved session to come back to the {n} open groups later?"
+msgstr[0] "Die gespeicherte Sitzung behalten, um später zu der {n} offenen Gruppe zurückzukehren?"
+msgstr[1] ""
+"Die gespeicherte Sitzung behalten, um später zu den {n} offenen Gruppen zurückzukehren?"
+
+#: core_logic.py
+msgid "Group {first} comes first: it has copies of a picture in group {number}."
+msgstr "Zuerst kommt Gruppe {first}: Sie enthält Kopien eines Bildes aus Gruppe {number}."
+
+#: core_logic.py
+msgid "Decision undone - choose again."
+msgstr "Entscheidung zurückgenommen – wählen Sie neu."
+
+#: core_logic.py
+msgid "No earlier open group."
+msgstr "Keine frühere offene Gruppe."
+
+#: core_logic.py
+msgid "Stage 3 · Visually identical images"
+msgstr "Stufe 3 · Optisch identische Bilder"
+
+#: core_logic.py
+msgid "{n} more group of cropped or changed copies - you are asked about it."
+msgid_plural "{n} more groups of cropped or changed copies - you are asked about each."
+msgstr[0] ""
+"{n} weitere Gruppe mit zugeschnittenen oder veränderten Kopien – nach ihr werden Sie gefragt."
+msgstr[1] ""
+"{n} weitere Gruppen mit zugeschnittenen oder veränderten Kopien – nach jeder werden Sie gefragt."
+
+#: core_logic.py
+msgid "No visually identical images found."
+msgstr "Keine optisch identischen Bilder gefunden."
+
+#: core_logic.py
+msgid "Stage 3 · Visually identical images (opened) - dry run"
+msgstr "Stufe 3 · Optisch identische Bilder (geöffnet) – Probelauf"
+
+#: core_logic.py
+msgid "Stage 3 · Visually identical images (resumed) - dry run"
+msgstr "Stufe 3 · Optisch identische Bilder (fortgesetzt) – Probelauf"
+
+#: core_logic.py
+msgid "Stage 3 · Visually identical images (resumed)"
+msgstr "Stufe 3 · Optisch identische Bilder (fortgesetzt)"
+
+#: core_logic.py
+msgid ""
+"Files changed on disk since the session was saved; dropped: {groups}, {images}. Run a new scan "
+"to pick them up again."
+msgstr ""
+"Seit dem Speichern der Sitzung haben sich Dateien geändert; weggefallen: {groups}, {images}. "
+"Starten Sie eine neue Suche, um sie wieder aufzunehmen."
+
+#: core_logic.py static/app.js
+msgid "{n} group"
+msgid_plural "{n} groups"
+msgstr[0] "{n} Gruppe"
+msgstr[1] "{n} Gruppen"
+
+#: core_logic.py
+msgid "Stricter limit {limit}: {images}; {groups}."
+msgstr "Strengere Grenze {limit}: {images}; {groups}."
+
+#: core_logic.py
+msgid "{n} image above it no longer counts as a duplicate"
+msgid_plural "{n} images above it no longer count as duplicates"
+msgstr[0] "{n} Bild darüber gilt nicht mehr als Duplikat"
+msgstr[1] "{n} Bilder darüber gelten nicht mehr als Duplikate"
+
+#: core_logic.py
+msgid "{n} open group remains"
+msgid_plural "{n} open groups remain"
+msgstr[0] "{n} offene Gruppe bleibt"
+msgstr[1] "{n} offene Gruppen bleiben"
+
+#: core_logic.py
+msgid "Nothing left to review in the saved session."
+msgstr "In der gespeicherten Sitzung gibt es nichts mehr durchzusehen."
+
+#: core_logic.py
+msgid "Resuming: {done} of {n} group already done, {left} to go."
+msgid_plural "Resuming: {done} of {n} groups already done, {left} to go."
+msgstr[0] "Fortsetzung: {done} von {n} Gruppe schon erledigt, {left} übrig."
+msgstr[1] "Fortsetzung: {done} von {n} Gruppen schon erledigt, {left} übrig."
+
+#: core_logic.py
+msgid "{n} remux group skipped in the dry run was left as it is."
+msgid_plural "{n} remux groups skipped in the dry run were left as they are."
+msgstr[0] "{n} im Probelauf übersprungene Remux-Gruppe blieb unangetastet."
+msgstr[1] "{n} im Probelauf übersprungene Remux-Gruppen blieben unangetastet."
+
+#: core_logic.py
+msgid "{n} file changed on disk since the dry run and was left alone."
+msgid_plural "{n} files changed on disk since the dry run and were left alone."
+msgstr[0] "{n} Datei hat sich seit dem Probelauf geändert und blieb unangetastet."
+msgstr[1] "{n} Dateien haben sich seit dem Probelauf geändert und blieben unangetastet."
+
+#: core_logic.py
+msgid "{n} group skipped or marked as not duplicates in the dry run was left as it is."
+msgid_plural ""
+"{n} groups skipped or marked as not duplicates in the dry run were left as they are."
+msgstr[0] ""
+"{n} im Probelauf übersprungene oder als keine Duplikate markierte Gruppe blieb unangetastet."
+msgstr[1] ""
+"{n} im Probelauf übersprungene oder als keine Duplikate markierte Gruppen blieben unangetastet."
+
+#: desktop.py
+msgid "Duplicate photo finder"
+msgstr "Duplikatsuche für Fotos"
+
+#: desktop.py
+msgid "Find duplicate pictures and videos and keep the best copy"
+msgstr "Doppelte Bilder und Videos finden und die beste Kopie behalten"
+
+#. Translators: words to find keepbest with in the app menu's search, each with ";"
+#: desktop.py
+msgid "duplicates;photos;pictures;images;dedupe;videos;"
+msgstr "Duplikate;doppelt;Fotos;Bilder;Videos;Dubletten;"
+
+#: desktop.py
+msgid "App-menu entries are written for Linux and BSD desktops only."
+msgstr "Einträge im App-Menü werden nur für Linux- und BSD-Desktops geschrieben."
+
+#: desktop.py
+msgid "Could not write the app-menu entry: {error}"
+msgstr "Der Eintrag im App-Menü konnte nicht geschrieben werden: {error}"
+
+#: desktop.py
+msgid "Could not remove '{path}': {error}"
+msgstr "„{path}“ konnte nicht entfernt werden: {error}"
+
+#: handoff.py
+msgid "Would be converted"
+msgstr "Würden umgewandelt"
+
+#: handoff.py
+msgid "Converted"
+msgstr "Umgewandelt"
+
+#: handoff.py
+msgid "Space saved"
+msgstr "Gespart"
+
+#: handoff.py
+msgid "Space added"
+msgstr "Zusätzlich belegt"
+
+#: handoff.py
+msgid "Freed together"
+msgstr "Zusammen frei geworden"
+
+#: handoff.py
+msgid "{freed} by keepbest + {saved} by media-optimizer: {total} less in this folder."
+msgstr "{freed} durch keepbest + {saved} durch media-optimizer: {total} weniger in diesem Ordner."
+
+#: handoff.py static/app.js
+msgid "Skipped"
+msgstr "Übersprungen"
+
+#: handoff.py
+msgid "{title}: done in the run it resumed"
+msgstr "{title}: in dem fortgesetzten Lauf erledigt"
+
+#: handoff.py
+msgid "{title}: not reached"
+msgstr "{title}: nicht erreicht"
+
+#: handoff.py
+msgid "converted"
+msgstr "umgewandelt"
+
+#: handoff.py
+msgid "would be converted"
+msgstr "würden umgewandelt"
+
+#: handoff.py
+msgid "skipped"
+msgstr "übersprungen"
+
+#: handoff.py
+msgid "kept (result larger)"
+msgstr "behalten (Ergebnis größer)"
+
+#: handoff.py
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+#: handoff.py
+msgid "nothing to do"
+msgstr "nichts zu tun"
+
+#: handoff.py
+msgid "(stopped here)"
+msgstr "(hier angehalten)"
+
+#: image_utils.py
+msgid "pixel values are not finite (NaN or infinity), can't be compared"
+msgstr ""
+"Die Bildpunkte haben ungültige Werte (NaN oder unendlich) und lassen sich nicht vergleichen"
+
+#: running.py
+msgid ""
+"Another keepbest (process {pid}) is working on {folder}. Let it finish first, or choose a "
+"folder that doesn't overlap with it."
+msgstr ""
+"Ein anderes keepbest (Prozess {pid}) arbeitet an {folder}. Lassen Sie es zuerst fertig werden "
+"oder wählen Sie einen Ordner, der sich nicht damit überschneidet."
+
+#: running.py
+msgid "Its page: {address}"
+msgstr "Seine Seite: {address}"
+
+#: selfupdate.py
+msgid "stopped after {seconds} seconds"
+msgstr "nach {seconds} Sekunden abgebrochen"
+
+#: session.py
+msgid "The project folder {folder} is not writable - logging to {other} instead."
+msgstr ""
+"Im Projektordner {folder} kann nicht geschrieben werden – das Protokoll kommt stattdessen nach "
+"{other}."
+
+#: session.py
+msgid "Could not write the log file {path}: {error}"
+msgstr "Die Protokolldatei {path} konnte nicht geschrieben werden: {error}"
+
+#: session.py
+msgid "Could not save progress to {path}: {error}"
+msgstr "Der Fortschritt konnte nicht in {path} gespeichert werden: {error}"
+
+#: session.py
+msgid "Could not delete saved progress {path}: {error}"
+msgstr "Der gespeicherte Fortschritt {path} konnte nicht gelöscht werden: {error}"
+
+#: session.py
+msgid "Could not read {path} ({error}); marked pairs are ignored this time."
+msgstr ""
+"{path} konnte nicht gelesen werden ({error}); markierte Paare werden diesmal nicht beachtet."
+
+#: session.py
+msgid "Could not save the 'not duplicates' marks to {path}: {error}"
+msgstr "Die Markierungen „keine Duplikate“ konnten nicht in {path} gespeichert werden: {error}"
+
+#: session.py
+msgid "Could not remove the old marks file {path}: {error}"
+msgstr "Die alte Datei mit Markierungen {path} konnte nicht entfernt werden: {error}"
+
+#: terminal.py
+msgid "DRY RUN"
+msgstr "PROBELAUF"
+
+#: terminal.py
+msgid "TRASH"
+msgstr "PAPIERKORB"
+
+#: terminal.py
+msgid "PERMANENT"
+msgstr "ENDGÜLTIG"
+
+#: terminal.py
+msgid "SIMILAR"
+msgstr "ÄHNLICH"
+
+#: terminal.py
+msgid "DIFFERENT FOLDERS"
+msgstr "VERSCHIEDENE ORDNER"
+
+#: terminal.py
+msgid "BORDERLINE"
+msgstr "GRENZFALL"
+
+#: terminal.py
+msgid "CONFIDENT"
+msgstr "EINDEUTIG"
+
+#: terminal.py
+msgid "TRACK ORDER"
+msgstr "SPURREIHENFOLGE"
+
+#: terminal.py
+msgid "PLAYS DIFFERENTLY"
+msgstr "SPIELT ANDERS AB"
+
+#: terminal.py
+msgid "TRACKS DIFFER"
+msgstr "ANDERE SPUREN"
+
+#: terminal.py
+msgid "REMUX"
+msgstr "REMUX"
+
+#: terminal.py static/app.js
+msgid "same video stream in different containers"
+msgstr "dieselbe Videospur in anderen Containern"
+
+#: terminal.py
+msgid "IDENTICAL"
+msgstr "IDENTISCH"
+
+#: terminal.py static/app.js
+msgid "{size} each"
+msgstr "je {size}"
+
+#: terminal.py static/app.js
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} Datei"
+msgstr[1] "{n} Dateien"
+
+#: terminal.py
+msgid "KEEP"
+msgstr "BEHALTEN"
+
+#: terminal.py
+msgid "DEL"
+msgstr "LÖSCHEN"
+
+#: terminal.py static/app.js
+msgid "Action"
+msgstr "Aktion"
+
+#: terminal.py static/app.js
+msgid "File"
+msgstr "Datei"
+
+#: terminal.py static/app.js
+msgid "Size"
+msgstr "Größe"
+
+#: terminal.py static/app.js
+msgid "Streams"
+msgstr "Spuren"
+
+#: terminal.py
+msgid "KEPT"
+msgstr "BEHALTEN"
+
+#: terminal.py
+msgid "GONE"
+msgstr "WEG"
+
+#: terminal.py static/app.js
+msgid "lossless"
+msgstr "verlustfrei"
+
+#: terminal.py static/app.js
+msgid "unknown"
+msgstr "unbekannt"
+
+#: terminal.py static/app.js
+msgid "lossy"
+msgstr "verlustbehaftet"
+
+#: terminal.py
+msgid "Fmt"
+msgstr "Format"
+
+#: terminal.py static/app.js
+msgid "Type"
+msgstr "Typ"
+
+#: terminal.py static/app.js
+msgid "Resolution"
+msgstr "Auflösung"
+
+#: terminal.py static/app.js
+msgid "BPP"
+msgstr "BPP"
+
+#: terminal.py static/app.js
+msgid "Diff"
+msgstr "Abw."
+
+#: terminal.py
+msgid "worst difference {worst} of {limit} allowed"
+msgstr "größte Abweichung {worst} von {limit} erlaubten"
+
+#: terminal.py
+msgid "(0 = pixel-identical)"
+msgstr "(0 = pixelgleich)"
+
+#: terminal.py static/app.js
+msgid "Summary - dry run"
+msgstr "Zusammenfassung – Probelauf"
+
+#: terminal.py static/app.js
+msgid "Summary"
+msgstr "Zusammenfassung"
+
+#: terminal.py static/app.js
+msgid "Remuxed videos to remove"
+msgstr "Remux-Videos zu entfernen"
+
+#: terminal.py static/app.js
+msgid "Remuxed videos removed"
+msgstr "Remux-Videos entfernt"
+
+#: terminal.py static/app.js
+msgid "Scanned"
+msgstr "Durchsucht"
+
+#: terminal.py static/app.js
+msgid "Exact copies to remove"
+msgstr "Exakte Kopien zu entfernen"
+
+#: terminal.py static/app.js
+msgid "Exact copies removed"
+msgstr "Exakte Kopien entfernt"
+
+#: terminal.py static/app.js
+msgid "Identical images to remove"
+msgstr "Optisch gleiche Bilder zu entfernen"
+
+#: terminal.py static/app.js
+msgid "Identical images removed"
+msgstr "Optisch gleiche Bilder entfernt"
+
+#: terminal.py static/app.js
+msgid "Not duplicates"
+msgstr "Keine Duplikate"
+
+#: terminal.py static/app.js
+msgid "To rename"
+msgstr "Umzubenennen"
+
+#: terminal.py static/app.js
+msgid "Groups skipped"
+msgstr "Gruppen übersprungen"
+
+#: terminal.py static/app.js
+msgid "Space that would be freed"
+msgstr "Speicher, der frei würde"
+
+#: terminal.py static/app.js
+msgid "Space freed"
+msgstr "Speicher frei geworden"
+
+#: terminal.py static/app.js
+msgid "Nothing was deleted or renamed."
+msgstr "Nichts wurde gelöscht oder umbenannt."
+
+#: terminal.py static/app.js
+msgid "Log ({n} entry):"
+msgid_plural "Log ({n} entries):"
+msgstr[0] "Protokoll ({n} Eintrag):"
+msgstr[1] "Protokoll ({n} Einträge):"
+
+#: terminal.py static/app.js
+msgid "Limit {limit} ({preset})"
+msgstr "Grenze {limit} ({preset})"
+
+#: terminal.py static/app.js
+msgid "Confirm: {choice}"
+msgstr "Nachfragen: {choice}"
+
+#: terminal.py
+msgid "Choose folders to scan ({n} subfolder)"
+msgid_plural "Choose folders to scan ({n} subfolders)"
+msgstr[0] "Zu durchsuchende Ordner wählen ({n} Unterordner)"
+msgstr[1] "Zu durchsuchende Ordner wählen ({n} Unterordner)"
+
+#: terminal.py static/app.js
+msgid "Main folder"
+msgstr "Hauptordner"
+
+#: terminal.py static/app.js
+msgid "Main folder: excluded"
+msgstr "Hauptordner: ausgelassen"
+
+#: terminal.py static/app.js
+msgid "exit code {code}"
+msgstr "Exit-Code {code}"
+
+#: terminal.py
+msgid "Program terminated."
+msgstr "Programm beendet."
+
+#: trashview.py
+msgid "{name}: something is at {path} again; left in the trash."
+msgstr "{name}: Unter {path} liegt wieder etwas; im Papierkorb gelassen."
+
+#: trashview.py
+msgid "{name} is back, but its trash note stayed: {error}"
+msgstr "{name} ist zurück, aber die Notiz im Papierkorb blieb: {error}"
+
+#: trashview.py
+msgid "The trash could not be cleaned up: {error}"
+msgstr "Der Papierkorb konnte nicht bereinigt werden: {error}"
+
+#: trashview.py
+msgid "{files} from the trash for good: there for more than {days}."
+msgstr "{files} endgültig aus dem Papierkorb gelöscht: dort seit mehr als {days}."
+
+#: trashview.py
+msgid "Deleted {n} file"
+msgid_plural "Deleted {n} files"
+msgstr[0] "{n} Datei"
+msgstr[1] "{n} Dateien"
+
+#: trashview.py
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} Tag"
+msgstr[1] "{n} Tagen"
+
+#: trashview.py
+msgid "Still in the trash: {problem}"
+msgstr "Noch im Papierkorb: {problem}"
+
+#: video.py
+msgid "rotated {degrees}°"
+msgstr "um {degrees}° gedreht"
+
+#: video.py
+msgid "{n} audio ({languages})"
+msgstr "{n} × Ton ({languages})"
+
+#: video.py
+msgid "starts with audio {number}"
+msgstr "beginnt mit Tonspur {number}"
+
+#: video.py
+msgid "sound {seconds} s late"
+msgstr "Ton {seconds} s zu spät"
+
+#: video.py
+msgid "sound {seconds} s early"
+msgstr "Ton {seconds} s zu früh"
+
+#: video.py
+msgid "no audio"
+msgstr "kein Ton"
+
+#: video.py
+msgid "{n} subtitle ({languages})"
+msgid_plural "{n} subtitles ({languages})"
+msgstr[0] "{n} × Untertitel ({languages})"
+msgstr[1] "{n} × Untertitel ({languages})"
+
+#: video.py
+msgid "{n} data ({kinds})"
+msgstr "{n} × Daten ({kinds})"
+
+#: viewer.py
+msgid "{name} needs Flatpak, which is not installed. Falling back to the default viewer."
+msgstr ""
+"{name} braucht Flatpak, das nicht installiert ist. Stattdessen öffnet das Standardprogramm."
+
+#: viewer.py
+msgid "{name} is not installed. Install it with:  flatpak install flathub {app_id}"
+msgstr "{name} ist nicht installiert. Installieren Sie es mit:  flatpak install flathub {app_id}"
+
+#: viewer.py
+msgid "Falling back to the default viewer."
+msgstr "Stattdessen öffnet das Standardprogramm."
+
+#: viewer.py
+msgid "{name} could not be started. Falling back to the default viewer."
+msgstr "{name} konnte nicht gestartet werden. Stattdessen öffnet das Standardprogramm."
+
+#: viewer.py
+msgid ""
+"No viewer could be started ({reason}). Set \"viewer\" in the config to one that is installed."
+msgstr ""
+"Kein Bildbetrachter konnte gestartet werden ({reason}). Setzen Sie „viewer“ in der "
+"Konfiguration auf einen installierten."
+
+#: viewer.py
+msgid "no default app"
+msgstr "kein Standardprogramm"
+
+#: viewer.py
+msgid "{program} not found"
+msgstr "{program} nicht gefunden"
+
+#: viewer.py
+msgid "the default viewer"
+msgstr "das Standardprogramm"
+
+#: viewer.py
+msgid "the file manager"
+msgstr "die Dateiverwaltung"
+
+#: web.py
+msgid "There is no update to install here."
+msgstr "Hier gibt es keine Aktualisierung zu installieren."
+
+#: web.py
+msgid "The update is already being installed."
+msgstr "Die Aktualisierung wird bereits installiert."
+
+#: web.py
+msgid ""
+"{name} can be updated on the start screen, the end screen or the folder question, not during a "
+"run."
+msgstr ""
+"{name} kann auf dem Startbildschirm, dem Endbildschirm oder bei der Ordnerfrage aktualisiert "
+"werden, nicht während eines Laufs."
+
+#: web.py
+msgid "Updating {name} to {version}: {command}"
+msgstr "{name} wird auf {version} aktualisiert: {command}"
+
+#: web.py
+msgid "{name} {version} is installed."
+msgstr "{name} {version} ist installiert."
+
+#: web.py
+msgid "The update failed (exit code {code}):"
+msgstr "Die Aktualisierung ist fehlgeschlagen (Exit-Code {code}):"
+
+#: web.py
+msgid "No such file."
+msgstr "Diese Datei gibt es nicht."
+
+#: web.py
+msgid "The file is no longer there."
+msgstr "Die Datei ist nicht mehr da."
+
+#: web.py
+msgid "This file can't be shown: {error}"
+msgstr "Diese Datei kann nicht gezeigt werden: {error}"
+
+#: web.py
+msgid "Unknown preview size."
+msgstr "Unbekannte Vorschaugröße."
+
+#: web.py
+msgid "No such picture."
+msgstr "Dieses Bild gibt es nicht."
+
+#: web.py
+msgid "No preview: {error}"
+msgstr "Keine Vorschau: {error}"
+
+#: web.py static/app.js
+msgid "Yes"
+msgstr "Ja"
+
+#: web.py static/app.js
+msgid "No"
+msgstr "Nein"
+
+#: web.py
+msgid "That question is no longer open."
+msgstr "Diese Frage ist nicht mehr offen."
+
+#: web.py
+msgid "{name} is being updated; it starts again in a moment."
+msgstr "{name} wird gerade aktualisiert; gleich startet es neu."
+
+#: web.py
+msgid "Answer yes or no."
+msgstr "Antworten Sie mit Ja oder Nein."
+
+#: web.py
+msgid "Expected a folder path."
+msgstr "Ein Ordnerpfad wurde erwartet."
+
+#: web.py
+msgid "That choice can't be made here."
+msgstr "Diese Auswahl ist hier nicht möglich."
+
+#: web.py
+msgid "Not an option here: {value}"
+msgstr "Hier nicht möglich: {value}"
+
+#: web.py
+msgid "Choose at least one file."
+msgstr "Wählen Sie mindestens eine Datei."
+
+#: web.py
+msgid ""
+"The trash can be changed on the start screen, the end screen or the folder question, not during "
+"a run."
+msgstr ""
+"Der Papierkorb kann auf dem Startbildschirm, dem Endbildschirm oder bei der Ordnerfrage "
+"geändert werden, nicht während eines Laufs."
+
+#: web.py
+msgid "Restored from the trash: {path}"
+msgstr "Aus dem Papierkorb wiederhergestellt: {path}"
+
+#: web.py
+msgid "Deleted {n} file from the trash for good."
+msgid_plural "Deleted {n} files from the trash for good."
+msgstr[0] "{n} Datei endgültig aus dem Papierkorb gelöscht."
+msgstr[1] "{n} Dateien endgültig aus dem Papierkorb gelöscht."
+
+#: web.py static/app.js
+msgid "Enter"
+msgstr "Eingabe"
+
+#: web.py
+msgid "'{folder}' is outside {root}, the only folder this server shows."
+msgstr "„{folder}“ liegt außerhalb von {root}, dem einzigen Ordner, den dieser Server zeigt."
+
+#: web.py
+msgid "Cannot open '{folder}': {error}"
+msgstr "„{folder}“ kann nicht geöffnet werden: {error}"
+
+#: web.py
+msgid "Open {name} through the address it printed in the terminal."
+msgstr "Öffnen Sie {name} über die Adresse, die es im Terminal ausgegeben hat."
+
+#: web.py
+msgid "Log in first."
+msgstr "Melden Sie sich zuerst an."
+
+#: web.py
+msgid "Requests must come from {name}'s own page."
+msgstr "Anfragen müssen von der Seite von {name} selbst kommen."
+
+#: web.py
+msgid "Request too large."
+msgstr "Die Anfrage ist zu groß."
+
+#: web.py
+msgid "Expected JSON."
+msgstr "JSON wurde erwartet."
+
+#: web.py
+msgid "Invalid JSON: {error}"
+msgstr "Ungültiges JSON: {error}"
+
+#: web.py
+msgid "Expected a JSON object."
+msgstr "Ein JSON-Objekt wurde erwartet."
+
+#: web.py
+msgid ""
+"{name} doesn't answer to this address: open it at one it printed at the start (the names given "
+"with --allow-host, or localhost)."
+msgstr ""
+"{name} antwortet unter dieser Adresse nicht: Öffnen Sie es unter einer, die es beim Start "
+"ausgegeben hat (die mit --allow-host angegebenen Namen oder localhost)."
+
+#: web.py
+msgid "Unexpected host."
+msgstr "Unerwarteter Host."
+
+#: web.py
+msgid "Open {name} through the home network's login."
+msgstr "Öffnen Sie {name} über die Anmeldung des Heimnetzes."
+
+#: web.py
+msgid "Not available when {name} runs as a server."
+msgstr "Nicht verfügbar, wenn {name} als Server läuft."
+
+#: web.py
+msgid "Not found."
+msgstr "Nicht gefunden."
+
+#: web.py
+msgid "Internal error: {error}"
+msgstr "Interner Fehler: {error}"
+
+#: web.py
+msgid "Too many wrong passwords; try again in {seconds} s."
+msgstr "Zu viele falsche Passwörter; versuchen Sie es in {seconds} s erneut."
+
+#: web.py
+msgid "That isn't the password."
+msgstr "Das ist nicht das Passwort."
+
+#: web.py
+msgid "Which question?"
+msgstr "Welche Frage?"
+
+#: web.py
+msgid "Which file?"
+msgstr "Welche Datei?"
+
+#: web.py
+msgid "No file manager could be started."
+msgstr "Es konnte keine Dateiverwaltung gestartet werden."
+
+#: web.py
+msgid "Server mode, behind the reverse proxy's login (its key on every request)."
+msgstr "Servermodus hinter der Anmeldung des Reverse-Proxys (sein Schlüssel bei jeder Anfrage)."
+
+#: web.py
+msgid "Server mode, behind {name}'s own password."
+msgstr "Servermodus hinter dem eigenen Passwort von {name}."
+
+#: web.py
+msgid "Open it at: {addresses}"
+msgstr "Öffnen unter: {addresses}"
+
+#: web.py
+msgid "It shows {folder} and nothing outside it. Stop with Ctrl+C."
+msgstr "Gezeigt wird {folder} und nichts außerhalb davon. Beenden mit Strg+C."
+
+#: web.py
+msgid "Automatic clean-up of the trash is on: files are deleted for good after {n} day."
+msgid_plural "Automatic clean-up of the trash is on: files are deleted for good after {n} days."
+msgstr[0] ""
+"Die automatische Bereinigung des Papierkorbs ist an: Dateien werden nach {n} Tag endgültig "
+"gelöscht."
+msgstr[1] ""
+"Die automatische Bereinigung des Papierkorbs ist an: Dateien werden nach {n} Tagen endgültig "
+"gelöscht."
+
+#: web.py
+msgid "Automatic clean-up of the trash is off (--trash-days DAYS switches it on)."
+msgstr ""
+"Die automatische Bereinigung des Papierkorbs ist aus (--trash-days TAGE schaltet sie ein)."
+
+#: web.py
+msgid ""
+"Files are moved to the NAS's recycle bin: {folders}. Without one above it, a file goes to the "
+"trash as usual."
+msgstr ""
+"Dateien kommen in den Papierkorb des NAS: {folders}. Ohne einen darüber kommt eine Datei wie "
+"üblich in den Papierkorb."
+
+#: web.py
+msgid ""
+"--recycle-bin: no {folder} folder here that can be written to. Files go to the trash as usual."
+msgstr ""
+"--recycle-bin: Hier gibt es keinen Ordner {folder}, in den geschrieben werden kann. Dateien "
+"kommen wie üblich in den Papierkorb."
+
+#: web.py
+msgid "Stopped on the page."
+msgstr "Auf der Seite angehalten."
+
+#: web.py
+msgid "{name} stopped on an error: {error}"
+msgstr "{name} wurde durch einen Fehler beendet: {error}"
+
+#: web.py
+msgid "Open that address in your browser."
+msgstr "Öffnen Sie diese Adresse in Ihrem Browser."
+
+#: web.py
+msgid "Over SSH, forward the port first: {command}"
+msgstr "Über SSH leiten Sie zuerst den Port weiter: {command}"
+
+#: web.py
+msgid "this computer"
+msgstr "dieser Rechner"
+
+#: web.py
+msgid "Close the page when done, or press Ctrl+C here."
+msgstr "Schließen Sie die Seite, wenn Sie fertig sind, oder drücken Sie hier Strg+C."
+
+#: web.py
+msgid "Nobody opened the page in {seconds} s - stopping."
+msgstr "Niemand hat die Seite innerhalb von {seconds} s geöffnet – keepbest wird beendet."
+
+#: web.py
+msgid "The page was closed: stopped at the open question. Saved progress is kept."
+msgstr ""
+"Die Seite wurde geschlossen: bei der offenen Frage angehalten. Gespeicherter Fortschritt bleibt "
+"erhalten."
+
+#: web.py
+msgid "Starting {name} {version}."
+msgstr "{name} {version} wird gestartet."
+
+#: static/app.js
+msgid "keepbest is not responding. Is it still running?"
+msgstr "keepbest antwortet nicht. Läuft es noch?"
+
+#: static/app.js
+msgid "Identical"
+msgstr "Identisch"
+
+#: static/app.js
+msgid "Remux"
+msgstr "Remux"
+
+#: static/app.js
+msgid "Visual"
+msgstr "Optisch"
+
+#: static/app.js
+msgid "Trash"
+msgstr "Papierkorb"
+
+#: static/app.js
+msgid "Permanent"
+msgstr "Endgültig"
+
+#: static/app.js
+msgid "Still open"
+msgstr "Offen"
+
+#: static/app.js
+msgid "Settled"
+msgstr "Erledigt"
+
+#: static/app.js
+msgid "Similar"
+msgstr "Ähnlich"
+
+#: static/app.js
+msgid "Different folders"
+msgstr "Verschiedene Ordner"
+
+#: static/app.js
+msgid "Borderline"
+msgstr "Grenzfall"
+
+#: static/app.js
+msgid "Confident"
+msgstr "Eindeutig"
+
+#: static/app.js
+msgid "Key: {key}"
+msgstr "Taste: {key}"
+
+#: static/app.js
+msgid "Delete {n} file for good? It can't be brought back."
+msgid_plural "Delete {n} files for good? They can't be brought back."
+msgstr[0] "{n} Datei endgültig löschen? Sie kann nicht zurückgeholt werden."
+msgstr[1] "{n} Dateien endgültig löschen? Sie können nicht zurückgeholt werden."
+
+#: static/app.js
+msgid "{n} file restored."
+msgid_plural "{n} files restored."
+msgstr[0] "{n} Datei wiederhergestellt."
+msgstr[1] "{n} Dateien wiederhergestellt."
+
+#: static/app.js
+msgid "{n} file deleted for good."
+msgid_plural "{n} files deleted for good."
+msgstr[0] "{n} Datei endgültig gelöscht."
+msgstr[1] "{n} Dateien endgültig gelöscht."
+
+#: static/app.js
+msgid "Back"
+msgstr "Zurück"
+
+#: static/app.js
+msgid "Files keepbest and media-optimizer moved to the trash from {folder}."
+msgstr ""
+"Dateien, die keepbest und media-optimizer aus {folder} in den Papierkorb verschoben haben."
+
+#: static/app.js
+msgid "Files keepbest and media-optimizer moved to the trash from this folder."
+msgstr ""
+"Dateien, die keepbest und media-optimizer aus diesem Ordner in den Papierkorb verschoben haben."
+
+#: static/app.js
+msgid "Those in the NAS's recycle bin are listed too."
+msgstr "Auch die im Papierkorb des NAS sind aufgelistet."
+
+#: static/app.js
+msgid "The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good."
+msgstr ""
+"Der eigene Papierkorb des NAS enthält sie nicht: Stellen Sie sie hier wieder her oder löschen "
+"Sie sie endgültig."
+
+#: static/app.js
+msgid "Automatic clean-up is on:"
+msgstr "Die automatische Bereinigung ist an:"
+
+#: static/app.js
+msgid "keepbest deletes files for good after {n} day in the trash."
+msgid_plural "keepbest deletes files for good after {n} days in the trash."
+msgstr[0] "keepbest löscht Dateien endgültig, wenn sie {n} Tag im Papierkorb waren."
+msgstr[1] "keepbest löscht Dateien endgültig, wenn sie {n} Tage im Papierkorb waren."
+
+#: static/app.js
+msgid "Automatic clean-up is off:"
+msgstr "Die automatische Bereinigung ist aus:"
+
+#: static/app.js
+msgid "keepbest deletes nothing here by itself. The option {option} switches it on."
+msgstr "keepbest löscht hier nichts von selbst. Die Option {option} schaltet sie ein."
+
+#: static/app.js
+msgid "The NAS empties its recycle bin itself, as set there."
+msgstr "Das NAS leert seinen Papierkorb selbst, wie dort eingestellt."
+
+#: static/app.js
+msgid "The trash can be changed on the start screen, the end screen or the folder question."
+msgstr ""
+"Der Papierkorb kann auf dem Startbildschirm, dem Endbildschirm oder bei der Ordnerfrage "
+"geändert werden."
+
+#: static/app.js
+msgid "Looking in the trash…"
+msgstr "Der Papierkorb wird gelesen …"
+
+#: static/app.js
+msgid "The trash is empty."
+msgstr "Der Papierkorb ist leer."
+
+#: static/app.js
+msgid "All ({n})"
+msgstr "Alle ({n})"
+
+#: static/app.js
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: static/app.js
+msgid "Delete for good"
+msgstr "Endgültig löschen"
+
+#: static/app.js
+msgid "a folder"
+msgstr "ein Ordner"
+
+#: static/app.js
+msgid "Hide the player"
+msgstr "Player ausblenden"
+
+#: static/app.js
+msgid "Play it below"
+msgstr "Darunter abspielen"
+
+#: static/app.js
+msgid "Hide the picture"
+msgstr "Bild ausblenden"
+
+#: static/app.js
+msgid "Show the picture below"
+msgstr "Bild darunter zeigen"
+
+#: static/app.js
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: static/app.js
+msgid "Open"
+msgstr "Öffnen"
+
+#: static/app.js
+msgid "Play it in a new tab"
+msgstr "In einem neuen Tab abspielen"
+
+#: static/app.js
+msgid "Open it in a new tab"
+msgstr "In einem neuen Tab öffnen"
+
+#: static/app.js
+msgid "Open its folder in the file manager"
+msgstr "Ordner in der Dateiverwaltung öffnen"
+
+#: static/app.js
+msgid "Show in folder"
+msgstr "Im Ordner zeigen"
+
+#. Translators: why a file is kept, after "Kept #0:"
+#: static/app.js
+msgid "fuller view"
+msgstr "zeigt mehr vom Bild"
+
+#: static/app.js
+msgid "larger resolution"
+msgstr "höhere Auflösung"
+
+#: static/app.js
+msgid "lossless format"
+msgstr "verlustfreies Format"
+
+#: static/app.js
+msgid "preferred format"
+msgstr "bevorzugtes Format"
+
+#: static/app.js
+msgid "name without a copy number"
+msgstr "Name ohne Kopienummer"
+
+#: static/app.js
+msgid "less compressed (more bits per pixel)"
+msgstr "weniger komprimiert (mehr Bits pro Pixel)"
+
+#: static/app.js
+msgid "older file"
+msgstr "ältere Datei"
+
+#: static/app.js
+msgid "Kept #{number}:"
+msgstr "#{number} behalten:"
+
+#: static/app.js
+msgid "Recommended #{number}:"
+msgstr "#{number} empfohlen:"
+
+#: static/app.js
+msgid "compared with {files}"
+msgstr "verglichen mit {files}"
+
+#: static/app.js
+msgid "shows {percent} of #0"
+msgstr "zeigt {percent} von #0"
+
+#: static/app.js
+msgid "shows more: #0 is {percent} of it"
+msgstr "zeigt mehr: #0 ist {percent} davon"
+
+#: static/app.js
+msgid "No preview here."
+msgstr "Hier keine Vorschau."
+
+#: static/app.js
+msgid "Try it in a new tab"
+msgstr "In einem neuen Tab versuchen"
+
+#: static/app.js
+msgid "Full size in a new tab"
+msgstr "Volle Größe in einem neuen Tab"
+
+#: static/app.js
+msgid "Keep"
+msgstr "Behalten"
+
+#: static/app.js
+msgid "Remove"
+msgstr "Entfernen"
+
+#: static/app.js
+msgid "Gone"
+msgstr "Entfernt"
+
+#: static/app.js
+msgid "Format"
+msgstr "Format"
+
+#: static/app.js
+msgid "Show in folder opens it in your file manager."
+msgstr "„Im Ordner zeigen“ öffnet es in Ihrer Dateiverwaltung."
+
+#: static/app.js
+msgid "A preview: nothing was converted."
+msgstr "Eine Vorschau: Nichts wurde umgewandelt."
+
+#: static/app.js
+msgid "Stop {program}? It stops as on Ctrl+C and can continue next time."
+msgstr "{program} anhalten? Es hält wie bei Strg+C an und kann beim nächsten Mal weitermachen."
+
+#: static/app.js
+msgid "running on its own page"
+msgstr "läuft auf seiner eigenen Seite"
+
+#: static/app.js
+msgid "running"
+msgstr "läuft"
+
+#: static/app.js
+msgid "done"
+msgstr "fertig"
+
+#: static/app.js
+msgid "could not be started"
+msgstr "konnte nicht gestartet werden"
+
+#: static/app.js
+msgid "Stopping…"
+msgstr "Wird angehalten …"
+
+#: static/app.js
+msgid "Stop {program}"
+msgstr "{program} anhalten"
+
+#: static/app.js
+msgid "It asks for its settings and shows the run on its page, which leads back here when done."
+msgstr ""
+"Es fragt auf seiner Seite nach den Einstellungen und zeigt dort den Lauf; danach führt sie "
+"hierher zurück."
+
+#: static/app.js
+msgid "Go to {program}'s page"
+msgstr "Zur Seite von {program}"
+
+#: static/app.js
+msgid "Starting its page…"
+msgstr "Die Seite wird gestartet …"
+
+#: static/app.js
+msgid "Its output"
+msgstr "Ausgabe"
+
+#: static/app.js
+msgid "worst difference {worst} of {limit} allowed (0 = pixel-identical)"
+msgstr "größte Abweichung {worst} von {limit} erlaubten (0 = pixelgleich)"
+
+#: static/app.js
+msgid "Main folder: included"
+msgstr "Hauptordner: einbezogen"
+
+#: static/app.js
+msgid "{text}…"
+msgstr "{text} …"
+
+#: static/app.js
+msgid "{done} of {total} done"
+msgstr "{done} von {total} fertig"
+
+#: static/app.js
+msgid "{total} done"
+msgstr "{total} fertig"
+
+#: static/app.js
+msgid "{n} subfolder"
+msgid_plural "all {n} subfolders"
+msgstr[0] "{n} Unterordner"
+msgstr[1] "alle {n} Unterordner"
+
+#: static/app.js
+msgid "Locked: {reason}"
+msgstr "Gesperrt: {reason}"
+
+#: static/app.js
+msgid "finished"
+msgstr "fertig"
+
+#: static/app.js
+msgid "{n} file to remove"
+msgid_plural "{n} files to remove"
+msgstr[0] "{n} Datei zu entfernen"
+msgstr[1] "{n} Dateien zu entfernen"
+
+#: static/app.js
+msgid "{n} to rename"
+msgstr "{n} umzubenennen"
+
+#: static/app.js
+msgid "{n} done"
+msgstr "{n} erledigt"
+
+#: static/app.js
+msgid "{n} skipped"
+msgstr "{n} übersprungen"
+
+#: static/app.js
+msgid "{n} not duplicates"
+msgstr "{n} keine Duplikate"
+
+#: static/app.js
+msgid "{n} open"
+msgstr "{n} offen"
+
+#: static/app.js
+msgid "Saved dry run from {when}"
+msgstr "Gespeicherter Probelauf vom {when}"
+
+#: static/app.js
+msgid "Saved session from {when}"
+msgstr "Gespeicherte Sitzung vom {when}"
+
+#: static/app.js
+msgid "Matched with: {settings}."
+msgstr "Verglichen mit: {settings}."
+
+#: static/app.js
+msgid "Groups"
+msgstr "Gruppen"
+
+#: static/app.js
+msgid "{number} from {program}"
+msgstr "{number} von {program}"
+
+#: static/app.js
+msgid "below {folder}"
+msgstr "unter {folder}"
+
+#: static/app.js
+msgid "Folder"
+msgstr "Ordner"
+
+#: static/app.js
+msgid "Files"
+msgstr "Dateien"
+
+#: static/app.js
+msgid "{number} in scope"
+msgstr "{number} einbezogen"
+
+#: static/app.js
+msgid "{n} more in subfolders"
+msgstr "{n} weitere in Unterordnern"
+
+#: static/app.js
+msgid "Fewer than two files in scope - nothing to compare."
+msgstr "Weniger als zwei Dateien einbezogen – es gibt nichts zu vergleichen."
+
+#: static/app.js
+msgid "Start over: discard the session"
+msgstr "Neu beginnen: Sitzung verwerfen"
+
+#: static/app.js
+msgid ""
+"A folder you switch off loses only its own files; you are asked whether the folders below it "
+"change too."
+msgstr ""
+"Ein ausgeschalteter Ordner verliert nur seine eigenen Dateien; Sie werden gefragt, ob sich die "
+"Ordner darunter mit ändern."
+
+#: static/app.js
+msgid "All"
+msgstr "Alle"
+
+#: static/app.js
+msgid "None"
+msgstr "Keine"
+
+#: static/app.js
+msgid "Close {name}"
+msgstr "{name} zuklappen"
+
+#: static/app.js
+msgid "Open {name}"
+msgstr "{name} aufklappen"
+
+#: static/app.js
+msgid "{n} below off"
+msgstr "{n} darunter aus"
+
+#: static/app.js
+msgid "Selected:"
+msgstr "Ausgewählt:"
+
+#: static/app.js
+msgid "Go"
+msgstr "Los"
+
+#: static/app.js
+msgid "Up"
+msgstr "Hoch"
+
+#: static/app.js
+msgid "Pictures"
+msgstr "Bilder"
+
+#: static/app.js
+msgid "{n} picture or video directly in this folder"
+msgid_plural "{n} pictures and videos directly in this folder"
+msgstr[0] "{n} Bild oder Video direkt in diesem Ordner"
+msgstr[1] "{n} Bilder und Videos direkt in diesem Ordner"
+
+#: static/app.js
+msgid "not scanned"
+msgstr "nicht durchsucht"
+
+#: static/app.js
+msgid "No subfolders."
+msgstr "Keine Unterordner."
+
+#: static/app.js
+msgid "Only the first folders are listed; type a path to go further."
+msgstr "Nur die ersten Ordner sind aufgelistet; geben Sie einen Pfad ein, um weiterzukommen."
+
+#: static/app.js
+msgid "Scan this folder"
+msgstr "Diesen Ordner durchsuchen"
+
+#: static/app.js
+msgid "The home folder, the folders above it and system folders are not scanned."
+msgstr "Der persönliche Ordner, die Ordner darüber und Systemordner werden nicht durchsucht."
+
+#: static/app.js
+msgid "Keep the current folder"
+msgstr "Aktuellen Ordner beibehalten"
+
+#: static/app.js
+msgid "No preview: the file is gone or unreadable"
+msgstr "Keine Vorschau: Die Datei ist weg oder nicht lesbar"
+
+#: static/app.js
+msgid "No preview"
+msgstr "Keine Vorschau"
+
+#: static/app.js
+msgid "Keep this file and remove the others (Key: Enter)"
+msgstr "Diese Datei behalten und die anderen entfernen (Taste: Eingabe)"
+
+#: static/app.js
+msgid "kept"
+msgstr "behalten"
+
+#: static/app.js
+msgid "diff {value}"
+msgstr "Abw. {value}"
+
+#: static/app.js
+msgid "recommended"
+msgstr "empfohlen"
+
+#: static/app.js
+msgid "Keep this file instead: the decision changes (Key: {key})"
+msgstr "Stattdessen diese Datei behalten: Die Entscheidung ändert sich (Taste: {key})"
+
+#: static/app.js
+msgid "Keep this file instead (Key: {key})"
+msgstr "Stattdessen diese Datei behalten (Taste: {key})"
+
+#: static/app.js
+msgid "Not a duplicate"
+msgstr "Kein Duplikat"
+
+#: static/app.js
+msgid "Where you are"
+msgstr "Wo Sie sind"
+
+#: static/app.js
+msgid "Group {number} of {total}"
+msgstr "Gruppe {number} von {total}"
+
+#: static/app.js
+msgid "Skipped earlier"
+msgstr "Vorhin übersprungen"
+
+#: static/app.js
+msgid "Show pictures"
+msgstr "Bilder zeigen"
+
+#: static/app.js
+msgid "Layout"
+msgstr "Anordnung"
+
+#: static/app.js
+msgid "Side by side"
+msgstr "Nebeneinander"
+
+#: static/app.js
+msgid "Flip between two"
+msgstr "Zwischen zweien wechseln"
+
+#: static/app.js
+msgid "Zoom, all pictures together"
+msgstr "Zoom, alle Bilder zusammen"
+
+#: static/app.js
+msgid "Zoom"
+msgstr "Zoom"
+
+#: static/app.js
+msgid "Fit"
+msgstr "Einpassen"
+
+#: static/app.js
+msgid "Go to the most different square"
+msgstr "Zum Quadrat mit der größten Abweichung"
+
+#: static/app.js
+msgid "Outline it"
+msgstr "Umranden"
+
+#: static/app.js
+msgid "Drag to move · + and - zoom · Space flips"
+msgstr "Ziehen verschiebt · + und - zoomen · Leertaste wechselt"
+
+#: static/app.js
+msgid "Drag to move · + and - zoom"
+msgstr "Ziehen verschiebt · + und - zoomen"
+
+#: static/app.js
+msgid "Showing"
+msgstr "Gezeigt wird"
+
+#: static/app.js
+msgid "Click the picture (or press Space) to switch between #{number} and the one chosen here."
+msgstr ""
+"Klicken Sie auf das Bild (oder drücken Sie die Leertaste), um zwischen #{number} und dem hier "
+"gewählten zu wechseln."
+
+#: static/app.js
+msgid "Where they differ most"
+msgstr "Wo sie am meisten abweichen"
+
+#: static/app.js
+msgid "The square with the largest difference, enlarged, from each picture"
+msgstr "Das Quadrat mit der größten Abweichung aus jedem Bild, vergrößert"
+
+#: static/app.js
+msgid "Detail of {name}"
+msgstr "Ausschnitt von {name}"
+
+#: static/app.js
+msgid "Details"
+msgstr "Details"
+
+#: static/app.js
+msgid "The details below still show what the file holds."
+msgstr "Die Angaben darunter zeigen trotzdem, was die Datei enthält."
+
+#: static/app.js
+msgid "This browser can't play {name}"
+msgstr "Dieser Browser kann {name} nicht abspielen"
+
+#: static/app.js
+msgid "Track order"
+msgstr "Spurreihenfolge"
+
+#: static/app.js
+msgid "Tracks differ"
+msgstr "Andere Spuren"
+
+#: static/app.js
+msgid "Plays differently"
+msgstr "Spielt anders ab"
+
+#: static/app.js
+msgid "The video and every other track are identical."
+msgstr "Das Video und alle anderen Spuren sind identisch."
+
+#: static/app.js
+msgid "The video is identical, and #0 holds every track of the others in their order."
+msgstr "Das Video ist identisch, und #0 enthält alle Spuren der anderen in deren Reihenfolge."
+
+#: static/app.js
+msgid ""
+"The video is identical and so are the other tracks, but in another order: a player starts with "
+"another language or sound."
+msgstr ""
+"Das Video ist identisch, die anderen Spuren auch, aber in anderer Reihenfolge: Ein Player "
+"beginnt mit einer anderen Sprache oder einem anderen Ton."
+
+#: static/app.js
+msgid ""
+"The video is identical, and #0 holds every track of the others, but the files play differently: "
+"the picture turned, the sound earlier or later, or another sound track to start with. The "
+"details of each file say which."
+msgstr ""
+"Das Video ist identisch, und #0 enthält alle Spuren der anderen, aber die Dateien werden anders "
+"abgespielt: das Bild gedreht, der Ton früher oder später oder zuerst eine andere Tonspur. Die "
+"Angaben zu jeder Datei sagen, was."
+
+#: static/app.js
+msgid "The video is identical; the files differ in their other tracks (sound, subtitles, ...)."
+msgstr ""
+"Das Video ist identisch; die Dateien unterscheiden sich in ihren anderen Spuren (Ton, "
+"Untertitel …)."
+
+#: static/app.js
+msgid "Covering copy"
+msgstr "Enthält alles"
+
+#: static/app.js
+msgid ""
+"No file contains all tracks of the others: removing them loses a track (other sound, language "
+"or subtitles)."
+msgstr ""
+"Keine Datei enthält alle Spuren der anderen: Entfernen Sie sie, geht eine Spur verloren "
+"(anderer Ton, andere Sprache oder Untertitel)."
+
+#: static/app.js
+msgid "Show the player"
+msgstr "Player zeigen"
+
+#: static/app.js
+msgid "File to play"
+msgstr "Abzuspielende Datei"
+
+#: static/app.js
+msgid "no preview"
+msgstr "keine Vorschau"
+
+#: static/app.js
+msgid "{n} decided"
+msgstr "{n} entschieden"
+
+#: static/app.js
+msgid "Show"
+msgstr "Zeigen"
+
+#: static/app.js
+msgid "Decided"
+msgstr "Entschieden"
+
+#: static/app.js
+msgid "Open this group"
+msgstr "Diese Gruppe öffnen"
+
+#: static/app.js
+msgid "Current"
+msgstr "Aktuell"
+
+#: static/app.js
+msgid "worst {worst}/{limit}"
+msgstr "höchstens {worst}/{limit}"
+
+#: static/app.js
+msgid "Choose folders to scan"
+msgstr "Zu durchsuchende Ordner wählen"
+
+#: static/app.js
+msgid "Duplicate group"
+msgstr "Duplikatgruppe"
+
+#: static/app.js
+msgid "Duplicate groups found"
+msgstr "Duplikatgruppen gefunden"
+
+#: static/app.js
+msgid "Duplicate groups overview"
+msgstr "Übersicht der Duplikatgruppen"
+
+#: static/app.js
+msgid "Remuxed videos"
+msgstr "Neu verpackte Videos (Remux)"
+
+#: static/app.js
+msgid "What next?"
+msgstr "Wie weiter?"
+
+#: static/app.js
+msgid "Dry run finished"
+msgstr "Probelauf fertig"
+
+#: static/app.js
+msgid "Yes, delete"
+msgstr "Ja, löschen"
+
+#: static/app.js
+msgid "Choose the picture folder"
+msgstr "Bilderordner wählen"
+
+#: static/app.js
+msgid "{groups}: {files} without asking"
+msgstr "{groups}: {files}, ohne Nachfrage"
+
+#: static/app.js
+msgid "{n} file removed"
+msgid_plural "{n} files removed"
+msgstr[0] "{n} Datei wird entfernt"
+msgstr[1] "{n} Dateien werden entfernt"
+
+#: static/app.js
+msgid "{n} group: you are asked about it"
+msgid_plural "{n} groups: you are asked about each"
+msgstr[0] "{n} Gruppe: Sie werden danach gefragt"
+msgstr[1] "{n} Gruppen: Sie werden nach jeder gefragt"
+
+#: static/app.js
+msgid ""
+"The groups found are kept, so continuing needs no rescan. Real runs use the delete mode {mode} "
+"from your config."
+msgstr ""
+"Die gefundenen Gruppen bleiben erhalten, zum Fortfahren ist keine neue Suche nötig. Echte Läufe "
+"verwenden den Löschmodus {mode} aus Ihrer Konfiguration."
+
+#: static/app.js
+msgid "Installing keepbest {version}; this takes a minute or two, then keepbest starts again."
+msgstr ""
+"keepbest {version} wird installiert; das dauert ein bis zwei Minuten, dann startet keepbest neu."
+
+#: static/app.js
+msgid "keepbest {version} is installed and starts again…"
+msgstr "keepbest {version} ist installiert und startet neu …"
+
+#: static/app.js
+msgid "keepbest {version} is installed. Start keepbest again to use it."
+msgstr "keepbest {version} ist installiert. Starten Sie keepbest neu, um es zu verwenden."
+
+#: static/app.js
+msgid "Possible on the start screen, the end screen or the folder question, not during a run"
+msgstr ""
+"Möglich auf dem Startbildschirm, dem Endbildschirm oder bei der Ordnerfrage, nicht während "
+"eines Laufs"
+
+#: static/app.js
+msgid "The update to keepbest {version} didn't work (exit code {code})."
+msgstr "Die Aktualisierung auf keepbest {version} ist fehlgeschlagen (Exit-Code {code})."
+
+#: static/app.js
+msgid "keepbest {version} is available"
+msgstr "keepbest {version} ist verfügbar"
+
+#: static/app.js
+msgid "(this is {version})"
+msgstr "(dies ist {version})"
+
+#: static/app.js
+msgid "Install it with pipx, then keepbest starts again here"
+msgstr "Mit pipx installieren, danach startet keepbest hier neu"
+
+#: static/app.js
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: static/app.js
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: static/app.js
+msgid "What's new"
+msgstr "Was ist neu?"
+
+#: static/app.js
+msgid "Not now"
+msgstr "Nicht jetzt"
+
+#: static/app.js
+msgid "Update: on the start or end screen"
+msgstr "Aktualisieren: auf dem Start- oder Endbildschirm"
+
+#: static/app.js
+msgid "All of pipx's output is in update.log in keepbest's state folder."
+msgstr "Die ganze Ausgabe von pipx steht in update.log im Statusordner von keepbest."
+
+#: static/app.js
+msgid "The command, to run it in a terminal"
+msgstr "Der Befehl, um ihn in einem Terminal auszuführen"
+
+#: static/app.js
+msgid "How to update"
+msgstr "So aktualisieren Sie"
+
+#: static/app.js
+msgid "keepbest hasn't started again. Its log (on a NAS, the container's) says why."
+msgstr ""
+"keepbest ist nicht wieder gestartet. Sein Protokoll (auf einem NAS das des Containers) sagt, "
+"warum."
+
+#: static/app.js
+msgid ""
+"Stop this run and go back to the settings? What it has done stays done, and the summary says "
+"whether the run can be resumed."
+msgstr ""
+"Diesen Lauf anhalten und zurück zu den Einstellungen? Was erledigt ist, bleibt erledigt, und "
+"die Zusammenfassung sagt, ob der Lauf fortgesetzt werden kann."
+
+#: static/app.js
+msgid ""
+"Stop keepbest here? What it has done stays done, and the summary says whether the run can be "
+"resumed."
+msgstr ""
+"keepbest hier anhalten? Was erledigt ist, bleibt erledigt, und die Zusammenfassung sagt, ob der "
+"Lauf fortgesetzt werden kann."
+
+#: static/app.js
+msgid "Workflow"
+msgstr "Ablauf"
+
+#: static/app.js
+msgid "What went to the trash"
+msgstr "Was in den Papierkorb kam"
+
+#: static/app.js
+msgid "Stop the run and go back to the settings (key: q)"
+msgstr "Den Lauf anhalten und zurück zu den Einstellungen (Taste: q)"
+
+#: static/app.js
+msgid "Stop run"
+msgstr "Lauf anhalten"
+
+#: static/app.js
+msgid "Quit (key: q)"
+msgstr "Beenden (Taste: q)"
+
+#: static/app.js
+msgid "Log out of keepbest"
+msgstr "Von keepbest abmelden"
+
+#: static/app.js
+msgid "Log Out"
+msgstr "Abmelden"
+
+#: static/app.js
+msgid "keepbest has finished"
+msgstr "keepbest ist fertig"
+
+#: static/app.js
+msgid "keepbest was stopped"
+msgstr "keepbest wurde angehalten"
+
+#: static/app.js
+msgid "keepbest ended with exit code {code}"
+msgstr "keepbest endete mit Exit-Code {code}"
+
+#: static/app.js
+msgid "Start again brings the page back with the settings."
+msgstr "„Neu starten“ bringt die Seite mit den Einstellungen zurück."
+
+#: static/app.js
+msgid "Everything above is done."
+msgstr "Alles oben ist erledigt."
+
+#: static/app.js
+msgid "Start keepbest on the folder again to go on."
+msgstr "Starten Sie keepbest erneut für den Ordner, um weiterzumachen."
+
+#: static/app.js
+msgid "Start again"
+msgstr "Neu starten"
+
+#: static/app.js
+msgid "Close"
+msgstr "Schließen"
+
+#: static/app.js
+msgid "keepbest has ended"
+msgstr "keepbest wurde beendet"
+
+#: static/app.js
+msgid "You can close this tab."
+msgstr "Sie können diesen Tab schließen."
+
+#: static/login.js
+msgid "keepbest doesn't answer."
+msgstr "keepbest antwortet nicht."
+
+#: static/login.js
+msgid "Logging in didn't work ({status})."
+msgstr "Die Anmeldung hat nicht funktioniert ({status})."
+
+#: static/index.html static/login.html
+msgid "keepbest's page needs JavaScript."
+msgstr "Die Seite von keepbest benötigt JavaScript."
+
+#: static/login.html
+msgid "keepbest – log in"
+msgstr "keepbest – Anmeldung"
+
+#: static/login.html
+msgid "This keepbest runs as a server. Enter its password to open the page."
+msgstr "Dieses keepbest läuft als Server. Geben Sie sein Passwort ein, um die Seite zu öffnen."
+
+#: static/login.html
+msgid "Password"
+msgstr "Passwort"
+
+#: static/login.html
+msgid "Log In"
+msgstr "Anmelden"

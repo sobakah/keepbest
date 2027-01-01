@@ -24,6 +24,7 @@ from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_im
                          rename_target, score_image, sha256_file)
 from .front import (DecisionScreen, FoundScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank,
                     check_stop, confirm, dim, error, info, outcome, progress, serving, show, success, transient, warn)
+from .i18n import mark, tr, trn
 from .journal import Journal
 from .ui import truncate
 from .video import describe as describe_video
@@ -42,7 +43,7 @@ STOP_INTERVAL = 0.2   # seconds between two looks at whether the run was asked t
 
 def quit_entry() -> tuple[str, str]:
     """The menu entry that leaves a run: a server doesn't end with it."""
-    return ("q", "Stop and go back to settings") if serving() else ("q", "Quit")
+    return ("q", tr("Stop and go back to settings")) if serving() else ("q", tr("Quit"))
 
 
 class UserQuit(Exception):
@@ -161,8 +162,20 @@ def format_size(size: float) -> str:
     for unit in ("KB", "MB", "GB"):
         size /= 1024.0
         if size < 1024:
-            return f"{size:.1f} {unit}"
-    return f"{size / 1024:.1f} TB"
+            return f"{decimal(size, 1)} {unit}"
+    return f"{decimal(size / 1024, 1)} TB"
+
+
+def decimal(number: float, places: int) -> str:
+    # Translators: the decimal mark, as in 1.5
+    return f"{number:.{places}f}".replace(".", tr("."))
+
+
+# What decided the limit: a strictness preset, max_pixel_diff, or the saved session.
+PRESET_NAMES = mark({"strict": "strict", "normal": "normal", "loose": "loose", "custom": "custom",
+                     "session": "session"})
+# Which groups are asked about (the setting Confirm).
+CONFIRM_OPTIONS = mark({"uncertain": "borderline only", "always": "every group", "never": "never"})
 
 
 def resolve_limit(config: dict) -> tuple[int, str]:
@@ -182,12 +195,13 @@ def jxl_install_hint() -> list[str]:
     else:
         command = f"{sys.executable} -m pip install pillow-jxl-plugin"
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
-    compilers = (", which an image-based system such as Fedora Silverblue doesn't have: the README's section on "
-                 "these systems shows how to build it in a toolbox" if container.image_based_host()
-                 else " (Fedora: sudo dnf install gcc-c++ cmake)")
-    return [f"JPEG XL needs the optional plugin: {command}",
-            f"If there is no ready-made package for Python {version} yet, pip builds it, which needs a "
-            f"C++ compiler and cmake{compilers}."]
+    return [tr("JPEG XL needs the optional plugin: {command}", command=command),
+            tr("If there is no ready-made package for Python {version} yet, pip builds it, which needs a C++ compiler "
+               "and cmake, which an image-based system such as Fedora Silverblue doesn't have: the README's section "
+               "on these systems shows how to build it in a toolbox.", version=version)
+            if container.image_based_host() else
+            tr("If there is no ready-made package for Python {version} yet, pip builds it, which needs a C++ compiler "
+               "and cmake (Fedora: sudo dnf install gcc-c++ cmake).", version=version)]
 
 
 def _same_file(a: Path, b: Path) -> bool:
@@ -210,14 +224,14 @@ def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
     question was open, is another picture now: it isn't removed, nor anything for it."""
     keep, dry = kept["path"], delete_mode == "dry_run"
     if not keep.exists():  # never delete the last remaining copy
-        error(f"  ! Kept file vanished, nothing deleted: {rel(keep)}")
+        error("  ! " + tr("Kept file vanished, nothing deleted: {path}", path=rel(keep)))
         stats.failed += 1
         return 0
     if not dry and not _stamp_matches(kept):
-        error(f"  ! Kept file changed since it was compared, nothing deleted: {rel(keep)}")
+        error("  ! " + tr("Kept file changed since it was compared, nothing deleted: {path}", path=rel(keep)))
         stats.failed += 1
         return 0
-    outcome("✓", "Kept", "ok", rel(keep))
+    outcome("✓", tr("Kept"), "ok", rel(keep))
 
     removed = 0
     for other in others:
@@ -228,9 +242,9 @@ def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
         before = ctx.journal.file_state(path)  # the real size, also for a hard link
         try:
             if _same_entry(keep, path):
-                raise OSError("this is the kept file itself, in a folder that is there twice (mounted); left alone")
+                raise OSError(mark("this is the kept file itself, in a folder that is there twice (mounted); left alone"))
             if not dry and path.exists() and not _stamp_matches(other):
-                raise OSError("changed since it was compared, left alone")
+                raise OSError(mark("changed since it was compared, left alone"))
             if delete_mode == "trash":
                 if not (trashview.use_recycle_bin and trashview.into_recycle_bin(path)):
                     send2trash(path)
@@ -241,20 +255,21 @@ def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
         except Exception as exc:
             ctx.record("FAILED", path, keep, f"{reason}; error: {exc}")
             stats.failed += 1
-            error(f"  ! Failed        {rel(path)}: {exc}")
+            error(f"  ! {tr('Failed'):<13} {rel(path)}: {tr(str(exc))}")
             continue
         # Recorded before it is shown: showing it can fail (a closed pipe), and the file is gone.
         if dry:
             ctx.dropping.add(path)
-            outcome("○", "Would delete", "note", rel(path))
+            outcome("○", tr("Would delete"), "note", rel(path))
         else:
             trashed = delete_mode == "trash"
             ctx.became(path, None)
             ctx.record("TRASHED" if trashed else "DELETED", path, keep, reason)
             ctx.journal.removed(path, before, delete_mode, keep, kind, hard_link)
-            outcome("✗", "Trashed" if trashed else "Deleted", "bad", rel(path))
+            outcome("✗", tr("Trashed") if trashed else tr("Deleted"), "bad", rel(path))
         if hard_link:
-            dim(f"                  (a hard link to {rel(keep)}: only the extra name is removed, no space is freed)")
+            dim(" " * 18 + tr("(a hard link to {path}: only the extra name is removed, no space is freed)",
+                              path=rel(keep)))
         removed += 1
         stats.space_saved += size
         if kind == "exact":
@@ -276,22 +291,24 @@ def rename_kept(keep: Path, group_paths: list[Path], delete_mode: str, stats: St
         if keep in ctx.planned:  # already renamed by an earlier stage of this dry run
             return keep
         if target in ctx.planned.values():
-            outcome("!", "Name taken", "warn", f"another file would be renamed to {target.name}, "
-                                               f"{keep.name} would keep its name")
+            outcome("!", tr("Name taken"), "warn",
+                    tr("another file would be renamed to {new}, {name} would keep its name",
+                       new=target.name, name=keep.name))
         elif not _name_free(target, group_paths, ctx.dropping, ctx.planned):
-            outcome("!", "Name taken", "warn", f"{target.name} exists, {keep.name} would keep its name")
+            outcome("!", tr("Name taken"), "warn",
+                    tr("{new} exists, {name} would keep its name", new=target.name, name=keep.name))
         else:
-            outcome("○", "Would rename", "note", f"{rel(keep)} → {target.name}")
+            outcome("○", tr("Would rename"), "note", f"{rel(keep)} → {target.name}")
             stats.renamed += 1
             ctx.planned[keep] = target
         return keep
     if target.exists() or target.is_symlink():  # a dangling symlink is in the way too
-        outcome("!", "Not renamed", "warn", f"{target.name} already exists")
+        outcome("!", tr("Not renamed"), "warn", tr("{name} already exists", name=target.name))
         return keep
     try:
         keep.rename(target)
     except OSError as exc:
-        error(f"  ! Rename failed {rel(keep)}: {exc}")
+        error("  ! " + tr("Rename failed {path}: {error}", path=rel(keep), error=exc))
         ctx.record("FAILED", keep, detail=f"rename to {target.name}; error: {exc}")
         stats.failed += 1
         return keep
@@ -300,7 +317,7 @@ def rename_kept(keep: Path, group_paths: list[Path], delete_mode: str, stats: St
     ctx.record("RENAMED", keep, detail=f"new name {target}")
     ctx.journal.renamed(keep, target, "copy_number")
     stats.renamed += 1
-    outcome("✎", "Renamed", "ok", f"{rel(keep)} → {target.name}")
+    outcome("✎", tr("Renamed"), "ok", f"{rel(keep)} → {target.name}")
     return target
 
 
@@ -414,25 +431,25 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
     """Returns (files left for the next stages, the exact groups found). With *hints*
     (``--groups``), only files in the same group count; with *ask* too, copies in
     different folders are left for the next stages, which ask about them."""
-    banner("Stage 1 · Identical files")
+    banner(tr("Stage 1 · Identical files"), step="1")
 
     by_size = defaultdict(list)
     for f in files:
         try:
             by_size[f.stat().st_size].append(f)
         except OSError as exc:
-            error(f"Cannot read {rel(f)}: {exc}")
+            error(tr("Cannot read {path}: {error}", path=rel(f), error=exc))
 
     # Only files sharing a size can be identical, so most files are never read.
     remaining = [grp[0] for grp in by_size.values() if len(grp) == 1]
     to_hash = [f for grp in by_size.values() if len(grp) > 1 for f in grp]
     by_hash = defaultdict(list)
-    with progress("Hashing same-size files", len(to_hash)) as bar:
+    with progress(tr("Hashing same-size files"), len(to_hash)) as bar:
         for f in to_hash:
             try:
                 by_hash[sha256_file(f, check=check_stop)].append(f)
             except OSError as exc:
-                error(f"Cannot read {rel(f)}: {exc}")
+                error(tr("Cannot read {path}: {error}", path=rel(f), error=exc))
             bar.advance()
 
     copies = list(by_hash.values())
@@ -446,8 +463,8 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
                     folders[n, path.parent].append(path)
             copies = list(folders.values())
             if len(copies) > together:
-                dim("Identical files in different folders may be there on purpose: they are not removed here, "
-                    "the next stages ask.")
+                dim(tr("Identical files in different folders may be there on purpose: they are not removed here, the "
+                       "next stages ask."))
     groups: list[ExactGroup] = []
     for paths in copies:
         if len(paths) == 1:
@@ -458,7 +475,7 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
             try:
                 stats_by_path[p] = p.stat()
             except OSError as exc:  # gone or unreadable since it was hashed
-                error(f"Cannot read {rel(p)}: {exc}")
+                error(tr("Cannot read {path}: {error}", path=rel(p), error=exc))
         paths = list(stats_by_path)
         if len(paths) < 2:
             remaining.extend(paths)
@@ -469,7 +486,7 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
                                    "mtime_ns": stats_by_path[p].st_mtime_ns} for p in paths]))
 
     if not groups:
-        dim("No exact duplicates found.")
+        dim(tr("No exact duplicates found."))
     for number, group in enumerate(groups, 1):
         check_stop()
         remaining.append(_apply_exact(group, number, len(groups), config, stats, rel, ctx))
@@ -477,34 +494,47 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
     return sorted(remaining), groups
 
 
+def _fate(delete_mode: str, others: int) -> str:
+    """What happens to the files of a group that aren't kept."""
+    if delete_mode == "dry_run":
+        return trn("delete the other {n} (dry run)", "delete the other {n} (dry run)", others)
+    if delete_mode == "permanent":
+        return trn("permanently delete the other {n}", "permanently delete the other {n}", others)
+    return trn("move the other {n} to the trash", "move the other {n} to the trash", others)
+
+
+def permanent_question(files: int) -> str:
+    return trn("Permanently delete {n} file? This cannot be undone.",
+               "Permanently delete {n} files? This cannot be undone.", files)
+
+
 def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, rel) -> int | None:
     """Ask which file of a remux group to keep. Returns its index, or None to skip."""
     count = len(group.files)
     others = "1" if count == 2 else f"1-{count - 1}"
     while True:
-        fate = {"trash": "move the other {n} to the trash", "permanent": "permanently delete the other {n}",
-                "dry_run": "delete the other {n} (dry run)"}.get(config["delete_mode"], "remove the other {n}")
         choice = ask(RemuxScreen(
-            prompt=f"Remux {number}/{total} action: ",
-            primary=f"Keep ▶ #0 {truncate(rel(group.paths[0]), 40, keep_end=True)}, " + fate.format(n=count - 1),
-            menu=[("Resolve", [(others, "Keep that file instead"), ("s", "Skip, keep all files")]),
-                  ("Navigate", [quit_entry()])],
+            prompt=tr("Remux {number}/{total} action: ", number=number, total=total),
+            primary=tr("Keep ▶ #0 {name}, {fate}", name=truncate(rel(group.paths[0]), 40, keep_end=True),
+                       fate=_fate(config["delete_mode"], count - 1)),
+            menu=[(tr("Resolve"), [(others, tr("Keep that file instead")), ("s", tr("Skip, keep all files"))]),
+                  (tr("Navigate"), [quit_entry()])],
             group=group, number=number, total=total, rel=rel))
         if choice == "q":
             raise UserQuit
         if choice == "s":
-            dim("Skipped - all files kept.")
+            dim(tr("Skipped - all files kept."))
             return None
         keep_index = 0 if choice == "" else int(choice) if choice.isdigit() else None
         if keep_index is None or not 0 <= keep_index < count:
-            warn("Unknown option.")
+            warn(tr("Unknown option."))
             continue
         if keep_index != 0:
             blank()
             show("exact_table", group=group, rel=rel, keep_index=keep_index, dry=config["delete_mode"] == "dry_run")
         if config["delete_mode"] == "permanent" and not confirm(
-                f"Permanently delete {count - 1} file(s)? This cannot be undone.", tone="danger"):
-            info("Nothing deleted.")
+                permanent_question(count - 1), tone="danger"):
+            info(tr("Nothing deleted."))
             continue
         return keep_index
 
@@ -577,26 +607,27 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
     videos = [f for f in files if is_video(f)]
     if len(videos) < 2:
         return files, []
-    banner("Stage 2 · Remuxed videos")
+    banner(tr("Stage 2 · Remuxed videos"), step="2")
     if not video_tools_available():
-        warn("ffmpeg/ffprobe not found - remuxed videos can't be detected (identical copies still are).")
+        warn(tr("ffmpeg/ffprobe not found - remuxed videos can't be detected (identical copies still are)."))
         return files, []
 
     workers = min(8, os.cpu_count() or 4)
     allow_video_runs()
-    metas = _threaded(probe_video, videos, workers, "Reading video details")
+    metas = _threaded(probe_video, videos, workers, tr("Reading video details"))
     unreadable = [v for v, m in zip(videos, metas) if m is None]
     if unreadable:
-        warn(f"{len(unreadable)} video(s) could not be read and were left out of the remux check.")
+        warn(trn("{n} video could not be read and was left out of the remux check.",
+                 "{n} videos could not be read and were left out of the remux check.", len(unreadable)))
     metas = [m for m in metas if m is not None]
 
     candidates = remux_candidates(metas)
 
     by_hash = defaultdict(list)
     for meta, hashes in zip(candidates, _threaded(stream_hashes, candidates, min(4, workers),
-                                                  "Hashing video streams")):
+                                                  tr("Hashing video streams"))):
         if hashes is None:
-            warn(f"Could not read the video stream of {rel(meta['path'])}; left out.")
+            warn(tr("Could not read the video stream of {path}; left out.", path=rel(meta['path'])))
         else:
             digest, meta["tracks"] = hashes
             by_hash[(meta["codec"], digest)].append(meta)
@@ -612,7 +643,7 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
              for g in same if len(g) > 1]
     found.sort(key=lambda g: str(g[0]["path"]).lower())
     if not found:
-        dim("No remuxed videos found.")
+        dim(tr("No remuxed videos found."))
         return files, []
 
     in_groups = {m["path"] for g in found for m in g}
@@ -654,14 +685,14 @@ def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, conf
         show("exact_heading", group=group, number=number, total=total, tracks=True)
         show("exact_table", group=group, rel=rel, keep_index=None, dry=config["delete_mode"] == "dry_run")
         if group.tracks == "reordered":
-            warn("  Left alone: the files have the same tracks in another order (another default "
-                 "language or sound). Run without --auto to choose.")
+            warn("  " + tr("Left alone: the files have the same tracks in another order (another default language or "
+                    "sound). Run without --auto to choose."))
         elif group.tracks == "playback":
-            warn("  Left alone: the files have the same video but play differently (rotated, sound "
-                 "shifted, or another default sound track). Run without --auto to choose.")
+            warn("  " + tr("Left alone: the files have the same video but play differently (rotated, sound shifted, or "
+                    "another default sound track). Run without --auto to choose."))
         else:
-            warn("  Left alone: the files have other tracks (sound, subtitles, ...) and none contains all "
-                 "of them. Run without --auto to choose.")
+            warn("  " + tr("Left alone: the files have other tracks (sound, subtitles, ...) and none contains all of "
+                    "them. Run without --auto to choose."))
         group.status = "skipped"
         stats.groups_skipped += 1
         return None
@@ -790,14 +821,14 @@ def _candidate_pairs(hashes: list[int], n_bits: int, max_dist: int) -> set[tuple
         # Row i compares n-1-i pairs: taking the rows from both ends in turn makes
         # every two rows the same work, so the counter moves at an even pace.
         order = [r for i in range((n + 1) // 2) for r in dict.fromkeys((i, n - 1 - i))]
-        with progress("Finding candidates", n) as bar:
+        with progress(tr("Finding candidates"), n) as bar:
             for i in order:
                 h = hashes[i]
                 pairs.update((i, j) for j in range(i + 1, n) if _popcount(h ^ hashes[j]) <= max_dist)
                 bar.advance()
         return pairs
     pairs, checked = set(), set()
-    with progress("Finding candidates", k) as bar:
+    with progress(tr("Finding candidates"), k) as bar:
         for c in range(k):
             start = c * width
             w = width if c < k - 1 else n_bits - start
@@ -911,7 +942,7 @@ def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambd
 
 def _unreadable(path: Path) -> dict:
     """analyze_image's result for a picture whose worker process dies."""
-    return {"path": path, "error": "reading it ended the process (out of memory, or a damaged file)"}
+    return {"path": path, "error": mark("reading it ended the process (out of memory, or a damaged file)")}
 
 
 def drop_ignored(groups: list[Group], ignores) -> tuple[list[Group], int]:
@@ -937,8 +968,10 @@ def drop_ignored(groups: list[Group], ignores) -> tuple[list[Group], int]:
 def report_ignored(hidden: int, groups: list[Group]) -> None:
     if hidden:
         remaining = sum(g.is_open for g in groups)
-        dim(f"{hidden} image(s) you marked as not duplicates were left out, {remaining} group(s) remain "
-            f"(--no-ignore shows them again).")
+        dim(tr("{images}, {groups} (--no-ignore shows them again).",
+               images=trn("{n} image you marked as not a duplicate was left out",
+                          "{n} images you marked as not duplicates were left out", hidden),
+               groups=trn("{n} group remains", "{n} groups remain", remaining)))
 
 
 COARSE_LOAD = 32             # --groups: the size pictures are loaded at for the pre-check
@@ -975,7 +1008,7 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
 
     workers = _Workers()
     try:
-        results = _parallel(workers, analyze_image, files, "Analyzing images",
+        results = _parallel(workers, analyze_image, files, tr("Analyzing images"),
                             hash_size, config["format_ranks"], config["prefer_jxl"], lost=_unreadable)
 
         for r in results:
@@ -985,16 +1018,18 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
         animated = [r for r in results if "error" not in r and r["animated"]]
         metas = [r for r in results if "error" not in r and not r["animated"]]
         if failed:
-            warn(f"{len(failed)} file(s) could not be decoded and were skipped:")
+            warn(trn("{n} file could not be decoded and was skipped:",
+                     "{n} files could not be decoded and were skipped:", len(failed)))
             for r in failed[:10]:
-                dim(f"  • {rel(r['path'])}: {r['error']}")
+                dim(f"  • {rel(r['path'])}: {tr(r['error'])}")
             if len(failed) > 10:
-                dim(f"  • ... and {len(failed) - 10} more")
+                dim("  • " + tr("... and {n} more", n=len(failed) - 10))
             if any(r["path"].suffix.lower() == ".jxl" for r in failed) and not JXL_SUPPORTED:
                 for line in jxl_install_hint():
                     warn("  " + line)
         if animated:
-            dim(f"{len(animated)} animated image(s) skipped (only exact duplicates are handled for those).")
+            dim(trn("{n} animated image skipped (only exact duplicates are handled for those).",
+                    "{n} animated images skipped (only exact duplicates are handled for those).", len(animated)))
 
         if hints is None:
             pairs = _candidate_pairs([m["hash"] for m in metas], 2 * hash_size * hash_size, max_hash)
@@ -1004,7 +1039,7 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
             # small first, so only pictures with a pair left are loaded in full
             pairs = hint_pairs(metas, hints)
             seen = sorted({i for pair in pairs for i in pair})
-            small = _parallel(workers, _safe_thumbnail, [metas[i]["path"] for i in seen], "Looking at groups",
+            small = _parallel(workers, _safe_thumbnail, [metas[i]["path"] for i in seen], tr("Looking at groups"),
                               COARSE_LOAD)
             rough = {i: coarse(t) for i, t in zip(seen, small)}
             pairs = {(a, b) for a, b in pairs if not coarse_apart(rough[a], rough[b], limit)}
@@ -1015,7 +1050,7 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
         if involved:
             paths = [metas[i]["path"] for i in involved]
             for i, t in zip(involved, _parallel(workers, _safe_thumbnail, paths,
-                                                 "Loading pictures", config["compare_size"])):
+                                                 tr("Loading pictures"), config["compare_size"])):
                 if t is not None:
                     thumbs[i] = t
     except BaseException:
@@ -1099,7 +1134,7 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
 
     groups: list[Group] = []
     marked_out = set()   # kept out of a group by a mark
-    with progress("Comparing pixels", sum(map(len, near.values())) // 2) as bar:
+    with progress(tr("Comparing pixels"), sum(map(len, near.values())) // 2) as bar:
         pool = concurrent.futures.ThreadPoolExecutor(os.cpu_count())
         inner = concurrent.futures.ThreadPoolExecutor(os.cpu_count())
         try:
@@ -1119,8 +1154,9 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
 
     # Stable, predictable order: by the keeper's path.
     groups.sort(key=lambda g: str(g.images[0]["path"]).lower())
-    info(f"Analyzed {len(metas)} images · {len(pairs)} candidate pair(s) · "
-         f"{len(groups)} duplicate group(s)")
+    info(" · ".join([trn("Analyzed {n} image", "Analyzed {n} images", len(metas)),
+                     trn("{n} candidate pair", "{n} candidate pairs", len(pairs)),
+                     trn("{n} duplicate group", "{n} duplicate groups", len(groups))]))
     grouped = {id(m) for g in groups for m in g.images}
     if left is not None:
         removed = {id(m) for g in groups for m in g.images[1:]}
@@ -1145,7 +1181,7 @@ def find_similar(images: list[dict], config: dict, ignores=None, hints: list[lis
                 and not (ignores is not None and ignores.contains(images[a], images[b])))
 
     searched, shapes = [m["search"] for m in images], [m["width"] / m["height"] for m in images]
-    with progress("Looking for cropped copies", crops.search_steps(len(images))) as bar:
+    with progress(tr("Looking for cropped copies"), crops.search_steps(len(images))) as bar:
         found = crops.search(searched, shapes, wanted, bar.advance)
         found = crops.refine(searched, shapes, found, check_stop)
     if not found:
@@ -1153,7 +1189,7 @@ def find_similar(images: list[dict], config: dict, ignores=None, hints: list[lis
     workers = _Workers()
     try:
         results = _parallel(workers, crops.compare, [(images[a], images[b], box) for a, b, _, box in found],
-                            "Comparing cropped copies", config["compare_size"], limit, config["max_aspect_diff"])
+                            tr("Comparing cropped copies"), config["compare_size"], limit, config["max_aspect_diff"])
     except BaseException:
         workers.shutdown(wait=False, cancel_futures=True)
         raise
@@ -1220,7 +1256,7 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
         group.failed += stats.failed - failed_before
         if group.status == "done":  # carrying out a dry run's decision
             group.status = "pending"
-        warn("  Nothing was removed - the group stays open.")
+        warn("  " + tr("Nothing was removed - the group stays open."))
         return
     if group.rename:
         name = rename_kept(keep, group.paths, config["delete_mode"], stats, rel, ctx)
@@ -1316,24 +1352,19 @@ def regroup_around(group: Group, keep_index: int, config: dict) -> list[tuple[di
 def _far_text(score, limit: int) -> str:
     """Why regroup_around left an image out of the group."""
     if score == "frames":
-        return "holds several pictures, only ever kept"
-    return "no match" if score is None else f"differs by {score} > {limit}"
+        return tr("holds several pictures, only ever kept")
+    return tr("no match") if score is None else tr("differs by {score} > {limit}", score=score, limit=limit)
 
 
 def _keep_description(group: Group, delete_mode: str, rel) -> str:
     """Text for the Enter line: which file stays, its new name, what happens to the rest."""
     others = len(group.images) - 1
     keep = group.images[0]["path"]
-    text = f"Keep ▶ #0 {truncate(rel(keep), 34, keep_end=True)}"
+    name, fate = truncate(rel(keep), 34, keep_end=True), _fate(delete_mode, others)
     target = rename_target(keep, group.paths) if group.rename else None
     if target is not None:
-        text += f" as {truncate(target.name, 24, keep_end=True)}"
-    fate = {
-        "trash": f"move the other {others} to the trash",
-        "permanent": f"permanently delete the other {others}",
-        "dry_run": f"delete the other {others} (dry run)",
-    }.get(delete_mode, f"remove the other {others}")
-    return f"{text}, {fate}"
+        return tr("Keep ▶ #0 {name} as {new}, {fate}", name=name, new=truncate(target.name, 24, keep_end=True), fate=fate)
+    return tr("Keep ▶ #0 {name}, {fate}", name=name, fate=fate)
 
 
 def _decision_screen(group: Group, position: str, config: dict, stats: Stats, rel, ctx: RunContext,
@@ -1347,31 +1378,32 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
         count = len(group.images)
         others = "1" if count == 2 else f"1-{count - 1}"
         renamable = any(rename_target(p, group.paths) for p in group.paths)
-        resolve = [(others, "Keep that image instead"), ("s", "Skip, keep all files"),
-                   ("i", "Not duplicates of #0 - don't show them together again")]
+        resolve = [(others, tr("Keep that image instead")), ("s", tr("Skip, keep all files")),
+                   ("i", tr("Not duplicates of #0 - don't show them together again"))]
         if count > 2:
-            resolve.append((f"i1-i{count - 1}", "Only that image is not a duplicate"))
-            resolve.append(("i0", "Only #0 is different: compare the others with each other"))
+            resolve.append((f"i1-i{count - 1}", tr("Only that image is not a duplicate")))
+            resolve.append(("i0", tr("Only #0 is different: compare the others with each other")))
         if renamable:
-            resolve.append(("n", f"Remove \"(1)\" from kept name: {'on' if group.rename else 'off'}"))
+            resolve.append(("n", tr("Remove \"(1)\" from kept name: on") if group.rename else
+                            tr("Remove \"(1)\" from kept name: off")))
         number = next((n for n, m in enumerate(group.images) if m["path"] == preset), None)
         choice = "s" if preset == "s" else None if number is None else str(number) if number else ""
         preset = None
         if choice is None:
             # A server has no viewer apps; the page shows the pictures itself.
-            compare = [] if serving() else [("Compare", [("v", "Open images in viewer")])]
+            compare = [] if serving() else [(tr("Compare"), [("v", tr("Open images in viewer"))])]
             choice = ask(DecisionScreen(
-                prompt=f"Group {position} action: ",
+                prompt=tr("Group {position} action: ", position=position),
                 primary=_keep_description(group, config["delete_mode"], rel),
-                menu=[("Resolve", resolve), *compare,
-                      ("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), quit_entry()])],
+                menu=[(tr("Resolve"), resolve), *compare,
+                      (tr("Navigate"), [("p", tr("Previous open group")), ("t", tr("Groups overview")), quit_entry()])],
                 group=group, position=position, rel=rel))
 
         if choice == "s":
             if group.status == "pending":
                 group.status = "skipped"
                 stats.groups_skipped += 1
-            dim("Skipped - all files kept.")
+            dim(tr("Skipped - all files kept."))
             return "next"
         if choice == "q":
             raise UserQuit
@@ -1386,35 +1418,36 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                 stats.groups_skipped -= 1
             group.status = "ignored"
             stats.groups_ignored += 1
-            dim("Marked as not duplicates of #0 - they won't be shown together again.")
+            dim(tr("Marked as not duplicates of #0 - they won't be shown together again."))
             return "next"
         if choice == "i0" and count > 2:
             for meta in group.images[1:]:
                 ctx.ignores.add(group.images[0], meta)
-            dim(f"Marked #0 {rel(group.images[0]['path'])} as not a duplicate of the others.")
+            dim(tr("Marked #0 {path} as not a duplicate of the others.", path=rel(group.images[0]['path'])))
             del group.images[0], group.diffs[0]
-            with transient("Comparing the other images with each other..."):
+            with transient(tr("Comparing the other images with each other...")):
                 far = regroup_around(group, 0, config)
             if far is None:
                 if group.status == "skipped":
                     stats.groups_skipped -= 1
                 group.status = "ignored"
                 stats.groups_ignored += 1
-                dim("The other images are not close enough to each other - nothing left to decide here.")
+                dim(tr("The other images are not close enough to each other - nothing left to decide here."))
                 return "next"
             for meta, score in far:
                 shown = _far_text(score, group.limit)
-                warn(f"  Kept, not a duplicate of the new #0: {rel(meta['path'])} ({shown})")
+                warn("  " + tr("Kept, not a duplicate of the new #0: {path} ({shown})", path=rel(meta['path']), shown=shown))
             ctx.save()
             continue
         single = re.fullmatch(r"i(\d+)", choice)
         if single:
             number = int(single[1])
             if not 1 <= number < count:
-                warn(f"Choose an image from 1 to {count - 1}.")
+                warn(tr("Choose an image from 1 to {last}.", last=count - 1))
                 continue
             ctx.ignores.add(group.images[0], group.images[number])
-            dim(f"Marked #{number} {rel(group.images[number]['path'])} as not a duplicate.")
+            dim(tr("Marked #{number} {path} as not a duplicate.", number=number,
+                   path=rel(group.images[number]['path'])))
             del group.images[number], group.diffs[number]
             if len(group.images) == 1:
                 if group.status == "skipped":
@@ -1431,37 +1464,38 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
         if choice == "v":
             used = open_image_viewer(group.paths, config["viewer"])
             if used:
-                dim(f"Opened {count} images with {used}.")
+                dim(trn("Opened {n} image with {app}.", "Opened {n} images with {app}.", count, app=used))
             continue
 
         # Enter keeps the recommendation.
         keep_index = 0 if choice == "" else int(choice) if choice.isdigit() else None
         if keep_index is None or not 0 <= keep_index < count:
-            warn("Unknown option.")
+            warn(tr("Unknown option."))
             continue
 
         reason = None
         before = _snapshot(group)  # with every image, also those a chosen keeper takes out
         if keep_index != 0:
             chosen = keep_index
-            with transient(f"Comparing the other images with #{chosen}..."):
+            with transient(tr("Comparing the other images with #{chosen}...", chosen=chosen)):
                 far = regroup_around(group, chosen, config)
             if far is None:
-                warn(f"No other image is close enough to #{chosen} (limit {group.limit}) - nothing would be "
-                     f"removed. Keep another image or skip the group.")
+                warn(tr("No other image is close enough to #{chosen} (limit {limit}) - nothing would be removed. "
+                        "Keep another image or skip the group.", chosen=chosen, limit=group.limit))
                 continue
             keep_index = 0
             blank()
             show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")  # the new selection, numbered afresh, before acting on it
             for meta, score in far:
                 shown = _far_text(score, group.limit)
-                warn(f"  Kept, not a duplicate of #{chosen}: {rel(meta['path'])} ({shown})")
+                warn("  " + tr("Kept, not a duplicate of #{chosen}: {path} ({shown})", chosen=chosen,
+                        path=rel(meta['path']), shown=shown))
             reason = (f"{_match(group)} (worst diff {group.worst}/{group.limit} to the chosen image), "
                       f"user kept #{chosen}")
             ctx.save()
         if config["delete_mode"] == "permanent" and not confirm(
-                f"Permanently delete {len(group.images) - 1} file(s)? This cannot be undone.", tone="danger"):
-            info("Nothing deleted.")
+                permanent_question(len(group.images) - 1), tone="danger"):
+            info(tr("Nothing deleted."))
             if reason is not None:  # another keeper regrouped it: back to the group as found
                 group.images = [dict(m) for m in before["images"]]
                 group.diffs = list(before["diffs"])
@@ -1481,24 +1515,28 @@ def _handled_screen(group: Group, position: str, rel, back: bool = False):
     (its path) or skip the group ("s") instead, carried out after the undo."""
     can_undo = group.status == "done" and group.undo is not None
     if group.status == "ignored":
-        note = ("\nMarked as not duplicates - all files were kept. Delete .keepbest_ignore.json "
-                "in the scanned folder to be asked about such pairs again.")
+        note = "\n" + tr("Marked as not duplicates - all files were kept. Delete .keepbest_ignore.json in the "
+                         "scanned folder to be asked about such pairs again.")
     elif group.status == "over":
-        note = "\nNothing left to decide: a picture of this group was removed or changed meanwhile."
+        note = "\n" + tr("Nothing left to decide: a picture of this group was removed or changed meanwhile.")
     else:
         kept = rel(group.images[group.kept or 0]["path"])
         if can_undo:
-            note = (f"\nAlready decided in this dry run: keep {kept}, {group.removed} file(s) would be removed. "
-                    f"Keep another file, or skip the group, to change it.")
+            note = "\n" + trn("Already decided in this dry run: keep {kept}, {n} file would be removed. "
+                              "Keep another file, or skip the group, to change it.",
+                              "Already decided in this dry run: keep {kept}, {n} files would be removed. "
+                              "Keep another file, or skip the group, to change it.", group.removed, kept=kept)
         else:
-            note = f"\nAlready handled: kept {kept}, {group.removed} file(s) removed."
-    menu = [("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), quit_entry()])]
+            note = "\n" + trn("Already handled: kept {kept}, {n} file removed.",
+                              "Already handled: kept {kept}, {n} files removed.", group.removed, kept=kept)
+    menu = [(tr("Navigate"), [("p", tr("Previous open group")), ("t", tr("Groups overview")), quit_entry()])]
     count = len(group.images)
     if can_undo:
-        menu.insert(0, ("Change", [(f"0-{count - 1}", "Keep that file instead"), ("s", "Skip instead, keep all files"),
-                                   ("u", "Undo this decision and choose again")]))
-    screen = HandledScreen(prompt=f"Group {position} action: ", primary="Back to the overview" if back else "Continue",
-                           menu=menu,
+        menu.insert(0, (tr("Change"), [(f"0-{count - 1}", tr("Keep that file instead")),
+                                       ("s", tr("Skip instead, keep all files")),
+                                       ("u", tr("Undo this decision and choose again"))]))
+    screen = HandledScreen(prompt=tr("Group {position} action: ", position=position),
+                           primary=tr("Back to the overview") if back else tr("Continue"), menu=menu,
                            group=group, position=position, rel=rel, note=note)
     again = False
     while True:
@@ -1512,20 +1550,20 @@ def _handled_screen(group: Group, position: str, rel, back: bool = False):
             return "change", "s"
         if can_undo and choice.isdigit() and int(choice) < count:
             if int(choice) == (group.kept or 0):
-                dim("That file is the one kept already.")
+                dim(tr("That file is the one kept already."))
                 continue
             return "change", group.images[int(choice)]["path"]
         if choice in ("", "p", "t"):
             return {"p": "prev", "t": "overview"}.get(choice, "next")
-        warn("Unknown option.")
+        warn(tr("Unknown option."))
 
 
 def _look_first(groups: list[Group], clear: list[int], config: dict) -> bool:
     """Asked once before a real run removes the *clear* groups by itself: whether
     to look at the groups in the overview first."""
     choice = ask(FoundScreen(
-        prompt="Action: ", primary="Continue",
-        menu=[("Navigate", [("t", "Groups overview"), quit_entry()])],
+        prompt=tr("Action: "), primary=tr("Continue"),
+        menu=[(tr("Navigate"), [("t", tr("Groups overview")), quit_entry()])],
         clear=len(clear), borderline=sum(g.status == "pending" for g in groups) - len(clear),
         files=sum(len(groups[i].images) - 1 for i in clear), mode=config["delete_mode"]))
     if choice == "q":
@@ -1538,15 +1576,16 @@ def _overview(groups: list[Group], current: int | None, rel, clear: int = 0) -> 
     whether that group was opened from the list, rather than continued with).
     *clear*: how many groups continuing decides without asking."""
     if current is None:
-        primary = "Finish and show summary"
+        primary = tr("Finish and show summary")
     else:
-        primary = f"Continue with group {current + 1}"
+        primary = tr("Continue with group {number}", number=current + 1)
         if clear:
-            primary += f" ({clear} clear group{'s' if clear != 1 else ''} without asking)"
+            primary = trn("Continue with group {number} ({n} clear group without asking)",
+                          "Continue with group {number} ({n} clear groups without asking)", clear, number=current + 1)
     while True:
         choice = ask(OverviewScreen(
-            prompt="Action: ", primary=primary,
-            menu=[("Navigate", [(f"1-{len(groups)}", "Jump to group"), quit_entry()])],
+            prompt=tr("Action: "), primary=primary,
+            menu=[(tr("Navigate"), [(f"1-{len(groups)}", tr("Jump to group")), quit_entry()])],
             groups=groups, current=current, rel=rel))
         if choice == "":
             return current, False
@@ -1554,7 +1593,7 @@ def _overview(groups: list[Group], current: int | None, rel, clear: int = 0) -> 
             raise UserQuit
         if choice.isdigit() and 1 <= int(choice) <= len(groups):
             return int(choice) - 1, True
-        warn("Unknown option.")
+        warn(tr("Unknown option."))
 
 
 def _next_open(groups: list[Group], after: int) -> int | None:
@@ -1617,7 +1656,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
                 index, revisit = first, False
                 continue
             if interactive and not finished:
-                success("\nReached the last group.")
+                success("\n" + tr("Reached the last group."))
                 choice, opened = overview(None)
                 if choice is not None:
                     index, revisit = choice, True
@@ -1626,7 +1665,8 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
                 return True
             left = sum(g.is_open for g in groups)
             if left and ctx.store is not None:
-                return confirm(f"Keep the saved session to come back to the {left} open group(s) later?")
+                return confirm(trn("Keep the saved session to come back to the {n} open group later?",
+                                   "Keep the saved session to come back to the {n} open groups later?", left))
             return False
 
         group = groups[index]
@@ -1637,7 +1677,8 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             first = next((i for i, g in enumerate(groups) if g.status == "pending" and not g.similar
                           and not paths.isdisjoint(g.paths)), None)
             if group.similar and first is not None:   # opened from the overview: the other group's decision can change this one
-                info(f"Group {first + 1} comes first: it has copies of a picture in group {index + 1}.")
+                info(tr("Group {first} comes first: it has copies of a picture in group {number}.", first=first + 1,
+                        number=index + 1))
                 index = first
                 continue
             was_skipped = group.status == "skipped"
@@ -1696,7 +1737,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             undo_decision(group, stats, ctx)
             asked.add(index)
             ctx.save(groups, index)
-            info("Decision undone - choose again.")
+            info(tr("Decision undone - choose again."))
             revisit = True
         elif navigation == "next" and opened:   # back to the list it was opened from
             choice, opened = overview(_next_open(groups, index))
@@ -1708,7 +1749,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             if earlier:
                 index, revisit = earlier[-1], True
             else:
-                warn("No earlier open group.")
+                warn(tr("No earlier open group."))
                 revisit = True
         elif navigation == "overview":
             choice, opened = overview(index)
@@ -1719,7 +1760,7 @@ def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stat
                         ctx: RunContext, hints: list[list[Path]] | None = None) -> tuple[bool, list[Group]]:
     """Returns (keep the saved session?, the groups found)."""
     limit, preset = resolve_limit(config)
-    banner("Stage 3 · Visually identical images")
+    banner(tr("Stage 3 · Visually identical images"), step="3")
     show("stage3_header", limit=limit, preset=preset, confirm_mode=confirm_mode, delete_mode=config["delete_mode"])
 
     similar = config["similar_copies"] and confirm_mode != "never"   # always asked about
@@ -1729,13 +1770,14 @@ def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stat
     if similar and crops.available():
         more = find_similar(left, config, ctx.ignores, hints)
         if more:
-            info(f"{len(more)} more group(s) of cropped or changed copies - you are asked about each.")
+            info(trn("{n} more group of cropped or changed copies - you are asked about it.",
+                     "{n} more groups of cropped or changed copies - you are asked about each.", len(more)))
         groups += more
     if hints is not None:
         for group in groups:
             group.ask = _apart(group.paths)
     if not groups:
-        dim("No visually identical images found.")
+        dim(tr("No visually identical images found."))
         return False, groups
     for group in groups:
         group.rename = ctx.rename
@@ -1798,15 +1840,20 @@ def resume_review(data: dict, config: dict, confirm_mode: str, stats: Stats, rel
                   open_overview: bool = False) -> bool:
     """Continue a saved session. *open_overview*: a finished dry run opened again,
     its groups shown in the overview, where decided ones can still change."""
-    banner("Stage 3 · Visually identical images (" + ("opened" if open_overview else "resumed")
-           + (") - dry run" if ctx.dry else ")"))
+    if ctx.dry:
+        title = (tr("Stage 3 · Visually identical images (opened) - dry run") if open_overview else
+                 tr("Stage 3 · Visually identical images (resumed) - dry run"))
+    else:
+        title = tr("Stage 3 · Visually identical images (resumed)")
+    banner(title, step="3")
     ctx.exact_groups = [ExactGroup.from_dict(e) for e in data.get("exact_groups", [])]
     loaded = [Group.from_dict(g) for g in data["groups"]]
     groups, dropped_groups, dropped_images = validate_groups(loaded)
     ctx.groups = groups
     if dropped_groups or dropped_images:
-        warn(f"Files changed on disk since the session was saved: {dropped_groups} group(s) and "
-             f"{dropped_images} image(s) were dropped. Run a new scan to pick them up again.")
+        warn(tr("Files changed on disk since the session was saved; dropped: {groups}, {images}. Run a new scan to "
+                "pick them up again.", groups=trn("{n} group", "{n} groups", dropped_groups),
+                images=trn("{n} image", "{n} images", dropped_images)))
     groups, hidden = drop_ignored(groups, ctx.ignores)
     ctx.groups = groups
     report_ignored(hidden, groups)
@@ -1814,8 +1861,10 @@ def resume_review(data: dict, config: dict, confirm_mode: str, stats: Stats, rel
     groups, tightened = tighten_groups(groups, new_limit)
     if tightened:
         ctx.groups = groups
-        info(f"Stricter limit {new_limit}: {tightened} image(s) above it no longer count as duplicates; "
-             f"{sum(g.is_open for g in groups)} open group(s) remain.")
+        info(tr("Stricter limit {limit}: {images}; {groups}.", limit=new_limit,
+                images=trn("{n} image above it no longer counts as a duplicate",
+                           "{n} images above it no longer count as duplicates", tightened),
+                groups=trn("{n} open group remains", "{n} open groups remain", sum(g.is_open for g in groups))))
     # Settings that don't need a new scan apply to the groups still open.
     for group in groups:
         if group.is_open:
@@ -1827,10 +1876,11 @@ def resume_review(data: dict, config: dict, confirm_mode: str, stats: Stats, rel
     if open_overview and groups:
         return review_groups(groups, config, confirm_mode, stats, rel, ctx, overview_first=True)
     if not open_groups:
-        info("Nothing left to review in the saved session.")
+        info(tr("Nothing left to review in the saved session."))
         return False
     done = len(groups) - len(open_groups)
-    info(f"Resuming: {done} of {len(groups)} groups already done, {len(open_groups)} to go.")
+    info(trn("Resuming: {done} of {n} group already done, {left} to go.",
+             "Resuming: {done} of {n} groups already done, {left} to go.", len(groups), done=done, left=len(open_groups)))
     # The saved index counts every group saved; the ones left out above moved the rest up.
     remaining = set(map(id, groups))
     saved_index = sum(id(g) in remaining for g in loaded[:int(data.get("index", 0))])
@@ -1896,10 +1946,11 @@ def _apply_all_exact(exact_groups: list[ExactGroup], config: dict, stats: Stats,
     """Carry out a dry run's Stage 1 and 2 groups as they were decided. Remuxes
     skipped in the dry run are left alone. Returns {old path: new path} of the renames."""
     renamed = {}
-    for kind, title in (("exact", "Stage 1 · Identical files"), ("remux", "Stage 2 · Remuxed videos")):
+    for kind, step, title in (("exact", "1", tr("Stage 1 · Identical files")),
+                              ("remux", "2", tr("Stage 2 · Remuxed videos"))):
         of_kind = [g for g in exact_groups if g.kind == kind]
         if of_kind:
-            banner(title)
+            banner(title, step=step)
         for number, group in enumerate(of_kind, 1):
             check_stop()
             for f in group.files:  # Stage 1 may have renamed a file of a remux group
@@ -1915,7 +1966,8 @@ def _apply_all_exact(exact_groups: list[ExactGroup], config: dict, stats: Stats,
                 renamed[old_path] = new_path
     skipped = sum(g.status == "skipped" for g in exact_groups)
     if skipped:
-        dim(f"\n{skipped} remux group(s) skipped in the dry run were left as they are.")
+        dim("\n" + trn("{n} remux group skipped in the dry run was left as it is.",
+                       "{n} remux groups skipped in the dry run were left as they are.", skipped))
     return renamed
 
 
@@ -1931,9 +1983,10 @@ def apply_dry_run(exact_groups: list[ExactGroup], groups: list[Group], config: d
     decided, dropped_images = _check_decided(decided)
     ctx.groups = decided
     if dropped_files or dropped_images:
-        warn(f"{dropped_files + dropped_images} file(s) changed on disk since the dry run and were left alone.")
+        warn(trn("{n} file changed on disk since the dry run and was left alone.",
+                 "{n} files changed on disk since the dry run and were left alone.", dropped_files + dropped_images))
     if decided or skipped:
-        banner("Stage 3 · Visually identical images")
+        banner(tr("Stage 3 · Visually identical images"), step="3")
     for number, group in enumerate(decided, 1):
         check_stop()
         _settle_shared(group, ctx)
@@ -1947,7 +2000,9 @@ def apply_dry_run(exact_groups: list[ExactGroup], groups: list[Group], config: d
         _resolve(group, 0, config, stats, rel, ctx, automatic=automatic, reason=reason)
     if skipped:
         stats.groups_skipped += sum(g.status not in ("ignored", "over") for g in skipped)
-        dim(f"\n{len(skipped)} group(s) skipped or marked as not duplicates in the dry run were left as they are.")
+        dim("\n" + trn("{n} group skipped or marked as not duplicates in the dry run was left as it is.",
+                       "{n} groups skipped or marked as not duplicates in the dry run were left as they are.",
+                       len(skipped)))
 
 
 def remaining_dry_run(data: dict, now: dict[Path, Path | None]) -> dict | None:
