@@ -42,6 +42,8 @@ All notable changes to keepbest are documented here. The format follows
   each click took a second or more.
 - The settings and the folder list stay on the page while keepbest works out their next state. They
   sometimes vanished and came back a moment later.
+- **Two answers to one question at nearly the same moment**, such as from two tabs: the first counts. Before, the
+  second could replace it.
 - **A NAS's recycle bin (`#recycle`) is no longer scanned.** Files deleted there counted as copies, and one
   of them could be the copy that was kept.
 

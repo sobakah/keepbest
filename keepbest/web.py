@@ -696,7 +696,7 @@ class WebFront(Front):
         """The page's answer to question *qid*, checked against what it asked."""
         with self._cond:
             question = self.question
-            if question is None or question["id"] != qid:
+            if question is None or question["id"] != qid or qid in self._answers:   # the first answer counts
                 raise ApiError(409, tr("That question is no longer open."))
             if self.update is not None and self.update["state"] in ("installing", "restarting"):
                 raise ApiError(409, tr("{name} is being updated; it starts again in a moment.", name=NAME))

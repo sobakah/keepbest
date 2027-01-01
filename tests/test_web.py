@@ -143,6 +143,20 @@ def test_a_setting_is_chosen_directly_when_its_options_change_on_the_way(library
     assert finish(page, result) == 0
 
 
+def test_the_first_of_two_answers_counts(library, serve):
+    """A second one just after it, before the flow has taken the first, turned Quit into Enter."""
+    visual_pair(library)
+    page, result = serve(library.path)
+    q = page.question()
+    page_front = front.current()
+    with page_front._cond:                                       # the flow can't take an answer yet
+        page_front.answer(q["id"], "q")
+        with pytest.raises(web.ApiError) as caught:
+            page_front.answer(q["id"], "")
+    assert caught.value.status == 409
+    assert finish(page, result) == 0
+
+
 def test_answers_are_checked(library, serve):
     visual_pair(library)
     page, result = serve(library.path)
