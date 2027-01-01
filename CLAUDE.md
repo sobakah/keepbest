@@ -210,6 +210,7 @@ found.
 - **Cropped copies (`find_similar`) are always asked about**, and not looked for when nobody is asked. Their
   limit is `crops.MARGIN` above the normal one, also in `tighten_groups`. `regroup_around` uses
   `crops.match`, which sees either picture as the part.
+- Of two that show the same but for a narrow edge, the better picture is #0 (`better_part`), not the one that shows more.
 - `place` is a picture's frame in #0's, so it changes with the keeper. `spot` is always in #0's frame.
 - A picture can be kept by a normal group and be in a similar one: no other groups overlap. The normal one is
   decided first, `_settle_shared` takes out what it removed, and undoing it reopens the similar one.

@@ -15,7 +15,8 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
 from .image_utils import (SEARCH_SIDE as SIDE, Thumbnail, _high_bit, _normalize, _square_side, aspect_ratio_close,
-                          comparison_thumbnail, difference_spot, search_thumbnail)
+                          better_part, comparison_thumbnail, deciding_criterion, difference_spot, score_image,
+                          search_thumbnail)
 
 try:
     import numpy as np
@@ -35,6 +36,7 @@ ALIKE = .92           # ... and once it fits: other pictures stay below 0.9
 CANDIDATES = 8        # windows looked at more closely, for each picture
 TEXTURE = 6.0         # a picture with less in it than this (sky, a plain colour) fits nearly anywhere
 MARGIN = 12           # similar pictures are always asked about: what their score may exceed the limit by
+SAME_PART = .9        # a part with this share of the other picture shows the same: better_part decides
 CHUNK = 128           # pictures looked at together ...
 COLUMNS = 2048        # ... and how many others they are compared with at once: this bounds the memory
 
@@ -307,6 +309,38 @@ def compare(task: tuple, size: int, limit: int, max_aspect_diff: float) -> tuple
         tuple(round(v, 5) for v in (x, y, w, h))
 
 
+def part_is_better(keeper: dict, other: dict, place: tuple | None) -> bool:
+    """Whether *other*, at *place* in *keeper*'s frame, is the one to keep."""
+    if place is None:
+        return score_image(other) > score_image(keeper)
+    share = place[2] * place[3]
+    return share >= SAME_PART and better_part(keeper, other, share)[0]
+
+
+def beaten(keeper: dict, other: dict, place: tuple | None) -> str | None:
+    """In what *other* ranks below the kept picture, if it does (deciding_criterion)."""
+    if place is None:
+        return deciding_criterion(keeper, other)
+    share = place[2] * place[3]
+    if min(share, 1 / share) < SAME_PART:
+        return "part" if share < 1 else None
+    try:
+        part_wins, criterion = (better_part(keeper, other, share) if share < 1 else better_part(other, keeper, 1 / share))
+    except (KeyError, TypeError):   # a session from an older version
+        return None
+    return criterion if part_wins == (share >= 1) else None
+
+
+def turned(result: tuple) -> tuple:
+    """compare's result seen from the other picture: the one that was #0 is beside it now."""
+    score, spot, place = result
+    if place is None:
+        return result
+    (left, top, part), (x, y, w, h) = spot, place
+    return score, tuple(round(v, 5) for v in ((left - x) / w, (top - y) / h, part / max(w, h))), \
+        tuple(round(v, 5) for v in (-x / w, -y / h, 1 / w, 1 / h))
+
+
 def match(keeper: dict, other: dict, size: int, limit: int, max_aspect_diff: float) -> tuple | None:
     """compare for two pictures alone, whichever shows more: (score, spot, place) of
     *other* beside *keeper*. Used when another picture of a group is to be kept."""
@@ -326,10 +360,5 @@ def match(keeper: dict, other: dict, size: int, limit: int, max_aspect_diff: flo
         result = compare((pair[a], pair[b], box), size, limit, max_aspect_diff)
         if result is None or best is not None and best[0] <= result[0]:
             continue
-        if a == 1 and result[2] is not None:   # the keeper is the part: seen from it, the other one is bigger
-            x, y, w, h = result[2]
-            left, top, part = result[1]
-            result = (result[0], tuple(round(v, 5) for v in ((left - x) / w, (top - y) / h, part / max(w, h))),
-                      tuple(round(v, 5) for v in (-x / w, -y / h, 1 / w, 1 / h)))
-        best = result
+        best = turned(result) if a == 1 else result   # the keeper can be the part
     return best

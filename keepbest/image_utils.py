@@ -467,16 +467,18 @@ def aspect_ratio_close(a, b, tolerance):
     return abs(ra - rb) / max(ra, rb) <= tolerance
 
 
+def _lossless_rank(meta) -> bool:
+    lossless = meta.get('lossless_rank')   # missing in an older session (or an image saved again from one)
+    return meta['lossless'] is True if lossless is None else lossless
+
+
 def score_image(meta):
     """Higher is better: resolution, then lossless over lossy or unknown (a lossy
     re-encode must never beat its lossless master; JXL counts as lossless here
     with "prefer_jxl"), then format preference, then a name without
     a copy number ("photo.jpg" beats "photo (1).jpg"), then bits-per-pixel (less
     compressed, meaningful within one format), then oldest file."""
-    lossless = meta.get('lossless_rank')
-    if lossless is None:  # an older session (or an image saved again from one)
-        lossless = meta['lossless'] is True
-    return (meta['resolution'], lossless, meta['format_rank'],
+    return (meta['resolution'], _lossless_rank(meta), meta['format_rank'],
             not meta['numbered'],
             meta['bpp'], -meta['age'])
 
@@ -496,6 +498,28 @@ def deciding_criterion(keeper: dict, other: dict) -> str | None:
     except (KeyError, TypeError):
         return None
     return None
+
+
+SAME_SCALE = 1.1             # up to this, the pixels one picture has more for the same part don't count ...
+CLEARLY_COMPRESSED = 1.25    # ... and from this on, its bits per pixel do
+
+
+def better_part(whole: dict, part: dict, share: float) -> tuple[bool, str]:
+    """Which of two pictures is kept that show the same, but for a narrow edge *part* lacks
+    (*share*: what it shows of *whole*): whether it is *part*, and the criterion. As score_image,
+    for what both show: by the number of its pixels alone, the edge would always decide."""
+    scale = part['resolution'] / (whole['resolution'] * share)
+    if max(scale, 1 / scale) > SAME_SCALE:
+        return scale > 1, "resolution"
+    for name, a, b in (("lossless", _lossless_rank(whole), _lossless_rank(part)),
+                       ("format", whole['format_rank'], part['format_rank'])):
+        if a != b:
+            return b > a, name
+    if not _lossless_rank(whole):
+        low, high = sorted((whole['bpp'], part['bpp']))
+        if high > low * CLEARLY_COMPRESSED:
+            return part['bpp'] == high, "bpp"
+    return False, "part"
 
 
 def _rgb(thumb):

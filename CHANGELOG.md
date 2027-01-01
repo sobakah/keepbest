@@ -6,6 +6,11 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A missing edge no longer outweighs the quality:** when two pictures show the same but for a narrow edge, the one
+  with more detail or less compression is recommended, not the one that shows one per cent more.
+
 ## [1.4.0] — 2027-01-01
 
 ### Added

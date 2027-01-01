@@ -45,6 +45,7 @@ Some files are special:
 After that, keepbest looks for pictures that show a part of another one. It compares parts of different shapes and sizes of every picture with all the others, moves the best ones until they fit, and scores the pixels as above.
 
 - You are always asked about them, and the picture that shows more is recommended. The page says how much of it the crop shows.
+- If only a narrow edge is missing (up to a tenth of the picture), the better picture is recommended: clearly more pixels for the same part, a lossless or preferred format, or clearly less compression. If they are alike in all of these, it's the one that shows more.
 - With `--auto`, or **Confirm** set to *never*, they aren't looked for.
 - Crops down to about a third of the picture's area are found.
 - The score may exceed the limit by 12. This also finds copies that were sharpened or compressed too much to count as identical.

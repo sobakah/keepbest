@@ -36,13 +36,13 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import container
 from . import front as front_mod
-from . import i18n, selfupdate, servermode, trashview
+from . import crops, i18n, selfupdate, servermode, trashview
 from .config import NAME, PROJECT_URL, __version__, expand
 from .core_logic import CONFIRM_OPTIONS, PRESET_NAMES, format_size
 from .front import (AfterDryRunScreen, BackToStart, DecisionScreen, EndScreen, FolderRow, FolderScreen, FoundScreen,
                     Front, HandledScreen, Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
 from .i18n import tr, trn
-from .image_utils import IMAGE_EXTENSIONS, deciding_criterion, preview_jpeg
+from .image_utils import IMAGE_EXTENSIONS, preview_jpeg
 from .video import VIDEO_EXTENSIONS, is_other_file
 
 log = logging.getLogger(__name__)
@@ -162,14 +162,6 @@ def _lossless(meta: dict) -> str:
     return {True: "lossless", None: "unknown"}.get(meta.get("lossless"), "lossy")
 
 
-def _beaten(keeper: dict, meta: dict) -> str | None:
-    """In what *meta* ranks below the kept file: a crop shows less, whatever else it has."""
-    place = meta.get("place")
-    if place is None:
-        return deciding_criterion(keeper, meta)
-    return "part" if place[2] * place[3] < 1 else None
-
-
 def _present(file_id, path) -> str | None:
     """*path*'s id for opening it or showing it in its folder, while it is on disk
     (after a real run, only the kept file of a group is)."""
@@ -194,7 +186,7 @@ def visual_group(group, rel, preview=None) -> dict:
                     "bpp": round(meta["bpp"], 2) if meta.get("bpp") is not None else None, "diff": diff,
                     "spot": meta.get("spot"), "place": meta.get("place"), "preview": _present(preview, meta["path"]),
                     "file": _present(preview, meta["path"]),
-                    "beaten": _beaten(keeper, meta) if keeper is not None and i != kept else None,
+                    "beaten": crops.beaten(keeper, meta, meta.get("place")) if keeper is not None and i != kept else None,
                     "jxlPreferred": meta.get("format") == "JXL" and bool(meta.get("lossless_rank"))
                                     and meta.get("lossless") is not True}
                    for i, (meta, diff) in enumerate(zip(group.images, group.diffs))],

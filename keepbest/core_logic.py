@@ -1364,21 +1364,37 @@ def find_similar(images: list[dict], config: dict, rel, ignores=None,
         raise
     workers.shutdown(wait=True)
 
-    # {the picture that shows more, or the better one of the same part: {the other one: result}}
+    # {the picture that shows more, or the better one where both show the same: {the other one: result}}
     shows = defaultdict(dict)
     for (a, b, _, _), result in zip(found, results):
         if result is None:
             continue
-        if result[2] is None and score_image(images[b]) > score_image(images[a]):
+        if result[2] is None and crops.part_is_better(images[a], images[b], None):
             a, b = b, a
         if b not in shows[a] or result[0] < shows[a][b][0]:
             shows[a][b] = result
     parts = {b for others in shows.values() for b in others}
     groups, used = [], set()
+
+    def beside(a: int, b: int) -> bool:
+        """Whether *b* can be in a group around *a*: compared now, where the search didn't."""
+        if b not in shows[a] and wanted(a, b):
+            result = crops.match(images[a], images[b], config["compare_size"], limit, config["max_aspect_diff"])
+            if result is not None:
+                shows[a][b] = result
+        return b in shows[a]
+
     for a in sorted(shows, key=lambda i: (i not in parts, score_image(images[i])), reverse=True):
         others = sorted((b for b in shows[a] if b not in used), key=lambda i: score_image(images[i]), reverse=True)
         if a in used or not others:
             continue
+        # A better picture without a narrow edge becomes #0, unless the group would lose one of the others.
+        for b in [b for b in others if crops.part_is_better(images[a], images[b], shows[a][b][2])]:
+            shows[b][a] = crops.turned(shows[a][b])
+            if all(beside(b, c) for c in others if c != b):
+                a, others = b, sorted((c for c in shows[b] if c not in used), key=lambda i: score_image(images[i]),
+                                      reverse=True)
+                break
         used.update([a, *others])
         members = [{**images[b], "spot": shows[a][b][1], "place": shows[a][b][2]} for b in others]
         groups.append(Group(images=[{**images[a], "spot": None, "place": None}, *members],

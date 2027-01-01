@@ -109,6 +109,43 @@ def test_a_crop_is_asked_about_and_the_whole_picture_recommended(cropped, run_cl
     assert cropped.files() == ["a.png"] + [f"other {n}.png" for n in range(2, 6)]
 
 
+@pytest.mark.parametrize("edge, kept", [(.01, "big.jpg"), (.02, "big.jpg"), (.1, "small.jpg")])
+def test_a_narrow_edge_does_not_outweigh_the_resolution(library, run_cli, edge, kept):
+    """The same crop at two sizes: the smaller one was recommended, as it showed 1 % more."""
+    library.photo("small.jpg", 1, (1600, 1200))
+    library.variant("small.jpg", "big.jpg", cut(edge, edge, 1 - 2 * edge, 1 - 2 * edge), quality=90)
+    library.variant("small.jpg", "small.jpg", cut(0, 0, 1, 1, .5), quality=90)
+    [decision] = asked(run_cli(library.path, keys=["", "", "", "q"]), "DecisionScreen")
+    best, other = decision["group"]["images"]
+    assert best["name"] == kept and other["beaten"] == ("part" if kept == "small.jpg" else "resolution")
+    share = (1 - 2 * edge) ** 2
+    assert other["place"][2] * other["place"][3] == pytest.approx(share if kept == "small.jpg" else 1 / share, abs=.02)
+    assert -.01 <= decision["group"]["spot"][0] <= 1 and -.01 <= decision["group"]["spot"][1] <= 1
+
+
+@pytest.mark.parametrize("whole, part, kept, why", [(15, 92, "part.jpg", "bpp"), (85, 85, "whole.jpg", "part"),
+                                                    (92, 15, "whole.jpg", "bpp")], ids=["worse", "alike", "better"])
+def test_a_narrow_edge_does_not_outweigh_the_compression(library, run_cli, whole, part, kept, why):
+    """The one with the edge has some more pixels for it, which isn't a better resolution."""
+    library.photo("whole.jpg", 1, (1600, 1200))
+    library.variant("whole.jpg", "part.jpg", cut(.01, .01, .98, .98), quality=part)
+    library.variant("whole.jpg", "whole.jpg", cut(0, 0, 1, 1), quality=whole)
+    [decision] = asked(run_cli(library.path, keys=["", "", "", "q"]), "DecisionScreen")
+    best, other = decision["group"]["images"]
+    assert (best["name"], other["beaten"]) == (kept, why)
+
+
+@pytest.mark.parametrize("third", [(0, 0, .5, .8), (0, 0, .94, 1)], ids=["a crop", "another better one"])
+def test_no_picture_is_lost_to_a_better_one_without_an_edge(library, run_cli, third):
+    """The better one took the whole picture into its group, and what matched only that one was never asked about."""
+    library.photo("whole.jpg", 1, (1600, 1200))
+    library.variant("whole.jpg", "better.jpg", cut(.06, 0, .94, 1), quality=92)
+    library.variant("whole.jpg", "third.jpg", cut(*third), quality=92)
+    library.variant("whole.jpg", "whole.jpg", cut(0, 0, 1, 1), quality=15)
+    decisions = asked(run_cli(library.path, keys=["", "s", "s", "s", "q"]), "DecisionScreen")
+    assert {n for d in decisions for n in names(d)} == {"whole.jpg", "better.jpg", "third.jpg"}
+
+
 @pytest.mark.parametrize("how", ["auto", "never", "off"])
 def test_crops_are_left_alone_without_questions(cropped, run_cli, config_file, how):
     before = cropped.files()
