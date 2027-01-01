@@ -72,7 +72,7 @@ const Mode = ({ mode }) => {
   const [text, cls] = MODES[mode] || [String(mode).toUpperCase(), 'b-plain'];
   return html`<span class=${'badge ' + cls}>${text}</span>`;
 };
-const WHY_ASKED = { similar: 'Similar' };
+const WHY_ASKED = { similar: 'Similar', folders: 'Different folders' };
 const Verdict = ({ borderline, why }) => (borderline
   ? html`<span class="badge b-borderline">${WHY_ASKED[why] || 'Borderline'}</span>` : html`<span class="badge b-ok">Confident</span>`);
 const Key = ({ k }) => (k === '' ? html`<kbd>Enter</kbd>` : html`<kbd>${k}</kbd>`);
@@ -846,6 +846,7 @@ function RemuxView({ question, answer, sending }) {
   const togglePlayer = (e) => { prefs.pictures = !player; setPlayer(!player); e.currentTarget.blur(); };
   return html`<div class="stack">
     <div class="row"><span class="mono">[${q.number}/${q.total}]</span><span class="badge b-keep">Remux</span>
+      ${g.ask && html`<span class="badge b-borderline">${WHY_ASKED.folders}</span>`}
       ${TRACK_BADGE[g.tracks] && html`<span class="badge b-borderline">${TRACK_BADGE[g.tracks]}</span>`}
       ${g.tracks === 'covered' && html`<span class="badge b-ok">Covering copy</span>`}</div>
     <p class="muted">${TRACK_TEXT[g.tracks] || TRACK_TEXT.differ}</p>

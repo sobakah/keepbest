@@ -975,10 +975,13 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
             stages = set(settings["stages"].split(","))
             remaining, exact_groups, remux_groups = files, [], []
             if "1" in stages:
-                remaining, exact_groups = find_exact_duplicates(files, config, stats, rel, ctx)
+                remaining, exact_groups = find_exact_duplicates(
+                    files, config, stats, rel, ctx, settings["groups"] if grouped else None,
+                    ask=settings["confirm"] != "never")
                 ctx.exact_groups = exact_groups
             if "2" in stages:
-                remaining, remux_groups = find_remuxes(remaining, config, settings["confirm"], stats, rel, ctx)
+                remaining, remux_groups = find_remuxes(remaining, config, settings["confirm"], stats, rel, ctx,
+                                                       renamed_groups(settings["groups"], ctx.renamed) if grouped else None)
             ctx.exact_groups = exact_groups + remux_groups
             remaining = [f for f in remaining if not is_video(f)]  # visual matching is for images only
             if "3" in stages:

@@ -23,6 +23,8 @@ def mode_badge(delete_mode: str) -> str:
 def verdict(group) -> str:
     if group.similar:
         return badge("SIMILAR", StyleUI.YELLOW)
+    if group.ask:
+        return badge("DIFFERENT FOLDERS", StyleUI.YELLOW)
     if group.borderline:
         return badge("BORDERLINE", StyleUI.YELLOW)
     return badge("CONFIDENT ", StyleUI.GREEN)

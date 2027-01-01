@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import pictures
-from conftest import asked, shown, summary
+from conftest import asked, make_video, requires_ffmpeg, shown, summary
 from keepbest import app
 
 
@@ -111,7 +111,7 @@ def test_no_groups_left_is_not_an_error(library, run_cli, tmp_path):
 def test_the_page_names_the_groups_and_has_no_folder_to_change(pairs, run_cli, tmp_path):
     lib = pairs
     groups = groups_file(tmp_path, [lib / "one/a.png", lib / "two/a.jpg"])
-    result = run_cli("--groups", groups, "--dry-run", keys=["", "q"])
+    result = run_cli("--groups", groups, "--dry-run", keys=["", "", "", "q"])
     start = asked(result, "StartScreen")[0]
     assert start["groups"] == 1 and start["groupsFrom"] == "picktag"
     assert start["target"] == str(lib.path)
@@ -298,7 +298,7 @@ def test_a_carried_out_dry_run_that_failed_to_remove_ends_with_1(library, run_cl
     library.copy_of("a.png", "locked/a copy.png")
     locked.chmod(0o555)
     groups = groups_file(tmp_path, [library / "a.png", library / "locked/a copy.png"])
-    grouped = run_cli("--groups", groups, keys=["4", "", "", "y", "q"])   # dry run, start, carry out, yes, quit
+    grouped = run_cli("--groups", groups, keys=["4", "", "", "", "", "y", "q"])   # dry run, start, keep, finish, carry out, yes, quit
     assert summary(grouped)["failed"] == 1 and grouped.returncode == 1
 
 
@@ -322,3 +322,39 @@ def test_two_groups_runs_keep_each_others_marks(tmp_path):
     again = IgnoreList(Path("/"), file=shared)
     assert again.contains(meta("a.jpg"), meta("b.jpg")) and again.contains(meta("c.jpg"), meta("d.jpg"))
     assert len(json.loads(shared.read_text())["pairs"]) == 2
+
+
+# --- copies in different folders may be there on purpose --------------------------
+def test_identical_files_in_different_folders_are_asked_about(library, run_cli, tmp_path):
+    a = library.photo("one/a.png", 1)
+    b = library.copy_of("one/a.png", "two/a.png")
+    c = library.copy_of("one/a.png", "two/a (1).png")
+    groups = groups_file(tmp_path, [a, b, c])
+    result = run_cli("--groups", groups, keys=["", "i", "", "q"])
+    assert summary(result)["exact"] == 1                 # the copy in the same folder goes by itself
+    [decision] = asked(result, "DecisionScreen")
+    assert decision["group"]["why"] == "folders" and decision["group"]["worst"] == 0
+    assert library.files() == ["one/a.png", "two/a.png"]
+    # "Not duplicates" is remembered: no question next time
+    again = run_cli("--groups", groups, keys=["", "q"])
+    assert not asked(again, "DecisionScreen")
+    assert library.files() == ["one/a.png", "two/a.png"]
+
+
+def test_identical_files_of_different_groups_are_not_compared(library, run_cli, tmp_path):
+    files = [library.photo("a.png", 1), library.photo("b.png", 2), library.copy_of("a.png", "a again.png"),
+             library.photo("c.png", 3)]
+    result = run_cli("--groups", groups_file(tmp_path, files[:2], files[2:]), "--auto")
+    assert summary(result)["exact"] == 0
+    assert len(library.files()) == 4
+
+
+@requires_ffmpeg
+def test_identical_videos_in_different_folders_are_asked_about(library, run_cli, tmp_path):
+    a = make_video(library / "one/a.mkv")
+    (library / "two").mkdir()
+    b = library.copy_of("one/a.mkv", "two/a.mkv")
+    result = run_cli("--groups", groups_file(tmp_path, [a, b]), keys=["", "s", "q"])
+    [remux] = asked(result, "RemuxScreen")
+    assert remux["group"]["ask"] is True
+    assert library.files() == ["one/a.mkv", "two/a.mkv"]

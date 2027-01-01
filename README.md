@@ -135,7 +135,7 @@ keepbest ~/Pictures -r --auto               # removes the copies
 ## With other programs
 
 - [media-optimizer](https://github.com/sobakah/media-optimizer) converts pictures and videos to smaller formats. If it's installed, keepbest offers it at the end of a run, for the same folders.
-- [picktag](https://github.com/sobakah/picktag) sends pictures with the same tags to keepbest to compare, and moves the tags of a removed copy to the kept file.
+- [picktag](https://github.com/sobakah/picktag) sends pictures with the same tags to keepbest to compare. Copies in different folders may be there on purpose, so keepbest asks about those. picktag moves the tags of a removed copy to the kept file.
 
 How a program of your own can start keepbest or follow its changes is described in [docs/INTERFACES.md](docs/INTERFACES.md).
 

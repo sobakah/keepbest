@@ -170,7 +170,7 @@ def _present(file_id, path) -> str | None:
 
 def _why_asked(group) -> str | None:
     """Why a visual group is asked about, besides its scores."""
-    return "similar" if group.similar else None
+    return "similar" if group.similar else "folders" if group.ask else None
 
 
 def visual_group(group, rel, preview=None) -> dict:
@@ -201,7 +201,7 @@ def visual_group(group, rel, preview=None) -> dict:
 def exact_group(group, rel, file_id=None) -> dict:
     """An exact or remux group for the page; *file_id* gives the id a file still on disk
     is played (`media`) and opened by (`file`; a picture's preview too)."""
-    return {"kind": group.kind, "tracks": group.tracks, "status": group.status,
+    return {"kind": group.kind, "tracks": group.tracks, "status": group.status, "ask": group.ask,
             "files": [{"name": rel(f["path"]), "size": format_size(f["size"]), "streams": f.get("streams", ""),
                        "media": _present(file_id, f["path"]), "type": _video_type(f["path"]),
                        "video": Path(f["path"]).suffix.lower() in VIDEO_EXTENSIONS,

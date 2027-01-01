@@ -512,7 +512,7 @@ def test_groups_from_the_service_are_compared_on_the_page(library, checkout):
     service.call("CompareGroups", "aaaya{sv}", (groups, {"DryRun": ("b", True), "From": ("s", "picktag")}), "call")
     assert drain(service, timeout=30) == [("return", "call", "sb", ("1", True))]
     run = service.runs["1"]
-    questions, typos, _ = drive(Page(opened[0]), ["", "q"], run.process)
+    questions, typos, _ = drive(Page(opened[0]), ["", "", "", "q"], run.process)
     assert not typos
     out = drain(service, timeout=60)
     assert out[0][:2] == ("signal", "Finished") and out[0][3][1] == 0, Path(out[0][3][2]).read_text()

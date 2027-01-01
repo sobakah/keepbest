@@ -30,6 +30,9 @@ All notable changes to keepbest are documented here. The format follows
   each time.
 - **Server mode:** the setting *Viewer* and *Open images in viewer* are gone. The apps would have opened on
   the server.
+- **Pictures sent by picktag** (`--groups`): copies in different folders are asked about, even identical ones,
+  as they may be there on purpose. *Not a duplicate* is remembered for them. Only files of the same group
+  are compared, also for identical files and videos.
 
 ### Fixed
 

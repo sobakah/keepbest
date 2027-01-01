@@ -343,6 +343,7 @@ class ExactGroup:
     status: str = "done"              # done | skipped (a remux nobody decided on)
     decision: str | None = "automatic"  # 'automatic' or 'user', for the log; None: unknown (old session)
     tracks: str = "same"              # remuxes: same | covered | playback | reordered | differ (see find_remuxes)
+    ask: bool = False                 # --groups: copies in different folders, asked about
 
     @property
     def paths(self) -> list[Path]:
@@ -382,9 +383,37 @@ def _apply_exact(group: ExactGroup, number: int, total: int, config: dict, stats
     return keep
 
 
-def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel,
-                          ctx: RunContext) -> tuple[list[Path], list[ExactGroup]]:
-    """Returns (files left for the next stages, the exact groups found)."""
+def _apart(paths: list[Path]) -> bool:
+    return len({p.parent for p in paths}) > 1
+
+
+def _within(copies: list[list[Path]], hints: list[list[Path]]) -> list[list[Path]]:
+    """*copies*, lists of files with the same content, split so that only files which
+    share a group of *hints* (``--groups``) stay together."""
+    member = defaultdict(list)
+    for n, hint in enumerate(hints):
+        for path in hint:
+            member[path].append(n)
+    result = []
+    for paths in copies:
+        last, pairs = {}, []     # a group's file before this one: linked through the group
+        for i, path in enumerate(paths):
+            for n in member[path]:
+                if n in last:
+                    pairs.append((last[n], i))
+                last[n] = i
+        parts = _components(len(paths), pairs)
+        linked = {i for part in parts for i in part}
+        result += [[paths[i] for i in part] for part in parts] + [[p] for i, p in enumerate(paths) if i not in linked]
+    return result
+
+
+def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ctx: RunContext,
+                          hints: list[list[Path]] | None = None,
+                          ask: bool = False) -> tuple[list[Path], list[ExactGroup]]:
+    """Returns (files left for the next stages, the exact groups found). With *hints*
+    (``--groups``), only files in the same group count; with *ask* too, copies in
+    different folders are left for the next stages, which ask about them."""
     banner("Stage 1 · Identical files")
 
     by_size = defaultdict(list)
@@ -406,8 +435,21 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel,
                 error(f"Cannot read {rel(f)}: {exc}")
             bar.advance()
 
+    copies = list(by_hash.values())
+    if hints is not None:
+        copies = _within(copies, hints)
+        if ask:
+            together = len(copies)
+            folders = defaultdict(list)
+            for n, paths in enumerate(copies):
+                for path in paths:
+                    folders[n, path.parent].append(path)
+            copies = list(folders.values())
+            if len(copies) > together:
+                dim("Identical files in different folders may be there on purpose: they are not removed here, "
+                    "the next stages ask.")
     groups: list[ExactGroup] = []
-    for paths in by_hash.values():
+    for paths in copies:
         if len(paths) == 1:
             remaining.append(paths[0])
             continue
@@ -523,12 +565,14 @@ def remux_candidates(metas: list[dict]) -> list[dict]:
 
 
 def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stats, rel,
-                 ctx: RunContext) -> tuple[list[Path], list[ExactGroup]]:
+                 ctx: RunContext, hints: list[list[Path]] | None = None) -> tuple[list[Path], list[ExactGroup]]:
     """Find videos whose video stream is identical in different containers.
 
     ffprobe reads only the headers; the stream hash (which reads the whole file,
     without decoding) is computed only for videos that another video could
-    match: same codec and resolution, nearly the same duration.
+    match: same codec and resolution, nearly the same duration. With *hints*
+    (``--groups``), only videos in the same group count, and copies in different
+    folders are asked about.
     Returns (files left, the remux groups carried out)."""
     videos = [f for f in files if is_video(f)]
     if len(videos) < 2:
@@ -557,11 +601,15 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
             digest, meta["tracks"] = hashes
             by_hash[(meta["codec"], digest)].append(meta)
 
+    same = list(by_hash.values())
+    if hints is not None:
+        by_path = {m["path"]: m for g in same for m in g}
+        same = [[by_path[p] for p in paths] for paths in _within([[m["path"] for m in g] for g in same], hints)]
     # The name a dry run's Stage 1 would give a file decides, as in a real run.
     found = [sorted(g, key=lambda m: (-len(m.get("extra_videos", [])), -len(m["audio"]), -len(m["subtitles"]),
                                       -len(m.get("data", [])), has_copy_number(ctx.planned.get(m["path"], m["path"])),
                                       m["mtime_ns"], str(m["path"])))
-             for g in by_hash.values() if len(g) > 1]
+             for g in same if len(g) > 1]
     found.sort(key=lambda g: str(g[0]["path"]).lower())
     if not found:
         dim("No remuxed videos found.")
@@ -586,6 +634,7 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
             tracks = "playback"
         group = ExactGroup([{"path": m["path"], "size": m["size"], "mtime_ns": m["mtime_ns"],
                              "streams": describe_video(m)} for m in members], kind="remux", tracks=tracks)
+        group.ask = hints is not None and _apart(group.paths)
         kept = _decide_remux(group, number, len(found), config, confirm_mode, stats, rel, ctx)
         if kept is None:
             remaining.extend(group.paths)
@@ -616,7 +665,7 @@ def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, conf
         group.status = "skipped"
         stats.groups_skipped += 1
         return None
-    ask = confirm_mode == "always" or (confirm_mode == "uncertain" and group.tracks != "same")
+    ask = confirm_mode == "always" or (confirm_mode == "uncertain" and (group.ask or group.tracks != "same"))
     keep_index = _remux_decision(group, number, total, config, rel) if ask else 0
     if keep_index is None:
         group.status = "skipped"
@@ -652,6 +701,7 @@ class Group:
     undo: dict | None = None      # dry runs: the group before its decision, to decide again
     failed: int = 0               # failures of attempts that removed nothing, in the totals until it is done
     similar: bool = False         # crops or strongly changed copies of #0 (find_similar): always asked about
+    ask: bool = False             # --groups: copies in different folders, asked about
     away: list[tuple[dict, int | None]] = field(default_factory=list)   # dry runs: see _settle_shared
 
     @property
@@ -660,7 +710,7 @@ class Group:
 
     @property
     def borderline(self) -> bool:
-        return self.similar or self.worst > self.borderline_above
+        return self.similar or self.ask or self.worst > self.borderline_above
 
     @property
     def paths(self) -> list[Path]:
@@ -1681,6 +1731,9 @@ def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stat
         if more:
             info(f"{len(more)} more group(s) of cropped or changed copies - you are asked about each.")
         groups += more
+    if hints is not None:
+        for group in groups:
+            group.ask = _apart(group.paths)
     if not groups:
         dim("No visually identical images found.")
         return False, groups
