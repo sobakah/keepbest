@@ -6,6 +6,8 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] — 2027-01-01
+
 ### Added
 
 - **keepbest speaks German:** the page and the terminal follow the system's language. `language` in the config
@@ -246,7 +248,8 @@ a page in your browser; `--auto` runs in the terminal without questions.
   `pipx install "keepbest[jxl] @ git+https://github.com/sobakah/keepbest.git"`. Needs Python 3.9 or
   newer, and ffmpeg for remuxed videos.
 
-[Unreleased]: https://github.com/sobakah/keepbest/compare/1.2.3...HEAD
+[Unreleased]: https://github.com/sobakah/keepbest/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/sobakah/keepbest/compare/1.2.3...1.3.0
 [1.2.3]: https://github.com/sobakah/keepbest/compare/1.2.2...1.2.3
 [1.2.2]: https://github.com/sobakah/keepbest/compare/1.2.1...1.2.2
 [1.2.1]: https://github.com/sobakah/keepbest/compare/1.2.0...1.2.1
