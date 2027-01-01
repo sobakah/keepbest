@@ -10,6 +10,7 @@ import re
 import sys
 import threading
 from collections import defaultdict
+from collections.abc import Sequence
 from concurrent.futures.process import BrokenProcessPool
 import time
 from dataclasses import asdict, dataclass, field, fields
@@ -89,6 +90,7 @@ class RunContext:
         self.now: dict[Path, Path | None] = {}   # real runs: what files became (None: removed), by first path
         self._first: dict[Path, Path] = {}       # a renamed file's present path -> its first one
         self.stats: Stats | None = None   # totals of the whole session, saved with it
+        self.confirm: str | None = None   # Confirm as changed during stage 2, for the rest of the run
         self._last_save = 0.0
         self._pending = False     # a throttled save is still due
 
@@ -177,6 +179,8 @@ PRESET_NAMES = mark({"strict": "strict", "normal": "normal", "loose": "loose", "
                      "session": "session"})
 # Which groups are asked about (the setting Confirm).
 CONFIRM_OPTIONS = mark({"uncertain": "borderline only", "always": "every group", "never": "never"})
+# While a run asks: the keys that make it ask less from there on, and the setting each stands for.
+LESS = {"b": "uncertain", "a": "never"}
 
 
 def resolve_limit(config: dict) -> tuple[int, str]:
@@ -546,9 +550,38 @@ def permanent_question(files: int) -> str:
                "Permanently delete {n} files? This cannot be undone.", files)
 
 
-def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, rel) -> int | None:
+def _less_entries(*keys: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """The menu section with these keys of LESS; none without a key."""
+    labels = {"b": tr("From now on, ask about borderline groups only"), "a": tr("From now on, don't ask any more")}
+    return [(tr("Confirm"), [(key, labels[key]) for key in keys])] if keys else []
+
+
+def _agree_less(mode: str, groups: list, config: dict, left_alone: bool = False) -> bool:
+    """Before a run asks less: what it then does to *groups* without asking. A dry
+    run changes nothing, so it isn't asked about. *left_alone*: crops are skipped."""
+    permanent = config["delete_mode"] == "permanent"
+    if groups and config["delete_mode"] != "dry_run":
+        count = trn("{n} group", "{n} groups", len(groups))
+        files = trn("{n} file", "{n} files", sum(len(g.paths) - 1 for g in groups))
+        text = (tr("Without asking from now on: {groups}, {files} deleted for good.", groups=count, files=files)
+                if permanent else
+                tr("Without asking from now on: {groups}, {files} to the trash.", groups=count, files=files))
+        borderline = sum(isinstance(g, Group) and g.borderline for g in groups)
+        if borderline:
+            text += " " + tr("Borderline groups among them: {n}.", n=borderline)
+        if left_alone:
+            text += " " + tr("Cropped or changed copies are left alone.")
+        if not confirm(text + " " + tr("Go on?"), default=not permanent, tone="danger" if permanent else "warn"):
+            return False
+    info(tr("Confirm is now set to: {choice}. You still decide on the groups you have already seen.",
+            choice=tr(CONFIRM_OPTIONS[mode])))
+    return True
+
+
+def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, rel, ask_less=None) -> int | None:
     """Ask which file of a remux group, or of identical files in different folders, to
-    keep. Returns its index, or None to skip."""
+    keep. Returns its index, or None to skip. *ask_less*: offered as LESS's "b"; returns
+    whether it was done."""
     count = len(group.files)
     others = "1" if count == 2 else f"1-{count - 1}"
     while True:
@@ -558,13 +591,17 @@ def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, re
             primary=tr("Keep ▶ #0 {name}, {fate}", name=truncate(rel(group.paths[0]), 40, keep_end=True),
                        fate=_fate(config["delete_mode"], count - 1)),
             menu=[(tr("Resolve"), [(others, tr("Keep that file instead")), ("s", tr("Skip, keep all files"))]),
-                  (tr("Navigate"), [quit_entry()])],
+                  *_less_entries(*(["b"] if ask_less else [])), (tr("Navigate"), [quit_entry()])],
             group=group, number=number, total=total, rel=rel))
         if choice == "q":
             raise UserQuit
         if choice == "s":
             dim(tr("Skipped - all files kept."))
             return None
+        if choice == "b" and ask_less:
+            if ask_less():
+                ask_less = None
+            continue
         keep_index = 0 if choice == "" else int(choice) if choice.isdigit() else None
         if keep_index is None or not 0 <= keep_index < count:
             warn(tr("Unknown option."))
@@ -689,8 +726,7 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
     in_groups = {m["path"] for g in found for m in g}
     remaining = [f for f in files if f not in in_groups]
     groups: list[ExactGroup] = []
-    for number, members in enumerate(found, 1):
-        check_stop()
+    for members in found:
         # Only byte-identical tracks in the same order count as the same; otherwise
         # recommend a file that contains every track of the others, if there is one.
         covering = covering_copy(members)
@@ -706,17 +742,29 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
         group = ExactGroup([{"path": m["path"], "size": m["size"], "mtime_ns": m["mtime_ns"],
                              "streams": describe_video(m)} for m in members], kind="remux", tracks=tracks)
         group.ask = hints is not None and _apart(group.paths)
-        kept = _decide_remux(group, number, len(found), config, confirm_mode, stats, rel, ctx)
+        groups.append(group)  # skipped ones too: a dry run carried out says it left them alone
+
+    def ask_less() -> bool:
+        clear = [g for g in groups[number:] if g.tracks == "same" and not g.ask]
+        if _agree_less("uncertain", clear, config):
+            ctx.confirm = "uncertain"
+            return True
+        return False
+
+    for number, group in enumerate(groups, 1):
+        check_stop()
+        mode = ctx.confirm or confirm_mode
+        kept = _decide_remux(group, number, len(groups), config, mode, stats, rel, ctx,
+                             ask_less if mode == "always" else None)
         if kept is None:
             remaining.extend(group.paths)
         else:
             remaining.append(kept)
-        groups.append(group)  # skipped ones too: a dry run carried out says it left them alone
     return sorted(remaining), groups
 
 
 def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, confirm_mode: str,
-                  stats: Stats, rel, ctx: RunContext) -> Path | None:
+                  stats: Stats, rel, ctx: RunContext, ask_less=None) -> Path | None:
     """Resolve one remux (or exact) group, asking as *confirm_mode* says. Returns the kept
     file's (new) path, or None when the group was skipped or left alone."""
     if confirm_mode == "never" and group.tracks in ("differ", "reordered", "playback"):
@@ -737,7 +785,7 @@ def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, conf
         stats.groups_skipped += 1
         return None
     ask = confirm_mode == "always" or (confirm_mode == "uncertain" and (group.ask or group.tracks != "same"))
-    keep_index = _remux_decision(group, number, total, config, rel) if ask else 0
+    keep_index = _remux_decision(group, number, total, config, rel, ask_less) if ask else 0
     if keep_index is None:
         group.status = "skipped"
         stats.groups_skipped += 1
@@ -1430,10 +1478,10 @@ def _keep_description(group: Group, delete_mode: str, rel) -> str:
 
 
 def _decision_screen(group: Group, position: str, config: dict, stats: Stats, rel, ctx: RunContext,
-                     preset=None) -> str:
-    """Full screen for one group. Returns 'next', 'prev' or 'overview'. *preset*: the
-    answer chosen on the group's handled screen (a file's path to keep, or "s"),
-    carried out without asking."""
+                     preset=None, less: Sequence[str] = ()) -> str:
+    """Full screen for one group. Returns 'next', 'prev', 'overview' or a value of LESS,
+    whose keys *less* are offered. *preset*: the answer chosen on the group's handled
+    screen (a file's path to keep, or "s"), carried out without asking."""
     while True:
         # Always show the group again: messages in between push it away, and the
         # options are useless without it.
@@ -1457,7 +1505,7 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
             choice = ask(DecisionScreen(
                 prompt=tr("Group {position} action: ", position=position),
                 primary=_keep_description(group, config["delete_mode"], rel),
-                menu=[(tr("Resolve"), resolve), *compare,
+                menu=[(tr("Resolve"), resolve), *compare, *_less_entries(*less),
                       (tr("Navigate"), [("p", tr("Previous open group")), ("t", tr("Groups overview")), quit_entry()])],
                 group=group, position=position, rel=rel))
 
@@ -1473,6 +1521,8 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
             return "prev"
         if choice == "t":
             return "overview"
+        if choice in less:
+            return LESS[choice]
         if choice == "i":
             for meta in group.images[1:]:
                 ctx.ignores.add(group.images[0], meta)
@@ -1634,26 +1684,30 @@ def _look_first(groups: list[Group], clear: list[int], config: dict) -> bool:
     return choice == "t"
 
 
-def _overview(groups: list[Group], current: int | None, rel, clear: int = 0) -> tuple[int | None, bool]:
-    """Tree-style list of all groups. Returns (a group index, or None to finish;
-    whether that group was opened from the list, rather than continued with).
-    *clear*: how many groups continuing decides without asking."""
+def _overview(groups: list[Group], current: int | None, rel, clear: int = 0,
+              less: Sequence[str] = ()) -> tuple[int | str | None, bool]:
+    """Tree-style list of all groups. Returns (a group index, None to finish, or a value
+    of LESS, whose keys *less* are offered; whether that group was opened from the list,
+    rather than continued with). *clear*: how many groups continuing decides without asking."""
     if current is None:
         primary = tr("Finish and show summary")
     else:
         primary = tr("Continue with group {number}", number=current + 1)
         if clear:
-            primary = trn("Continue with group {number} ({n} clear group without asking)",
-                          "Continue with group {number} ({n} clear groups without asking)", clear, number=current + 1)
+            primary = trn("Continue with group {number} ({n} group without asking)",
+                          "Continue with group {number} ({n} groups without asking)", clear, number=current + 1)
     while True:
         choice = ask(OverviewScreen(
             prompt=tr("Action: "), primary=primary,
-            menu=[(tr("Navigate"), [(f"1-{len(groups)}", tr("Jump to group")), quit_entry()])],
+            menu=[*_less_entries(*less),
+                  (tr("Navigate"), [(f"1-{len(groups)}", tr("Jump to group")), quit_entry()])],
             groups=groups, current=current, rel=rel))
         if choice == "":
             return current, False
         if choice == "q":
             raise UserQuit
+        if choice in less:
+            return LESS[choice], False
         if choice.isdigit() and 1 <= int(choice) <= len(groups):
             return int(choice) - 1, True
         warn(tr("Unknown option."))
@@ -1690,15 +1744,40 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
     ctx.groups = groups
     finished = False       # "Finish" was chosen in the overview: don't show it again at the end
 
-    def needs_prompt(i: int) -> bool:
-        return (confirm_mode == "always" or (confirm_mode == "uncertain" and groups[i].borderline)
+    def needs_prompt(i: int, mode: str | None = None) -> bool:
+        mode = mode or confirm_mode
+        return (mode == "always" or (mode == "uncertain" and groups[i].borderline)
                 or i in asked or i in tried)   # failed without asking: ask now
 
-    def clear_groups() -> list[int]:
-        return [i for i, g in enumerate(groups) if g.status == "pending" and not needs_prompt(i)]
+    def not_asked(mode: str | None = None) -> list[int]:
+        return [i for i, g in enumerate(groups) if g.status == "pending" and not needs_prompt(i, mode)]
+
+    def clear_groups(mode: str | None = None) -> list[int]:
+        return [i for i in not_asked(mode) if not groups[i].similar]   # those are skipped then, not decided
+
+    def less() -> list[str]:
+        """The keys of LESS that would spare a question."""
+        keys, most = [], len(not_asked())
+        for key, mode in LESS.items():
+            if len(not_asked(mode)) > most:
+                keys.append(key)
+                most = len(not_asked(mode))
+        return keys
+
+    def ask_less(mode: str) -> None:
+        nonlocal confirm_mode
+        clear = clear_groups(mode)
+        if _agree_less(mode, [groups[i] for i in clear], config, left_alone=len(clear) < len(not_asked(mode))):
+            confirm_mode = mode
 
     def overview(current: int | None) -> tuple[int | None, bool]:
-        return _overview(groups, current, rel, len(clear_groups()))
+        while True:
+            choice, was_opened = _overview(groups, current, rel, len(clear_groups()), less())
+            if not isinstance(choice, str):
+                return choice, was_opened
+            ask_less(choice)
+            if current is None:   # at the end: there is something to go on with again
+                current = next(iter(not_asked()), None)
 
     if not overview_first and confirm_mode == "uncertain" and not ctx.dry and clear_groups():
         ctx.save(groups, index)
@@ -1752,10 +1831,11 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
                 if not opened:   # only shown to whoever opens it
                     index, revisit = index + 1, False
                     continue
-            elif group.similar and group.status == "pending" and confirm_mode == "never":   # a resumed one
+            elif (group.similar and group.status == "pending" and confirm_mode == "never"   # a resumed one, or asking less
+                  and not opened and not needs_prompt(index)):
                 group.status = "skipped"
                 stats.groups_skipped += 1
-                index += 1
+                index, revisit = index + 1, False
                 continue
 
         if group.status == "skipped" and index in asked and not revisit:   # in this walk: not again
@@ -1777,14 +1857,14 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")
             _resolve(group, 0, config, stats, rel, ctx, automatic=True)
             tried.add(index)
-            index += 1
+            index, revisit = index + 1, False   # from the overview it was True: the next ones may be done
             ctx.save(groups, min(index, total - 1), throttle=True)
             continue
         else:
             interactive = True
             asked.add(index)
             ctx.save(groups, index)
-            navigation = _decision_screen(group, position, config, stats, rel, ctx, preset)
+            navigation = _decision_screen(group, position, config, stats, rel, ctx, preset, less())
             preset = None
 
         revisit = False
@@ -1815,6 +1895,9 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             else:
                 warn(tr("No earlier open group."))
                 revisit = True
+        elif navigation in LESS.values():
+            ask_less(navigation)
+            revisit = True
         elif navigation == "overview":
             choice, opened = overview(index)
             index, revisit = (index if choice is None else choice), True
@@ -1823,6 +1906,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
 def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stats: Stats, rel,
                         ctx: RunContext, hints: list[list[Path]] | None = None) -> tuple[bool, list[Group]]:
     """Returns (keep the saved session?, the groups found)."""
+    confirm_mode = ctx.confirm or confirm_mode
     limit, preset = resolve_limit(config)
     banner(tr("Stage 3 · Visually identical images"), step="3")
     show("stage3_header", limit=limit, preset=preset, confirm_mode=confirm_mode, delete_mode=config["delete_mode"])

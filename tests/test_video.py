@@ -275,3 +275,18 @@ def test_a_remux_without_a_duration_in_its_header_is_found(library, run_cli):
                         "-f", "matroska", "-"], stdout=out, check=True)
     counts = summary(run_cli(library.path, "--auto", "--dry-run"))
     assert counts["remux"] == 1
+
+
+def test_asking_less_about_remuxes_holds_for_the_pictures_too(library, run_cli):
+    """Confirm "every group", changed on the first of two remuxes: the second goes by itself,
+    and the pictures are asked about as with "borderline only"."""
+    for n, seconds in ((1, 2), (2, 3)):
+        source = make_video(library / f"{n}.mp4", seconds=seconds, codec="mpeg4")
+        remux(source, library / f"{n}.mkv")
+    library.photo("p.png", 1)
+    library.variant("p.png", "p.jpg", quality=90)
+    result = run_cli(library.path, "--interactive", keys=["", "b", "y", "", "", "q"], look=True)
+    assert result.typos == []
+    assert len(asked(result, "RemuxScreen")) == 2 and not asked(result, "DecisionScreen")
+    assert asked(result, "FoundScreen")[0]["clear"] == 1
+    assert len(library.files()) == 3

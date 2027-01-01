@@ -75,8 +75,8 @@ def test_clear_groups_can_be_looked_at_before_they_are_removed(library, run_cli)
     result = run_cli(library.path, keys=["", "t", "2", "s", "", "", "n", "q"], look=True)
     assert result.typos == []
     first, second, last = asked(result, "OverviewScreen")
-    assert {g["status"] for g in first["groups"]} == {"pending"} and "(3 clear groups without asking)" in first["primary"]
-    assert second["primary"] == "Continue with group 3 (2 clear groups without asking)"
+    assert {g["status"] for g in first["groups"]} == {"pending"} and "(3 groups without asking)" in first["primary"]
+    assert second["primary"] == "Continue with group 3 (2 groups without asking)"
     assert [g["status"] for g in last["groups"]] == ["done", "skipped", "done"]
     assert len(asked(result, "DecisionScreen")) == 1
     assert library.files() == ["1.png", "2.jpg", "2.png", "3.png"]

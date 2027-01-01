@@ -331,7 +331,7 @@ msgstr ""
 "Strenger als die Grenze der Sitzung ({limit}) geht ohne neue Suche; lockerer nur mit einer "
 "neuen."
 
-#: app.py
+#: app.py core_logic.py
 msgid "Confirm"
 msgstr "Nachfragen"
 
@@ -1128,6 +1128,52 @@ msgstr[0] "{n} Datei endgültig löschen? Das lässt sich nicht rückgängig mac
 msgstr[1] "{n} Dateien endgültig löschen? Das lässt sich nicht rückgängig machen."
 
 #: core_logic.py
+msgid "From now on, ask about borderline groups only"
+msgstr "Ab jetzt nur noch bei Grenzfällen nachfragen"
+
+#: core_logic.py
+msgid "From now on, don't ask any more"
+msgstr "Ab jetzt nicht mehr nachfragen"
+
+#: core_logic.py static/app.js
+msgid "{n} group"
+msgid_plural "{n} groups"
+msgstr[0] "{n} Gruppe"
+msgstr[1] "{n} Gruppen"
+
+#: core_logic.py terminal.py static/app.js
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} Datei"
+msgstr[1] "{n} Dateien"
+
+#: core_logic.py
+msgid "Without asking from now on: {groups}, {files} deleted for good."
+msgstr "Ab jetzt ohne Nachfrage: {groups}, {files} endgültig löschen."
+
+#: core_logic.py
+msgid "Without asking from now on: {groups}, {files} to the trash."
+msgstr "Ab jetzt ohne Nachfrage: {groups}, {files} in den Papierkorb."
+
+#: core_logic.py
+msgid "Borderline groups among them: {n}."
+msgstr "Grenzfälle darunter: {n}."
+
+#: core_logic.py
+msgid "Cropped or changed copies are left alone."
+msgstr "Zugeschnittene oder veränderte Kopien bleiben unangetastet."
+
+#: core_logic.py
+msgid "Go on?"
+msgstr "Fortfahren?"
+
+#: core_logic.py
+msgid "Confirm is now set to: {choice}. You still decide on the groups you have already seen."
+msgstr ""
+"Nachfragen steht jetzt auf: {choice}. Über Gruppen, die schon angezeigt wurden, entscheidest du "
+"weiterhin selbst."
+
+#: core_logic.py
 msgid "Remux {number}/{total} action: "
 msgstr "Remux {number}/{total}, Aktion: "
 
@@ -1470,10 +1516,10 @@ msgid "Continue with group {number}"
 msgstr "Weiter mit Gruppe {number}"
 
 #: core_logic.py
-msgid "Continue with group {number} ({n} clear group without asking)"
-msgid_plural "Continue with group {number} ({n} clear groups without asking)"
-msgstr[0] "Weiter mit Gruppe {number} ({n} eindeutige Gruppe ohne Nachfrage)"
-msgstr[1] "Weiter mit Gruppe {number} ({n} eindeutige Gruppen ohne Nachfrage)"
+msgid "Continue with group {number} ({n} group without asking)"
+msgid_plural "Continue with group {number} ({n} groups without asking)"
+msgstr[0] "Weiter mit Gruppe {number} ({n} Gruppe ohne Nachfrage)"
+msgstr[1] "Weiter mit Gruppe {number} ({n} Gruppen ohne Nachfrage)"
 
 #: core_logic.py
 msgid "Jump to group"
@@ -1538,12 +1584,6 @@ msgstr ""
 "Seit dem Speichern der Sitzung haben sich Dateien geändert; weggefallen: {groups}, {images}. "
 "Starten Sie eine neue Suche, um sie wieder aufzunehmen."
 
-#: core_logic.py static/app.js
-msgid "{n} group"
-msgid_plural "{n} groups"
-msgstr[0] "{n} Gruppe"
-msgstr[1] "{n} Gruppen"
-
 #: core_logic.py
 msgid "Stricter limit {limit}: {images}; {groups}."
 msgstr "Strengere Grenze {limit}: {images}; {groups}."
@@ -1574,7 +1614,8 @@ msgstr[1] "Fortsetzung: {done} von {n} Gruppen schon erledigt, {left} übrig."
 msgid "{n} group of stages 1 and 2 skipped in the dry run was left as it is."
 msgid_plural "{n} groups of stages 1 and 2 skipped in the dry run were left as they are."
 msgstr[0] "{n} Gruppe der Stufen 1 und 2, die im Probelauf übersprungen wurde, blieb unverändert."
-msgstr[1] "{n} Gruppen der Stufen 1 und 2, die im Probelauf übersprungen wurden, blieben unverändert."
+msgstr[1] ""
+"{n} Gruppen der Stufen 1 und 2, die im Probelauf übersprungen wurden, blieben unverändert."
 
 #: core_logic.py
 msgid "{n} file changed on disk since the dry run and was left alone."
@@ -1787,12 +1828,6 @@ msgstr "IDENTISCH"
 #: terminal.py static/app.js
 msgid "{size} each"
 msgstr "je {size}"
-
-#: terminal.py static/app.js
-msgid "{n} file"
-msgid_plural "{n} files"
-msgstr[0] "{n} Datei"
-msgstr[1] "{n} Dateien"
 
 #: terminal.py
 msgid "KEEP"
@@ -3021,7 +3056,9 @@ msgstr "Enthält alles"
 
 #: static/app.js
 msgid "The files are identical, byte for byte. They are in different folders, perhaps on purpose."
-msgstr "Die Dateien sind Byte für Byte identisch. Sie liegen in verschiedenen Ordnern, vielleicht mit Absicht."
+msgstr ""
+"Die Dateien sind Byte für Byte identisch. Sie liegen in verschiedenen Ordnern, vielleicht mit "
+"Absicht."
 
 #: static/app.js
 msgid ""

@@ -189,7 +189,8 @@ found.
   bits per pixel → oldest. JPEG XL is "unknown", because Pillow can't tell; `prefer_jxl` ranks it
   like lossless.
 - A real run with Confirm *uncertain* asks once before the first clear group (`_look_first`). A group shown
-  on its screen (`asked`) or opened from the overview is never decided without asking afterwards.
+  on its screen (`asked`) or opened from the overview is never decided without asking afterwards,
+  also not after `LESS` (Confirm changed during the run, which a real run agrees on first: `_agree_less`).
 - Choosing another keeper (`regroup_around`) compares every other picture with it afresh. Those
   above the limit leave the group and stay on disk.
 - Files with several pictures (`frames` > 1: MPO, multi-page TIFF) are never removed for another:

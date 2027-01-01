@@ -476,3 +476,89 @@ def test_a_handled_group_offers_only_its_own_keys(one_group, run_cli):
     result = run_cli(one_group.path, "--dry-run", "-i", keys=["", "1", "1", "mm", "", "", ""])
     assert [(q["screen"], key) for q, key in result.typos] == [("HandledScreen", "mm")]
     assert result.returncode == 0
+
+
+# --- asking less during the review ----------------------------------------------
+def review(groups, folder, mode, confirm, answers, dry=False):
+    """review_groups with these answers; returns what was asked and the context."""
+    scripted, ctx = Scripted(answers), review_context(folder, dry=dry)
+    ctx.groups = groups
+    front.use(scripted)
+    try:
+        review_groups(groups, {**DEFAULT_CONFIG, "delete_mode": mode}, confirm, ctx.stats, str, ctx)
+    finally:
+        front.use(None)
+    return [s if isinstance(s, str) else type(s).__name__ for s in scripted.asked], ctx
+
+
+def offered(screen) -> list[str]:
+    return [key for _, items in screen.menu for key, _ in items if key in core_logic.LESS]
+
+
+def test_asking_about_every_group_changes_to_borderline_ones_only(library):
+    groups = real_groups(library, 4)
+    groups[2].diffs = [None, 18]                                   # c: borderline
+    # a decided; on b: borderline only, agreed, b itself still asked about; then only c
+    asked_for, ctx = review(groups, library.path, "trash", "always", ["", "b", True, "", "", ""])
+    assert asked_for == ["DecisionScreen", "DecisionScreen",
+                         "Without asking from now on: 1 group, 1 file to the trash. Go on?",
+                         "DecisionScreen", "DecisionScreen", "OverviewScreen"]
+    assert [g.decision for g in groups] == ["user", "user", "user", "automatic"]
+    assert library.files() == ["a.png", "b.png", "c.png", "d.png"]
+
+
+def test_asking_less_declined_changes_nothing(library):
+    groups = real_groups(library, 2)
+    asked_for, ctx = review(groups, library.path, "trash", "always", ["b", False, "s", "s", "", False])
+    assert asked_for[1].startswith("Without asking from now on") and asked_for.count("DecisionScreen") == 3
+    assert len(library.files()) == 4
+
+
+def test_no_more_questions_names_borderline_groups_and_leaves_crops_alone(library):
+    groups = real_groups(library, 4)
+    groups[1].diffs, groups[3].similar = [None, 18], True
+    asked_for, ctx = review(groups, library.path, "permanent", "always", ["a", True, "", True, "", False])
+    assert asked_for[1] == ("Without asking from now on: 2 groups, 2 files deleted for good. Borderline groups among "
+                            "them: 1. Cropped or changed copies are left alone. Go on?")
+    assert asked_for[2] == "DecisionScreen"                         # the group on the screen stays the owner's
+    assert [g.status for g in groups] == ["done", "done", "done", "skipped"]
+    assert library.files() == ["a.png", "b.png", "c.png", "d copy.png", "d.png"]
+
+
+def test_a_crop_on_the_screen_is_still_asked_about_after_the_change(library):
+    groups = real_groups(library, 3)
+    groups[0].similar, groups[2].diffs = True, [None, 18]
+    asked_for, ctx = review(groups, library.path, "trash", "always", ["a", True, "s", "", False])
+    assert asked_for[:3:2] == ["DecisionScreen", "DecisionScreen"]
+    assert [g.status for g in groups] == ["skipped", "done", "done"]
+
+
+def test_asking_less_from_the_overview_at_the_end_goes_on_with_the_rest(library):
+    """Jumped to the last group: the first two are still open when the list is through."""
+    groups = real_groups(library, 3)
+    asked_for, ctx = review(groups, library.path, "dry_run", "always", ["t", "3", "s", "b", "", "", ""], dry=True)
+    assert not any(a.startswith("Without") for a in asked_for)     # a dry run changes nothing
+    assert [g.status for g in groups] == ["done", "done", "skipped"]
+
+
+def test_asking_less_is_offered_only_where_it_spares_a_question(library):
+    groups = real_groups(library, 3)
+    groups[2].diffs = [None, 18]
+    scripted, ctx = Scripted(["", "", "", ""]), review_context(library.path)
+    ctx.groups = groups
+    front.use(scripted)
+    try:
+        review_groups(groups, {**DEFAULT_CONFIG, "delete_mode": "dry_run"}, "always", ctx.stats, str, ctx)
+    finally:
+        front.use(None)
+    assert [offered(s) for s in scripted.asked] == [["b", "a"], ["a"], [], []]
+
+
+@pytest.mark.parametrize("fourth", ["s", ""])
+def test_asking_less_from_the_overview_does_not_return_to_groups_already_seen(library, fourth):
+    """Group 4 was skipped or decided, then group 3 goes by itself: 4 came up again right after it."""
+    groups = real_groups(library, 4)
+    asked_for, ctx = review(groups, library.path, "trash", "always",
+                            ["t", "4", fourth, "1", "s", "2", "s", "b", True, "", "", False])
+    assert asked_for.count("DecisionScreen") == 4 and "HandledScreen" not in asked_for
+    assert [g.status for g in groups] == ["skipped", "skipped", "done", "skipped" if fourth else "done"]

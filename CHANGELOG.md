@@ -6,6 +6,12 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Ask less in the middle of a run:** when *Confirm* is set to every group and there are too many, a group's
+  screen and the groups overview can switch to borderline groups only, or stop asking. A real run first says how
+  many files that removes without asking. Groups you have already seen stay yours to decide.
+
 ### Fixed
 
 - **Stopping a run frees the processor at once.** keepbest used to finish every picture it had already begun or
