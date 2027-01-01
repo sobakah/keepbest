@@ -230,6 +230,15 @@ def test_a_picture_compared_with_the_old_keeper_does_not_join_the_new_one(severa
         ["q big.jpg", "q small.jpg"], ["q big.jpg", "q small.jpg"]]
 
 
+def test_a_waiting_picture_is_saved_with_the_session(several, run_cli):
+    run_cli(several.path, keys=["4", "", "t", "1", "1", "", "q", "y"])
+    result = run_cli(several.path, keys=["", "t", "1", "1", "", "s", "", "q"])
+    assert "Resuming" in shown(result)
+    decisions = [d for d in asked(result, "DecisionScreen") if d["group"]["why"] == "similar"]
+    assert "part.jpg" not in names(decisions[0])
+    assert "part.jpg" in names(decisions[-1])
+
+
 # --- --groups --------------------------------------------------------------------
 def test_crops_are_looked_for_only_within_a_group(cropped, run_cli, tmp_path):
     def groups(*names):

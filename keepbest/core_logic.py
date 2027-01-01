@@ -761,6 +761,7 @@ class Group:
             "diffs": self.diffs, "limit": self.limit, "borderline_above": self.borderline_above,
             "status": self.status, "kept": self.kept, "removed": self.removed, "rename": self.rename,
             "decision": self.decision, "undo": undo, "failed": self.failed, "similar": self.similar,
+            "away": [[_image_to_dict(m), d] for m, d in self.away],
         }
 
     @classmethod
@@ -772,7 +773,8 @@ class Group:
                    limit=data["limit"], borderline_above=data["borderline_above"], status=data["status"],
                    kept=data.get("kept"), removed=data.get("removed", 0), rename=data.get("rename", True),
                    decision=data.get("decision"), undo=undo, failed=data.get("failed", 0),
-                   similar=data.get("similar", False))
+                   similar=data.get("similar", False),
+                   away=[(_image_from_dict(m), d) for m, d in data.get("away", [])])
 
 
 def _image_to_dict(meta: dict) -> dict:
@@ -1831,6 +1833,7 @@ def tighten_groups(groups: list[Group], limit: int) -> tuple[list[Group], int]:
             removed += len(group.images) - 1 - len(keep)
             group.images = [group.images[0]] + [m for m, _ in keep]
             group.diffs = [None] + [d for _, d in keep]
+            group.away = [(m, d) for m, d in group.away if d is None or d <= limit]
             group.limit = limit
     if removed:
         groups = [g for g in groups if not g.is_open or len(g.images) > 1]
