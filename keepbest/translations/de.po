@@ -1527,6 +1527,22 @@ msgid "Jump to group"
 msgstr "Zu einer Gruppe springen"
 
 #: core_logic.py
+msgid "{asked}, {unasked}."
+msgstr "{asked}, {unasked}."
+
+#: core_logic.py
+msgid "You are asked about {n} group"
+msgid_plural "You are asked about {n} groups"
+msgstr[0] "Du wirst zu {n} Gruppe gefragt"
+msgstr[1] "Du wirst zu {n} Gruppen gefragt"
+
+#: core_logic.py
+msgid "{n} is settled without asking"
+msgid_plural "{n} are settled without asking"
+msgstr[0] "{n} wird ohne Nachfrage erledigt"
+msgstr[1] "{n} werden ohne Nachfrage erledigt"
+
+#: core_logic.py
 msgid "Reached the last group."
 msgstr "Das war die letzte Gruppe."
 
@@ -2970,6 +2986,14 @@ msgid "Where you are"
 msgstr "Position"
 
 #: static/app.js
+msgid "Group {number} of {total} to decide"
+msgstr "Gruppe {number} von {total} zu entscheiden"
+
+#: static/app.js
+msgid "no. {number} in the overview"
+msgstr "Nr. {number} in der Übersicht"
+
+#: static/app.js
 msgid "Group {number} of {total}"
 msgstr "Gruppe {number} von {total}"
 
@@ -3084,8 +3108,24 @@ msgid "{n} decided"
 msgstr "{n} entschieden"
 
 #: static/app.js
+msgid "{n} to decide"
+msgstr "{n} zu entscheiden"
+
+#: static/app.js
+msgid "{n} without asking"
+msgstr "{n} ohne Nachfrage"
+
+#: static/app.js
 msgid "Show"
 msgstr "Anzeigen"
+
+#: static/app.js
+msgid "To decide"
+msgstr "Zu entscheiden"
+
+#: static/app.js
+msgid "Without asking"
+msgstr "Ohne Nachfrage"
 
 #: static/app.js
 msgid "Decided"

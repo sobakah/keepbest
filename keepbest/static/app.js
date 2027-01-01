@@ -833,7 +833,6 @@ function GroupScreen({ question, answer, sending, covered }) {
   const tableActions = (i, opener) => html`${choices(i)}<${FileActions} id=${g.images[i].file} ...${opener} />`;
 
   const shown = flipShowOther ? flipOther : keepIndex;
-  const [number, total] = q.position.split('/');
   const why = html`<${Why} group=${g} keepIndex=${keepIndex} decided=${!decision && g.status === 'done'} />`;
   const toolbar = html`<div class="toolbar">
       <label class="small switch-inline"><input class="switch" type="checkbox" checked=${pictures} onChange=${look_(togglePictures)} />
@@ -858,7 +857,9 @@ function GroupScreen({ question, answer, sending, covered }) {
       <nav class="crumbs" aria-label=${tr('Where you are')}>
         ${q.keys.includes('t') && html`<button class="btn btn-small" disabled=${sending} title=${keyTitle('t')}
           onClick=${() => answer('t')}><${Icon} name="left" size=${14} /> ${tr('Groups overview')}</button>`}
-        <b>${tr('Group {number} of {total}', { number, total })}</b></nav>
+        ${q.place && q.place[1] < q.total ? html`<b>${tr('Group {number} of {total} to decide', { number: q.place[0], total: q.place[1] })}</b>
+            <span class="small muted">${tr('no. {number} in the overview', { number: q.number })}</span>`
+          : html`<b>${tr('Group {number} of {total}', { number: q.number, total: q.total })}</b>`}</nav>
       <div class="row"><${Verdict} borderline=${g.borderline} why=${g.why} />
         <span class="muted">${tr('worst difference {worst} of {limit} allowed (0 = pixel-identical)',
           { worst: html`<b class="mono">${g.worst}</b>`, limit: g.limit })}</span>
@@ -978,20 +979,25 @@ function Overview({ question, answer, sending }) {
   const [filter, setFilter] = useState('all');
   const [pictures, setPictures] = useState(prefs.pictures);
   const open = (g) => g.status === 'pending' || g.status === 'skipped';
-  const shown = q.groups.filter((g) => filter === 'all' || (filter === 'open' ? open(g) : !open(g)));
+  // Pending, but nobody is asked about them: no work for the reader.
+  const unasked = q.groups.filter((g) => g.unasked).length;
+  const filters = { all: () => true, open: (g) => open(g) && !g.unasked, unasked: (g) => g.unasked, decided: (g) => !open(g) };
+  const shown = q.groups.filter(filters[filter === 'unasked' && !unasked ? 'all' : filter]);
   const count = (st) => q.groups.filter((g) => g.status === st).length;
   return html`<div class="stack">
     <div class="row">
       <span>${[tr('{n} decided', { n: count('done') }), tr('{n} skipped', { n: count('skipped') }),
-        tr('{n} not duplicates', { n: count('ignored') }), tr('{n} open', { n: count('pending') })].join(' · ')}</span>
+        tr('{n} not duplicates', { n: count('ignored') }), tr('{n} to decide', { n: count('pending') - unasked }),
+        ...(unasked ? [tr('{n} without asking', { n: unasked })] : [])].join(' · ')}</span>
       <label class="small switch-inline push"><input class="switch" type="checkbox" checked=${pictures}
         onChange=${(e) => { prefs.pictures = !pictures; setPictures(!pictures); e.currentTarget.blur(); }} /> ${tr('Show pictures')}</label>
-      <div class="segmented" role="group" aria-label=${tr('Show')}>${[['all', tr('All')], ['open', tr('Still open')], ['decided', tr('Decided')]].map(([id, label]) =>
+      <div class="segmented" role="group" aria-label=${tr('Show')}>${[['all', tr('All')], ['open', tr('To decide')],
+        ...(unasked ? [['unasked', tr('Without asking')]] : []), ['decided', tr('Decided')]].map(([id, label]) =>
         html`<button key=${id} class=${filter === id ? 'on' : ''} aria-pressed=${filter === id}
           onClick=${(e) => { setFilter(id); e.currentTarget.blur(); }}>${label}</button>`)}</div>
     </div>
     <ul class=${pictures ? 'grid' : 'grid list'}>${shown.map((g) => {
-      const [text, cls] = STATUS[g.status] || STATUS.pending;
+      const [text, cls] = g.unasked ? [tr('Without asking'), 'b-plain'] : STATUS[g.status] || STATUS.pending;
       return html`<li key=${g.key}><button class=${'tile-button' + (String(q.current + 1) === g.key ? ' current' : '')
         + (open(g) ? '' : ' closed')} disabled=${sending} title=${tr('Open this group')} onClick=${() => answer(g.key)}>
         ${pictures && html`<${Thumb} id=${g.preview} label=${g.keeper} />`}

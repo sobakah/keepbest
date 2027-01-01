@@ -15,8 +15,13 @@ All notable changes to keepbest are documented here. The format follows
 - With pictures shown, their cards also give the bits per pixel, so the table of details below them is gone. It
   is there as before while pictures are off.
 
+- **The groups overview tells apart what is left for you:** groups settled without asking have a mark and a filter
+  of their own, and no longer count as open.
+
 ### Fixed
 
+- **"Group 3 of 18" counts only the groups you are asked about.** It used to count all of them, also those settled
+  without asking. The same goes for remuxed videos. A dry run's log says how many of each there are.
 - **A group opens at its start:** the page used to scroll to the buttons at its end, which moved the pictures out
   of the window. The groups overview and remuxed videos open at their start, too.
 

@@ -260,7 +260,8 @@ def screen_data(screen, file_id=None) -> dict:
                               "depth": (len(e.name) - len(e.name.lstrip(" "))) // 2, "on": e.on, "amount": e.amount}
                              for n, e in enumerate(screen.entries, 1)])
     elif isinstance(screen, (DecisionScreen, HandledScreen)):
-        data.update(position=screen.position, group=visual_group(screen.group, screen.rel, file_id))
+        data.update(place=screen.place, number=screen.number, total=screen.total,
+                    group=visual_group(screen.group, screen.rel, file_id))
         if isinstance(screen, HandledScreen):
             data["note"] = screen.note.strip()
     elif isinstance(screen, OverviewScreen):
@@ -270,7 +271,7 @@ def screen_data(screen, file_id=None) -> dict:
             groups.append({"key": str(n), "keeper": screen.rel(keeper), "preview": file_id(keeper) if file_id else None,
                            "file": _present(file_id, keeper),
                            "status": g.status, "borderline": g.borderline, "why": _why_asked(g), "worst": g.worst, "limit": g.limit,
-                           "count": len(g.images)})
+                           "count": len(g.images), "unasked": n - 1 in screen.unasked})
         data.update(current=screen.current, groups=groups)
     elif isinstance(screen, FoundScreen):
         data.update(clear=screen.clear, borderline=screen.borderline, files=screen.files, mode=screen.mode)

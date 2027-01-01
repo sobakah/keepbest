@@ -398,7 +398,7 @@ def test_identical_files_no_later_stage_compares_are_asked_about_at_once(library
     result = run_cli(*groups, keys=["", "s", "q"])
     [question] = asked(result, "RemuxScreen")
     assert question["group"]["kind"] == "exact" and question["group"]["ask"] is True
-    assert (question["number"], question["total"]) == (2, 2)
+    assert (question["number"], question["total"]) == (1, 1)     # the same folder's copies aren't asked about
     assert [f["name"] for f in question["group"]["files"]] == [f"one/{name}", f"two/{name}"]
     assert summary(result)["exact"] == 1 and summary(result)["skipped"] == 1    # the same folder's copy goes by itself
     assert library.files() == [f"one/{name}", f"two/{name}"]

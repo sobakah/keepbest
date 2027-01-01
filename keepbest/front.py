@@ -283,17 +283,22 @@ class FolderScreen(Screen):
 
 @dataclass
 class DecisionScreen(Screen):
-    """A visual duplicate group waiting for a decision."""
+    """A visual duplicate group waiting for a decision. *place*: its (number, total) among
+    the groups asked about; *number* and *total* count every group, as the overview does."""
     group: object
-    position: str
+    place: tuple[int, int] | None
+    number: int
+    total: int
     rel: object
 
 
 @dataclass
 class HandledScreen(Screen):
-    """A group already decided or marked "not duplicates"."""
+    """A group already decided or marked "not duplicates". *place*: None for one decided without asking."""
     group: object
-    position: str
+    place: tuple[int, int] | None
+    number: int
+    total: int
     rel: object
     note: str
 
@@ -312,12 +317,13 @@ class OverviewScreen(Screen):
     groups: list
     current: int | None
     rel: object
+    unasked: frozenset = frozenset()   # indexes of the open groups that are settled without asking
 
 
 @dataclass
 class RemuxScreen(Screen):
     group: object
-    number: int
+    number: int                    # among the groups asked about
     total: int
     rel: object
 

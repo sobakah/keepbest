@@ -627,7 +627,7 @@ def test_screen_keys_write_out_ranges():
                                   groups=[], current=None, rel=str)
     assert web.screen_keys(screen) == ["", "1", "2", "3", "q"]
     decision = front.DecisionScreen(prompt="", primary=None, menu=[("Resolve", [("i1-i2", "x"), ("1", "y")])],
-                                    group=None, position="1/1", rel=str)
+                                    group=None, place=(1, 1), number=1, total=1, rel=str)
     assert web.screen_keys(decision) == ["i1", "i2", "1"]
 
 

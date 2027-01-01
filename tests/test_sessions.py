@@ -441,7 +441,7 @@ def test_a_group_opened_from_the_overview_leads_back_to_it(library, run_cli):
         "StartScreen", "DecisionScreen", "OverviewScreen", "DecisionScreen", "OverviewScreen", "DecisionScreen"]
     back = result.questions[4]
     assert back["primary"] == "Continue with group 3"            # the walk's next group, not group 2's
-    assert result.questions[5]["position"] == "3/3"
+    assert result.questions[5]["place"] == [3, 3]
 
 
 def test_going_back_shows_a_clear_group_instead_of_deciding_it(library, run_cli):
@@ -452,7 +452,7 @@ def test_going_back_shows_a_clear_group_instead_of_deciding_it(library, run_cli)
     library.variant("3.png", "3 bright.png", lambda img: pictures.brighter(img, 1.11))   # asked about
     # start, the overview first, decide group 2 there, continue with group 3, back to group 1, skip it
     result = run_cli(library.path, keys=["", "t", "2", "", "", "p", "s", "s", "", "n", "q"], look=True)
-    assert [q["position"] for q in asked(result, "DecisionScreen")][:3] == ["2/3", "3/3", "1/3"]
+    assert [q["number"] for q in asked(result, "DecisionScreen")][:3] == [2, 3, 1]
     assert library.files() == ["1.jpg", "1.png", "2.png", "3 bright.png", "3.png"]
 
 
@@ -562,3 +562,29 @@ def test_asking_less_from_the_overview_does_not_return_to_groups_already_seen(li
                             ["t", "4", fourth, "1", "s", "2", "s", "b", True, "", "", False])
     assert asked_for.count("DecisionScreen") == 4 and "HandledScreen" not in asked_for
     assert [g.status for g in groups] == ["skipped", "skipped", "done", "skipped" if fourth else "done"]
+
+
+def test_a_screen_counts_only_the_groups_asked_about(library, run_cli):
+    """It said "Group 2 of 5" although three of them were settled without asking."""
+    for seed in (1, 3, 5):                                     # clear
+        library.photo(f"{seed}.png", seed)
+        library.variant(f"{seed}.png", f"{seed}.jpg", quality=90)
+    for seed in (2, 4):                                        # borderline
+        library.photo(f"{seed}.png", seed)
+        library.variant(f"{seed}.png", f"{seed} bright.png", lambda img: pictures.brighter(img, 1.085))
+    # start, the overview from the first question, open clear group 3 there, skip it, go on with group 4, finish
+    result = run_cli(library.path, "--dry-run", keys=["", "t", "3", "s", "", "s", "", "q"])
+    assert not result.typos, result.typos
+    places = [(q["place"], q["number"], q["total"]) for q in asked(result, "DecisionScreen")]
+    assert places == [([1, 2], 2, 5), ([2, 3], 3, 5), ([3, 3], 4, 5)]   # one opened is one more
+    assert [g["unasked"] for g in asked(result, "OverviewScreen")[0]["groups"]] == [False, False, True, False, True]
+    assert "You are asked about 2 groups, 3 are settled without asking." in result.stdout
+
+
+def test_without_clear_groups_every_group_counts(library, run_cli):
+    for seed in (1, 2):
+        library.photo(f"{seed}.png", seed)
+        library.variant(f"{seed}.png", f"{seed}.jpg", quality=90)
+    result = run_cli(library.path, "--dry-run", "-i", keys=["", "s", "s", "", "q"])
+    assert [q["place"] for q in asked(result, "DecisionScreen")] == [[1, 2], [2, 2]]
+    assert "without asking" not in result.stdout

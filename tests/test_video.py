@@ -290,3 +290,12 @@ def test_asking_less_about_remuxes_holds_for_the_pictures_too(library, run_cli):
     assert len(asked(result, "RemuxScreen")) == 2 and not asked(result, "DecisionScreen")
     assert asked(result, "FoundScreen")[0]["clear"] == 1
     assert len(library.files()) == 3
+
+
+def test_the_remux_screen_counts_only_the_videos_asked_about(library, run_cli):
+    for n, seconds in ((1, 2), (2, 3), (3, 4)):
+        source = make_video(library / f"{n}.mp4", seconds=seconds, codec="mpeg4")
+        remux(source, library / f"{n}.mkv", *(["-an"] if n == 2 else []))   # without its sound: asked about
+    result = run_cli(library.path, "--dry-run", keys=["", "s", "q"])
+    [question] = asked(result, "RemuxScreen")
+    assert question["group"]["tracks"] == "covered" and (question["number"], question["total"]) == (1, 1)
