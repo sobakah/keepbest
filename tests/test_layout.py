@@ -183,3 +183,21 @@ def test_the_overview_uses_a_wide_window(library, keepbest_page):
     assert page.js("new Set([...document.querySelectorAll('.grid > li')].map((e) => e.getBoundingClientRect().top)).size") == 1
     page.resize(390, 800)
     assert page.js(CUT_OFF) == []
+
+
+def test_going_on_is_in_reach_all_over_the_overview(library, keepbest_page):
+    for i in range(9):
+        library.photo(f"{i}.png", i + 1)
+        library.variant(f"{i}.png", f"{i}.jpg", quality=85)
+    page = keepbest_page(library.path, "-i", "--dry-run")
+    page.press("Enter")
+    wait_for_question(page, "Duplicate group")
+    page.press("t")
+    wait_for_question(page, "Duplicate groups overview")
+    page.resize(390, 600)
+    for down in (0, 300, 9999):
+        page.js(f"scrollBy(0, {down})")
+        # the button itself is at its place, nothing lies over it
+        assert page.js("""(() => { const r = document.querySelector('.question .btn-primary').getBoundingClientRect();
+            return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.innerText; })()""") \
+            .startswith("Continue with group 1"), down

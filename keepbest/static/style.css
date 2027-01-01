@@ -251,6 +251,9 @@ main.full .section, main.full .question.boxed, .group:not(.pictured) { width: 10
                   padding: 16px; text-align: center; color: #CFCFD6; }
 
 /* the overview */
+/* going on is in reach wherever the list is scrolled to */
+.overview-bar { position: sticky; top: var(--bar, 52px); z-index: 2; margin: -8px -4px 0; padding: 8px 4px; background: var(--bg); }
+.overview-tools { align-items: flex-end; }
 .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .grid > li { display: flex; flex-direction: column; gap: 6px; }
 .grid.list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }

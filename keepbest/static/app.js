@@ -1065,10 +1065,12 @@ function Overview({ question, answer, sending }) {
   const shown = q.groups.filter(filters[filter === 'unasked' && !unasked ? 'all' : filter]);
   const count = (st) => q.groups.filter((g) => g.status === st).length;
   return html`<div class="stack">
-    <div class="row">
+    <div class="row overview-bar"><${Primary} question=${q} answer=${answer} sending=${sending} />
       <span>${[tr('{n} decided', { n: count('done') }), tr('{n} skipped', { n: count('skipped') }),
         tr('{n} not duplicates', { n: count('ignored') }), tr('{n} to decide', { n: count('pending') - unasked }),
-        ...(unasked ? [tr('{n} without asking', { n: unasked })] : [])].join(' · ')}</span>
+        ...(unasked ? [tr('{n} without asking', { n: unasked })] : [])].join(' · ')}</span></div>
+    <div class="row overview-tools">
+      <${Menu} question=${q} answer=${answer} sending=${sending} skip=${(k) => /^\d+-\d+$/.test(k)} />
       <label class="small switch-inline push"><input class="switch" type="checkbox" checked=${pictures}
         onChange=${(e) => { prefs.pictures = !pictures; setPictures(!pictures); e.currentTarget.blur(); }} /> ${tr('Show pictures')}</label>
       <div class="segmented" role="group" aria-label=${tr('Show')}>${[['all', tr('All')], ['open', tr('To decide')],
@@ -1088,8 +1090,6 @@ function Overview({ question, answer, sending }) {
           g.borderline ? ` · ${WHY_ASKED[g.why] || BORDERLINE}` : ''}</span>
       </button><div class="tile-actions"><${FileActions} id=${g.file} /></div></li>`;
     })}</ul>
-    <${Primary} question=${q} answer=${answer} sending=${sending} />
-    <${Menu} question=${q} answer=${answer} sending=${sending} skip=${(k) => /^\d+-\d+$/.test(k)} />
   </div>`;
 }
 

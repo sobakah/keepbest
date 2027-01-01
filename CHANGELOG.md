@@ -11,6 +11,7 @@ All notable changes to keepbest are documented here. The format follows
 - **What decided for a file stands out again when pictures are shown:** its better values are bold, as in the table.
 - **A missing edge no longer outweighs the quality:** when two pictures show the same but for a narrow edge, the one
   with more detail or less compression is recommended, not the one that shows one per cent more.
+- **Going on from the groups overview takes no scrolling:** the button is at the top now and stays in sight.
 
 ## [1.4.0] — 2027-01-01
 
