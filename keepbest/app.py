@@ -350,6 +350,7 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
                 error("\n" + protected_message(resolved))
             elif resolved.is_dir():
                 try:
+                    index.clear()     # chosen again on a server, its files may have changed since
                     found = bool(index.folder_kinds(resolved))
                 except BackToStart:   # stopped while counting: another folder, or the one before
                     current().stopped()
@@ -1236,8 +1237,9 @@ def run(initial: Path | None, base_config: dict, base_settings: dict, auto: bool
                     success(tr("Switched to {target}.", target=target))
             elif choice != "back":
                 exit_script(1 if stats.failed else 0)
-        except BackToStart:   # a server's page: stopped, or left the review
+        except BackToStart:   # a server's page: stopped, left the review, or opened again
             current().stopped()
+            index.clear()
 
 
 def run_groups(groups: list[list[Path]], sender: str, base_config: dict, base_settings: dict, auto: bool,

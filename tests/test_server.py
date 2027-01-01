@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 import pytest
 
+import pictures
 from keepbest import app, cli, handoff, servermode, trashview, web
 
 NAS = "nas.example:8444"
@@ -470,6 +471,28 @@ def test_server_mode_offers_no_viewer_and_no_quit(visit):
     v.answer("", "OverviewScreen")
     assert "q" not in v.answer("b", "AfterDryRunScreen")["keys"]
     v.question("StartScreen")
+
+
+def test_server_mode_counts_again_when_the_page_is_opened_later(visit, share, monkeypatch):
+    v = visit()
+    assert v.question("StartScreen")["inScope"] == 2
+    v.answer("4")                                 # a changed setting stays
+    mode = v.question("StartScreen")["rows"]
+    pictures.photo(5).save(share / "new.png")
+    v.last = v.srv.web.question["id"]
+    _net(v.srv, "GET", "/")                       # opened again at once: as it is
+    time.sleep(0.2)
+    assert v.srv.web.question["id"] == v.last and v.srv.web.question["inScope"] == 2
+    monkeypatch.setattr(web, "RECOUNT_AFTER", 0)
+    _net(v.srv, "GET", "/")
+    again = v.question("StartScreen")
+    assert again["inScope"] == 3 and again["rows"] == mode
+    # a folder chosen again is counted again too
+    monkeypatch.setattr(web, "RECOUNT_AFTER", 1000)
+    (share / "new.png").unlink()
+    v.answer("c")
+    v.answer(str(share), "path")
+    assert v.question("StartScreen")["inScope"] == 2
 
 
 def test_server_mode_stopping_a_review_returns_to_the_settings(visit):

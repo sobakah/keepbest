@@ -70,6 +70,9 @@ HEARTBEAT_TIMEOUT = 90.0
 CLOSE_GRACE = 10.0
 # Stopped from the terminal (Ctrl+C, SIGTERM): how long the page gets to see that.
 INTERRUPT_GRACE = 2.0
+# A server's start screen may have counted the files days ago: a page opened later
+# than this after the last count makes it count again.
+RECOUNT_AFTER = 60.0
 MAX_BODY = 64 * 1024
 MAX_FOLDER_ENTRIES = 500
 # How often a progress counter is sent on to the page at most.
@@ -406,6 +409,7 @@ class WebFront(Front):
         self.mode: servermode.ServerMode | None = None
         self.optimizer_host = ""
         self.trash_days: int | None = None   # --trash-days; None: no automatic clean-up
+        self._counted = time.monotonic()     # when the start screen's numbers were last taken, see opened()
         self._file_ids: dict[Path, str] = {}
         self._preview_cache: OrderedDict[tuple[str, str], bytes] = OrderedDict()
 
@@ -739,6 +743,16 @@ class WebFront(Front):
             self._answers[self.question["id"]] = self._stop()
             self._cond.notify_all()
             return True
+
+    def opened(self) -> None:
+        """A server's page was opened: its start screen comes anew (app.run), with the files and
+        folders there are now."""
+        with self._cond:
+            if (self.question is None or self.question.get("screen") != "StartScreen"
+                    or time.monotonic() - self._counted < RECOUNT_AFTER):
+                return
+            self._counted = time.monotonic()
+        self.cancel()
 
     def quit(self) -> None:
         """Quit on the page (Stop on a server's): stop at the open question, or else the
@@ -1173,7 +1187,10 @@ class _Handler(BaseHTTPRequestHandler):
     def _index(self, query: str) -> None:
         if self.server.mode is not None:
             # No token in addresses: the proxy's login or the login page.
-            self._static("index.html" if self._authorized() else "login.html")
+            authorized = self._authorized()
+            if authorized:
+                self.server.web.opened()
+            self._static("index.html" if authorized else "login.html")
             return
         given = (parse_qs(query).get("token") or [""])[0]
         if given and hmac.compare_digest(given.encode(), self.server.token.encode()):
