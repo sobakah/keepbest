@@ -96,13 +96,13 @@ def ignore_sigint():
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
-def sha256_file(path, chunk_size=1 << 20, check=lambda: None):
-    """*check* is called between chunks; what it raises ends the reading."""
+def sha256_file(path, chunk_size=1 << 20, read=lambda size: None):
+    """*read* is called with the size of each chunk read; what it raises ends the reading."""
     h = hashlib.sha256()
     with open(path, 'rb') as f:
         while chunk := f.read(chunk_size):
             h.update(chunk)
-            check()
+            read(len(chunk))
     return h.hexdigest()
 
 

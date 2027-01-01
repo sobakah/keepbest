@@ -15,6 +15,9 @@ All notable changes to keepbest are documented here. The format follows
 - With pictures shown, their cards also give the bits per pixel, so the table of details below them is gone. It
   is there as before while pictures are off.
 
+- **You see what keepbest is doing:** each step says what it is for, which file it is at, how far it is and about how
+  long it still takes. Files that are read whole count by their size, so a big video no longer looks like a
+  standstill. Steps that said nothing before, such as reading the folders, show up, too.
 - **The groups overview tells apart what is left for you:** groups settled without asking have a mark and a filter
   of their own, and no longer count as open.
 

@@ -85,11 +85,13 @@ def _passed_over(folder: str) -> bool:
     return folder.startswith(".") or folder == RECYCLE
 
 
-def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: bool = True) -> list[Path]:
+def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: bool = True,
+                now=lambda text: None) -> list[Path]:
     """Image files, skipping hidden files and folders (.thumbnails, .Trash, ...),
     a NAS's recycle bin, and never following symlinks. *excluded* folders (relative, '/' form) only
     apply to recursive scans; '.' is the main folder itself. A folder that is there
-    twice (mounted in two places) is read once: its files are the same ones."""
+    twice (mounted in two places) is read once: its files are the same ones. *now* is
+    told the folder being read."""
     extensions = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS if videos else IMAGE_EXTENSIONS
     found: list[Path] = []
     seen = set()
@@ -108,6 +110,7 @@ def find_images(base_dir: Path, recursive: bool, excluded=frozenset(), videos: b
             seen.add((stat.st_dev, stat.st_ino))
         if recursive and rel in excluded:   # after "seen": its files don't come in by the other place either
             continue
+        now(f"{base_dir.name if rel == ROOT else rel} · {trn('{n} file so far', '{n} files so far', len(found))}")
         for name in files:
             if name.startswith("."):
                 continue
@@ -269,11 +272,11 @@ class FolderIndex:
     def folder_kinds(self, base_dir: Path) -> dict[str, tuple[int, int]]:
         """(images, videos) directly in each folder that has some, relative in '/' form."""
         if base_dir not in self._kinds:
-            with transient(tr("Counting files...")):
+            with transient(tr("Counting files...")) as status:
                 if base_dir in self._fixed:          # those still there: a run may have removed some
                     files = [p for p in self._fixed[base_dir] if p.is_file()]
                 else:
-                    files = find_images(base_dir, recursive=True, videos=True)
+                    files = find_images(base_dir, recursive=True, videos=True, now=status.now)
                 by_folder: dict[str, list[int]] = {}
                 for path in files:
                     by_folder.setdefault(os.path.dirname(path), [0, 0])[is_video(path)] += 1
@@ -958,7 +961,8 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
     elif grouped:
         files = group_files(settings)
     else:
-        files = find_images(target, settings["recursive"], settings["excluded"], settings["videos"])
+        with transient(tr("Reading the folders...")) as status:
+            files = find_images(target, settings["recursive"], settings["excluded"], settings["videos"], status.now)
     if fresh:
         scanned = len(files)
     else:

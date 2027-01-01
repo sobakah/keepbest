@@ -451,23 +451,37 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
     banner(tr("Stage 1 · Identical files"), step="1")
 
     by_size = defaultdict(list)
-    for f in files:
-        try:
-            by_size[f.stat().st_size].append(f)
-        except OSError as exc:
-            error(tr("Cannot read {path}: {error}", path=rel(f), error=exc))
-
-    # Only files sharing a size can be identical, so most files are never read.
-    remaining = [grp[0] for grp in by_size.values() if len(grp) == 1]
-    to_hash = [f for grp in by_size.values() if len(grp) > 1 for f in grp]
-    by_hash = defaultdict(list)
-    with progress(tr("Hashing same-size files"), len(to_hash)) as bar:
-        for f in to_hash:
+    with progress(tr("Reading file sizes"), len(files), tr("Only files of the same size can be identical.")) as bar:
+        for f in files:
+            bar.now(rel(f))
             try:
-                by_hash[sha256_file(f, check=check_stop)].append(f)
+                by_size[f.stat().st_size].append(f)
             except OSError as exc:
                 error(tr("Cannot read {path}: {error}", path=rel(f), error=exc))
             bar.advance()
+
+    # Only files sharing a size can be identical, so most files are never read.
+    remaining = [grp[0] for grp in by_size.values() if len(grp) == 1]
+    to_hash = [(f, size) for size, grp in by_size.items() if len(grp) > 1 for f in grp]
+    by_hash = defaultdict(list)
+    with progress(tr("Hashing same-size files"), sum(size for _, size in to_hash), size=True,
+                  about=trn("{n} file has the same size as another one. Reading them whole shows which are identical.",
+                            "{n} files have the same size as another one. Reading them whole shows which are identical.",
+                            len(to_hash))) as bar:
+        for n, (f, left) in enumerate(to_hash, 1):
+            bar.now(_nth(n, len(to_hash), rel(f)))
+
+            def read(size: int) -> None:
+                nonlocal left
+                check_stop()
+                size = min(size, left)      # it can have grown since
+                left -= size
+                bar.advance(size)
+            try:
+                by_hash[sha256_file(f, read=read)].append(f)
+            except OSError as exc:
+                error(tr("Cannot read {path}: {error}", path=rel(f), error=exc))
+            bar.advance(left)
 
     copies = list(by_hash.values())
     apart: list[list[Path]] = []       # copies in different folders to ask about here
@@ -476,7 +490,7 @@ def find_exact_duplicates(files: list[Path], config: dict, stats: Stats, rel, ct
         if ask:
             apart = [paths for paths in copies if _apart(paths)]
             later = _threaded(lambda paths: _asked_later(paths[0], config, stages), apart,
-                              min(8, os.cpu_count() or 4), tr("Looking at groups"))
+                              min(8, os.cpu_count() or 4), tr("Looking at groups"), name=lambda paths: rel(paths[0]))
             if any(later):
                 dim(tr("Identical files in different folders may be there on purpose: they are not removed here, the "
                        "next stages ask."))
@@ -620,21 +634,24 @@ def _remux_decision(group: ExactGroup, place, config: dict, rel, ask_less=None) 
         return keep_index
 
 
-def _result(future):
-    """The future's result. Waiting for it notices a stop on the page."""
+def _nth(n: int, total: int, name: str) -> str:
+    """What a counter of bytes is at."""
+    return tr("File {n} of {total}: {name}", n=n, total=total, name=name)
+
+
+def _result(future, bar=None):
+    """The future's result. Waiting for it notices a stop on the page, and *bar* shows what it is."""
     while not future.done():
         check_stop()
+        if bar is not None:
+            bar.refresh()
         concurrent.futures.wait([future], timeout=STOP_INTERVAL)
     return future.result()
 
 
-def _finished(futures):
-    """The futures' results in order."""
-    return map(_result, futures)
-
-
-def _threaded(fn, items: list, workers: int, label: str) -> list:
-    """fn over items in threads, with a progress bar. On Ctrl+C, SIGTERM or Quit the
+def _threaded(fn, items: list, workers: int, label: str, about: str = "", name=str, size=None) -> list:
+    """fn over items in threads, with a progress bar that shows the *name* of the one it waits
+    for, and counts their *size* instead of the items where that is given. On Ctrl+C, SIGTERM or Quit the
     running ffprobe/ffmpeg are stopped and queued work is dropped, so the program
     ends at once instead of waiting until every file in progress is read to the end."""
     if not items:
@@ -642,10 +659,12 @@ def _threaded(fn, items: list, workers: int, label: str) -> list:
     pool = concurrent.futures.ThreadPoolExecutor(workers)
     results = []
     try:
-        with progress(label, len(items)) as bar:
-            for result in _finished([pool.submit(fn, item) for item in items]):
-                results.append(result)
-                bar.advance()
+        with progress(label, sum(map(size, items)) if size else len(items), about, size is not None) as bar:
+            futures = [pool.submit(fn, item) for item in items]
+            for n, (item, future) in enumerate(zip(items, futures), 1):
+                bar.now(_nth(n, len(items), name(item)) if size else name(item))
+                results.append(_result(future, bar))
+                bar.advance(size(item) if size else 1)
     except BaseException:
         stop_video_runs()
         pool.shutdown(wait=False, cancel_futures=True)
@@ -695,7 +714,8 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
 
     workers = min(8, os.cpu_count() or 4)
     allow_video_runs()
-    metas = _threaded(probe_video, videos, workers, tr("Reading video details"))
+    metas = _threaded(probe_video, videos, workers, tr("Reading video details"),
+                      tr("Only videos of the same format, resolution and length are compared further."), rel)
     unreadable = [v for v, m in zip(videos, metas) if m is None]
     if unreadable:
         warn(trn("{n} video could not be read and was left out of the remux check.",
@@ -705,8 +725,12 @@ def find_remuxes(files: list[Path], config: dict, confirm_mode: str, stats: Stat
     candidates = remux_candidates(metas)
 
     by_hash = defaultdict(list)
-    for meta, hashes in zip(candidates, _threaded(stream_hashes, candidates, min(4, workers),
-                                                  tr("Hashing video streams"))):
+    for meta, hashes in zip(candidates, _threaded(
+            stream_hashes, candidates, min(4, workers), tr("Hashing video streams"),
+            trn("{n} video could be the same as another one. Reading its picture and sound shows whether it is.",
+                "{n} videos could be the same as another one. Reading their picture and sound shows which are.",
+                len(candidates)),
+            lambda meta: rel(meta["path"]), lambda meta: meta["size"])):
         if hashes is None:
             warn(tr("Could not read the video stream of {path}; left out.", path=rel(meta['path'])))
         else:
@@ -919,19 +943,20 @@ def _candidate_pairs(hashes: list[int], n_bits: int, max_dist: int) -> set[tuple
     k = max_dist + 1
     width = n_bits // k
     n = len(hashes)
+    about = tr("Each picture's fingerprint is compared with all others.")
     if width < 6:
         pairs = set()
         # Row i compares n-1-i pairs: taking the rows from both ends in turn makes
         # every two rows the same work, so the counter moves at an even pace.
         order = [r for i in range((n + 1) // 2) for r in dict.fromkeys((i, n - 1 - i))]
-        with progress(tr("Finding candidates"), n) as bar:
+        with progress(tr("Finding candidates"), n, about) as bar:
             for i in order:
                 h = hashes[i]
                 pairs.update((i, j) for j in range(i + 1, n) if _popcount(h ^ hashes[j]) <= max_dist)
                 bar.advance()
         return pairs
     pairs, checked = set(), set()
-    with progress(tr("Finding candidates"), k) as bar:
+    with progress(tr("Finding candidates"), k, about) as bar:
         for c in range(k):
             start = c * width
             w = width if c < k - 1 else n_bits - start
@@ -1023,14 +1048,16 @@ class _Workers:
         self.shutdown(wait=False, cancel_futures=True)
 
 
-def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambda item: None) -> list:
-    """fn over items in the worker processes; the results in order. When a process
+def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambda item: None,
+              about: str = "", name=str) -> list:
+    """fn over items in the worker processes; the results in order. The progress bar shows the
+    *name* of the first of those it waits for. When a process
     dies, the pictures being worked on are taken again one at a time, and *lost*(item)
     is the result of one whose process dies then too; the others go on as before."""
     results = {}
     chunks = [items[i:i + CHUNK] for i in range(0, len(items), CHUNK)]
     waiting = list(range(len(chunks)))
-    with progress(label, len(items)) as bar:
+    with progress(label, len(items), about) as bar:
         while waiting:
             futures = {}
             try:
@@ -1039,8 +1066,9 @@ def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambd
             except BrokenProcessPool:
                 pass
             for n, future in futures.items():
+                bar.now(name(chunks[n][0]))
                 try:
-                    results[n] = _result(future)
+                    results[n] = _result(future, bar)
                 except BrokenProcessPool:
                     continue
                 for _ in chunks[n]:
@@ -1054,8 +1082,9 @@ def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambd
             for n in suspects:
                 results[n] = []
                 for item in chunks[n]:
+                    bar.now(name(item))
                     try:
-                        results[n].append(_result(workers.submit(fn, item, *extra)))
+                        results[n].append(_result(workers.submit(fn, item, *extra), bar))
                     except BrokenProcessPool:
                         workers.restart()
                         results[n].append(lost(item))
@@ -1132,7 +1161,9 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
     workers = _Workers()
     try:
         results = _parallel(workers, analyze_image, files, tr("Analyzing images"),
-                            hash_size, config["format_ranks"], config["prefer_jxl"], lost=_unreadable)
+                            hash_size, config["format_ranks"], config["prefer_jxl"], lost=_unreadable, name=rel,
+                            about=tr("Each picture is opened for its size, its format and a fingerprint of what it "
+                                     "shows."))
 
         for r in results:
             if planned and "error" not in r and r["path"] in planned:
@@ -1163,7 +1194,8 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
             pairs = hint_pairs(metas, hints)
             seen = sorted({i for pair in pairs for i in pair})
             small = _parallel(workers, _safe_thumbnail, [metas[i]["path"] for i in seen], tr("Looking at groups"),
-                              COARSE_LOAD)
+                              COARSE_LOAD, name=rel, about=tr("A small version of each picture rules out clear "
+                                                              "differences."))
             rough = {i: coarse(t) for i, t in zip(seen, small)}
             pairs = {(a, b) for a, b in pairs if not coarse_apart(rough[a], rough[b], limit)}
         components = _components(len(metas), pairs)
@@ -1173,7 +1205,11 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
         if involved:
             paths = [metas[i]["path"] for i in involved]
             for i, t in zip(involved, _parallel(workers, _safe_thumbnail, paths,
-                                                 tr("Loading pictures"), config["compare_size"])):
+                                                 tr("Loading pictures"), config["compare_size"], name=rel,
+                                                 about=trn("{n} picture looks like another one and is loaded to be "
+                                                           "compared closely.",
+                                                           "{n} pictures look like another one and are loaded to be "
+                                                           "compared closely.", len(paths)))):
                 if t is not None:
                     thumbs[i] = t
     except BaseException:
@@ -1228,6 +1264,8 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
                 elif (candidate(anchor, i)
                       and aspect_ratio_close(metas[anchor], metas[i], config["max_aspect_diff"])):
                     candidates.append(i)
+            with counted:
+                bar.now(rel(metas[anchor]["path"]))
             count(len(near[anchor].intersection(rest)) - len(candidates))   # those not compared
             spread = inner.map if len(candidates) >= 8 else map
             scores = list(spread(compare, [anchor] * len(candidates), candidates, [blurred] * len(candidates)))
@@ -1257,7 +1295,8 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
 
     groups: list[Group] = []
     marked_out = set()   # kept out of a group by a mark
-    with progress(tr("Comparing pixels"), sum(map(len, near.values())) // 2) as bar:
+    with progress(tr("Comparing pixels"), sum(map(len, near.values())) // 2,
+                  tr("Each possible pair is compared point by point. This decides what is a duplicate.")) as bar:
         pool = concurrent.futures.ThreadPoolExecutor(os.cpu_count())
         inner = concurrent.futures.ThreadPoolExecutor(os.cpu_count())
         try:
@@ -1287,7 +1326,8 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
     return groups, sum(1 for i in marked_out if id(metas[i]) not in grouped)
 
 
-def find_similar(images: list[dict], config: dict, ignores=None, hints: list[list[Path]] | None = None) -> list[Group]:
+def find_similar(images: list[dict], config: dict, rel, ignores=None,
+                 hints: list[list[Path]] | None = None) -> list[Group]:
     """Group pictures that show a part of another one, or the same one changed more
     than the limit allows, around the one that shows most. *images* are those the
     normal groups keep or don't have, so a picture can be in a normal group (as the
@@ -1304,15 +1344,21 @@ def find_similar(images: list[dict], config: dict, ignores=None, hints: list[lis
                 and not (ignores is not None and ignores.contains(images[a], images[b])))
 
     searched, shapes = [m["search"] for m in images], [m["width"] / m["height"] for m in images]
-    with progress(tr("Looking for cropped copies"), crops.search_steps(len(images))) as bar:
+    with progress(tr("Looking for cropped copies"), crops.search_steps(len(images)),
+                  tr("Does a picture show a part of another one? Parts of many sizes are compared with the whole "
+                     "pictures.")) as bar:
         found = crops.search(searched, shapes, wanted, bar.advance)
-        found = crops.refine(searched, shapes, found, check_stop)
+    with progress(tr("Fitting cropped copies"), len(found),
+                  tr("Possible parts are moved and scaled until they fit.")) as bar:
+        found = crops.refine(searched, shapes, found, bar.advance)
     if not found:
         return []
     workers = _Workers()
     try:
         results = _parallel(workers, crops.compare, [(images[a], images[b], box) for a, b, _, box in found],
-                            tr("Comparing cropped copies"), config["compare_size"], limit, config["max_aspect_diff"])
+                            tr("Comparing cropped copies"), config["compare_size"], limit, config["max_aspect_diff"],
+                            about=tr("Each part that fits is compared point by point with its place in the whole "
+                                     "picture."), name=lambda task: rel(task[1]["path"]))
     except BaseException:
         workers.stop()
         raise
@@ -1951,7 +1997,7 @@ def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stat
     groups, hidden = find_groups(files, config, rel, ctx.ignores, ctx.planned, hints, left)
     report_ignored(hidden, groups)
     if similar and crops.available():
-        more = find_similar(left, config, ctx.ignores, hints)
+        more = find_similar(left, config, rel, ctx.ignores, hints)
         if more:
             info(trn("{n} more group of cropped or changed copies - you are asked about it.",
                      "{n} more groups of cropped or changed copies - you are asked about each.", len(more)))

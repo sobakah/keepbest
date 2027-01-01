@@ -37,13 +37,15 @@ class Front:
         where the page's folder picker opens; *can_cancel*: an empty answer keeps it."""
         raise NotImplementedError
 
-    def progress(self, label: str, total: int):
-        """Context manager with advance(): a counter for long work. advance()
-        may raise as check_stop does, so files are never changed inside one."""
+    def progress(self, label: str, total: int, about: str = "", size: bool = False):
+        """Context manager for long work, a counter: advance() counts, now(text) says what is
+        worked on, refresh() shows that while one thing takes long. *about*: a sentence on what the
+        work is for; *size*: bytes are counted. advance() may raise as check_stop does, so files
+        are never changed inside one."""
         raise NotImplementedError
 
     def transient(self, text: str):
-        """Context manager: a status line while short work runs."""
+        """Context manager: a status line while short work runs, with now(text) as for progress."""
         raise NotImplementedError
 
     @property
@@ -164,8 +166,8 @@ def ask_path(prompt: str, start: Path | None = None, can_cancel: bool = False) -
     return current().ask_path(prompt, start, can_cancel)
 
 
-def progress(label: str, total: int):
-    return current().progress(label, total)
+def progress(label: str, total: int, about: str = "", size: bool = False):
+    return current().progress(label, total, about, size)
 
 
 def transient(text: str):

@@ -334,9 +334,10 @@ def message_data(kind: str, data: dict, file_id=None) -> dict:
 class _Counter:
     """A progress counter on the page."""
 
-    def __init__(self, web: "WebFront", label: str, total: int):
-        self._web, self._last = web, 0.0
-        self.event = web._add({"kind": "progress", "label": label, "total": total, "done": 0, "running": True})
+    def __init__(self, web: "WebFront", label: str, total: int, about: str, size: bool):
+        self._web, self._last, self._start, self._shown = web, 0.0, time.monotonic(), True
+        self.event = web._add({"kind": "progress", "label": label, "total": total, "done": 0, "running": True,
+                               "about": about, "size": size, "now": "", "elapsed": 0.0})
 
     def __enter__(self):
         return self
@@ -344,14 +345,27 @@ class _Counter:
     def advance(self, amount: int = 1) -> None:
         self._web.check_stop()
         self.event["done"] += amount
+        self._shown = False
+        self.refresh(at_once=self.event["done"] >= self.event["total"])
+
+    def now(self, text: str) -> None:
+        self.event["now"], self._shown = text, False
+        self.refresh()
+
+    def refresh(self, at_once: bool = False) -> None:
+        """Send on what changed, unless something was sent only just now."""
         now = time.monotonic()
-        if now - self._last >= PROGRESS_INTERVAL or self.event["done"] >= self.event["total"]:
-            self._last = now
-            self._web._update(self.event)
+        if not self._shown and (at_once or now - self._last >= PROGRESS_INTERVAL):
+            self._last, self._shown = now, True
+            self._send()
+
+    def _send(self) -> None:
+        self.event["elapsed"] = round(time.monotonic() - self._start, 1)
+        self._web._update(self.event)
 
     def __exit__(self, *exc):
-        self.event["running"] = False
-        self._web._update(self.event)
+        self.event["running"], self.event["now"] = False, ""
+        self._send()
         return False
 
 
@@ -359,14 +373,20 @@ class _Status:
     """A status line on the page while short work runs."""
 
     def __init__(self, web: "WebFront", text: str):
-        self._web = web
-        self.event = web._add({"kind": "status", "text": text, "running": True})
+        self._web, self._last = web, 0.0
+        self.event = web._add({"kind": "status", "text": text, "running": True, "now": ""})
 
     def __enter__(self):
         return self
 
+    def now(self, text: str) -> None:
+        self.event["now"] = text
+        if time.monotonic() - self._last >= PROGRESS_INTERVAL:
+            self._last = time.monotonic()
+            self._web._update(self.event)
+
     def __exit__(self, *exc):
-        self.event["running"] = False
+        self.event["running"], self.event["now"] = False, ""
         self._web._update(self.event)
         return False
 
@@ -493,8 +513,8 @@ class WebFront(Front):
                 return True
             return self._handoff_end is not None and time.monotonic() - self._handoff_end < HANDOFF_GRACE
 
-    def progress(self, label: str, total: int):
-        return _Counter(self, label, total)
+    def progress(self, label: str, total: int, about: str = "", size: bool = False):
+        return _Counter(self, label, total, about, size)
 
     def transient(self, text: str):
         return _Status(self, text)

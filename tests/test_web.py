@@ -488,8 +488,8 @@ def test_every_step_of_stage_3_counts_on_the_page(library, serve):
     start, decision = page.walk("", "q")
     assert decision["screen"] == "DecisionScreen"
     bars = {e["label"]: e for e in page.events("progress")}
-    assert list(bars)[-6:] == ["Analyzing images", "Finding candidates", "Loading pictures", "Comparing pixels",
-                               "Looking for cropped copies", "Comparing cropped copies"]
+    assert list(bars)[-7:] == ["Analyzing images", "Finding candidates", "Loading pictures", "Comparing pixels",
+                               "Looking for cropped copies", "Fitting cropped copies", "Comparing cropped copies"]
     assert all(not e["running"] and e["done"] == e["total"] for e in bars.values()), bars
     analyzed = next(e["text"] for e in page.events() if e.get("text", "").startswith("Analyzed"))
     assert f"· {bars['Comparing pixels']['total']} candidate pairs" in analyzed
@@ -879,9 +879,9 @@ def test_quit_stops_the_analysis(library, serve):
 def test_quit_stops_the_hashing_within_a_file(library, serve, monkeypatch):
     from keepbest import core_logic
 
-    def endless(path, check):
+    def endless(path, read):
         while True:
-            check()
+            read(0)
             time.sleep(0.01)
     monkeypatch.setattr(core_logic, "sha256_file", endless)
     library.photo("a.png", 1)

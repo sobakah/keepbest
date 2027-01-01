@@ -11,6 +11,7 @@ import pytest
 
 import pictures
 from conftest import asked, summary
+from keepbest.config import DEFAULT_CONFIG
 
 
 @pytest.fixture
@@ -453,7 +454,7 @@ def test_a_file_that_vanishes_while_hashing_is_left_out(library, monkeypatch):
     library.copy_of("a.png", "c.png")
     real = core_logic.sha256_file
 
-    def hash_then_vanish(path, check):
+    def hash_then_vanish(path, read):
         digest = real(path)
         if path.name == "c.png":
             path.unlink()                                           # gone before the group is made
@@ -518,3 +519,26 @@ def test_a_worker_that_dies_while_looking_for_a_stop_blocks_nobody():
     finally:
         for process in list((workers._pool._processes or {}).values()):
             process.terminate()
+
+
+def test_files_read_whole_count_by_their_size(library, monkeypatch):
+    """One big file counted like a small one, and the counter stood still while it was read."""
+    from keepbest import core_logic, ui
+    (library / "a.png").write_bytes(b"x" * 3_000_000)
+    library.copy_of("a.png", "b.png")
+    library.photo("other size.png", 1)
+    seen = []
+
+    class Bar(ui.progress):
+        def advance(self, amount=1):
+            super().advance(amount)
+            seen.append((self.label, self.done, self.total, self.item))
+
+    monkeypatch.setattr(core_logic, "progress", lambda label, total, about="", size=False: Bar(label, total))
+    config = {**DEFAULT_CONFIG, "delete_mode": "dry_run"}
+    core_logic.find_exact_duplicates(sorted(library.path.iterdir()), config, core_logic.Stats(), lambda p: p.name,
+                                     core_logic.RunContext(dry=True))
+    hashing = [s[1:] for s in seen if s[0] == "Hashing same-size files"]
+    assert hashing[0] == (1 << 20, 6_000_000, "File 1 of 2: a.png")
+    assert hashing[-1] == (6_000_000, 6_000_000, "File 2 of 2: b.png") and len(hashing) > 4
+    assert [s[3] for s in seen if s[0] == "Reading file sizes"] == ["a.png", "b.png", "other size.png"]

@@ -3,6 +3,7 @@
 import contextlib
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -160,7 +161,7 @@ def test_a_changed_setting_looks_at_no_file_again(tree, monkeypatch):
                 raise front.BackToStart
             return self.keys.pop(0)
     monkeypatch.setattr(front, "_front", Clicks())
-    monkeypatch.setattr(app, "transient", lambda text: contextlib.nullcontext())
+    monkeypatch.setattr(app, "transient", lambda text: contextlib.nullcontext(SimpleNamespace(now=lambda text: None)))
     settings = {"stages": "1,2,3", "recursive": True, "no_ignore": False, "videos": True, "confirm": "uncertain",
                 "excluded": set()}
     with pytest.raises(front.BackToStart):
@@ -275,3 +276,9 @@ def test_with_videos_switched_off_the_hint_names_them(library, run_cli):
     (library / "b.mp4").write_bytes(b"not really a video either")
     result = run_cli(library.path, "--no-videos", keys=["", "q"])          # Enter: nothing to scan
     assert "Nothing to scan here - include videos, include subfolders or change the directory." in shown(result)
+
+
+def test_reading_the_folders_says_where_it_is(tree):
+    told = []
+    find_images(tree.path, recursive=True, now=told.append)
+    assert told[0] == f"{tree.path.name} · 0 files so far" and any(text.startswith("Urlaub/Berge · ") for text in told)

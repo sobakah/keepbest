@@ -246,6 +246,9 @@ def transient(msg: str):
                 print(f"{StyleUI.GRAY}{msg}{StyleUI.RESET}", end="\r", flush=True)
             return self
 
+        def now(self, text: str) -> None:
+            """Only the page says what is being read."""
+
         def __exit__(self, *exc):
             if sys.stdout.isatty():
                 print(" " * (display_width(msg) + 2), end="\r", flush=True)
@@ -255,13 +258,14 @@ def transient(msg: str):
 
 
 class progress:
-    """Transient ``label 120/3100 (4%)`` counter, cleared when done.
+    """Transient ``label 120/3100 (4%) · a file`` counter, cleared when done.
 
-    Only drawn on a terminal, and at most ten times per second.
+    Only drawn on a terminal, and at most ten times per second. *show* writes the amounts.
     """
 
-    def __init__(self, label: str, total: int):
-        self.label, self.total, self.done = label, total, 0
+    def __init__(self, label: str, total: int, show=str):
+        self.label, self.total, self.done, self.show = label, total, 0, show
+        self.item = ""
         self._last_draw = 0.0
         self._last_width = 0
         self._enabled = sys.stdout.isatty() and total > 0
@@ -274,6 +278,13 @@ class progress:
         self.done += amount
         self._draw()
 
+    def now(self, text: str) -> None:
+        self.item = "".join(c if c.isprintable() else "?" for c in text)   # one line, and no half characters
+        self._draw()
+
+    def refresh(self) -> None:
+        self._draw()
+
     def _draw(self, force: bool = False) -> None:
         if not self._enabled:
             return
@@ -282,9 +293,13 @@ class progress:
             return
         self._last_draw = now
         percent = int(100 * self.done / self.total) if self.total else 100
-        line = f"{self.label}... {self.done}/{self.total} ({percent}%)"
-        self._last_width = display_width(line)
-        print(f"\r{StyleUI.GRAY}{line}{StyleUI.RESET}", end="", flush=True)
+        line = f"{self.label}... {self.show(self.done)}/{self.show(self.total)} ({percent}%)"
+        room = terminal_width() - display_width(line) - 4
+        if self.item and room >= 12:
+            line += " · " + truncate(self.item, room, keep_end=True)
+        width = display_width(line)
+        print(f"\r{StyleUI.GRAY}{line}{StyleUI.RESET}" + " " * (self._last_width - width), end="", flush=True)
+        self._last_width = width
 
     def __exit__(self, *exc):
         if self._enabled:

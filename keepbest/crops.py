@@ -162,14 +162,14 @@ def search(smalls: list[bytes], shapes: list[float], wanted=None, advance=lambda
 _MOVES = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
 
 
-def refine(smalls: list[bytes], shapes: list[float], found: list[tuple], advance=lambda: None) -> list[tuple]:
+def refine(smalls: list[bytes], shapes: list[float], found: list[tuple], advance=lambda amount: None) -> list[tuple]:
     """search's windows moved and scaled until they fit best, in the other picture's
-    shape; those that reach ALIKE."""
+    shape; those that reach ALIKE. *advance* is told how many it goes on with."""
     result = []
     moves = np.array(_MOVES, np.float32)
     for s in range(0, len(found), CHUNK):
-        advance()
         part = found[s:s + CHUNK]
+        advance(len(part))
         pics = _stack([smalls[f[0]] for f in part]).astype(np.float32)
         whole = _describe_whole(_stack([smalls[f[1]] for f in part]))
         box = np.array([f[3] for f in part], np.float64)

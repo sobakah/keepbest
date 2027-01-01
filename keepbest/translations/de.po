@@ -75,6 +75,12 @@ msgid "not looked for"
 msgstr "nicht suchen"
 
 #: app.py
+msgid "{n} file so far"
+msgid_plural "{n} files so far"
+msgstr[0] "bisher {n} Datei"
+msgstr[1] "bisher {n} Dateien"
+
+#: app.py
 msgid "another program"
 msgstr "einem anderen Programm"
 
@@ -553,6 +559,10 @@ msgstr ""
 #: app.py
 msgid "Files will be deleted permanently, not moved to the trash."
 msgstr "Dateien werden endgültig gelöscht und kommen nicht in den Papierkorb."
+
+#: app.py
+msgid "Reading the folders..."
+msgstr "Ordner werden gelesen…"
 
 #: app.py
 msgid "the first run"
@@ -1080,12 +1090,30 @@ msgid "Stage 1 · Identical files"
 msgstr "Schritt 1 · Identische Dateien"
 
 #: core_logic.py
+msgid "Reading file sizes"
+msgstr "Dateigrößen lesen"
+
+#: core_logic.py
+msgid "Only files of the same size can be identical."
+msgstr "Nur Dateien mit gleicher Größe können identisch sein."
+
+#: core_logic.py
 msgid "Cannot read {path}: {error}"
 msgstr "{path} konnte nicht gelesen werden: {error}"
 
 #: core_logic.py
 msgid "Hashing same-size files"
 msgstr "Gleich große Dateien vergleichen"
+
+#: core_logic.py
+msgid "{n} file has the same size as another one. Reading them whole shows which are identical."
+msgid_plural ""
+"{n} files have the same size as another one. Reading them whole shows which are identical."
+msgstr[0] ""
+"{n} Datei ist so groß wie eine andere. Sie wird ganz gelesen, um zu sehen, ob sie identisch ist."
+msgstr[1] ""
+"{n} Dateien sind so groß wie eine andere. Sie werden ganz gelesen, um zu sehen, welche "
+"identisch sind."
 
 #: core_logic.py
 msgid "Looking at groups"
@@ -1206,6 +1234,10 @@ msgid "Nothing deleted."
 msgstr "Es wurde nichts gelöscht."
 
 #: core_logic.py
+msgid "File {n} of {total}: {name}"
+msgstr "Datei {n} von {total}: {name}"
+
+#: core_logic.py
 msgid "Stage 2 · Remuxed videos"
 msgstr "Schritt 2 · Videos in anderem Container (Remux)"
 
@@ -1220,6 +1252,11 @@ msgid "Reading video details"
 msgstr "Videos untersuchen"
 
 #: core_logic.py
+msgid "Only videos of the same format, resolution and length are compared further."
+msgstr ""
+"Nur Videos mit gleichem Format, gleicher Auflösung und gleicher Länge werden weiter verglichen."
+
+#: core_logic.py
 msgid "{n} video could not be read and was left out of the remux check."
 msgid_plural "{n} videos could not be read and were left out of the remux check."
 msgstr[0] "{n} Video konnte nicht gelesen werden und wurde hier ausgelassen."
@@ -1228,6 +1265,17 @@ msgstr[1] "{n} Videos konnten nicht gelesen werden und wurden hier ausgelassen."
 #: core_logic.py
 msgid "Hashing video streams"
 msgstr "Videospuren vergleichen"
+
+#: core_logic.py
+msgid ""
+"{n} video could be the same as another one. Reading its picture and sound shows whether it is."
+msgid_plural ""
+"{n} videos could be the same as another one. Reading their picture and sound shows which are."
+msgstr[0] ""
+"{n} Video könnte das gleiche sein wie ein anderes. Bild und Ton werden gelesen, um das zu "
+"prüfen."
+msgstr[1] ""
+"{n} Videos könnten die gleichen sein wie andere. Bild und Ton werden gelesen, um das zu prüfen."
 
 #: core_logic.py
 msgid "Could not read the video stream of {path}; left out."
@@ -1262,6 +1310,10 @@ msgstr ""
 "enthält alle. Ohne --auto kannst du wählen."
 
 #: core_logic.py
+msgid "Each picture's fingerprint is compared with all others."
+msgstr "Der Fingerabdruck jedes Bildes wird mit allen anderen verglichen."
+
+#: core_logic.py
 msgid "Finding candidates"
 msgstr "Mögliche Paare suchen"
 
@@ -1290,6 +1342,11 @@ msgid "Analyzing images"
 msgstr "Bilder untersuchen"
 
 #: core_logic.py
+msgid "Each picture is opened for its size, its format and a fingerprint of what it shows."
+msgstr ""
+"Jedes Bild wird geöffnet: Größe, Format und ein Fingerabdruck davon, was darauf zu sehen ist."
+
+#: core_logic.py
 msgid "{n} file could not be decoded and was skipped:"
 msgid_plural "{n} files could not be decoded and were skipped:"
 msgstr[0] "{n} Datei konnte nicht gelesen werden und wurde übersprungen:"
@@ -1306,12 +1363,27 @@ msgstr[0] "{n} animiertes Bild übersprungen (hier werden nur identische Kopien 
 msgstr[1] "{n} animierte Bilder übersprungen (hier werden nur identische Kopien gefunden)."
 
 #: core_logic.py
+msgid "A small version of each picture rules out clear differences."
+msgstr "Kleine Fassungen der Bilder zeigen, welche klar verschieden sind."
+
+#: core_logic.py
 msgid "Loading pictures"
 msgstr "Bilder laden"
 
 #: core_logic.py
+msgid "{n} picture looks like another one and is loaded to be compared closely."
+msgid_plural "{n} pictures look like another one and are loaded to be compared closely."
+msgstr[0] "{n} Bild ähnelt einem anderen und wird für den genauen Vergleich geladen."
+msgstr[1] "{n} Bilder ähneln anderen und werden für den genauen Vergleich geladen."
+
+#: core_logic.py
 msgid "Comparing pixels"
 msgstr "Pixel vergleichen"
+
+#: core_logic.py
+msgid "Each possible pair is compared point by point. This decides what is a duplicate."
+msgstr ""
+"Jedes mögliche Paar wird Punkt für Punkt verglichen. Das entscheidet, was ein Duplikat ist."
 
 #: core_logic.py
 msgid "Analyzed {n} image"
@@ -1336,8 +1408,29 @@ msgid "Looking for cropped copies"
 msgstr "Zugeschnittene Kopien suchen"
 
 #: core_logic.py
+msgid ""
+"Does a picture show a part of another one? Parts of many sizes are compared with the whole "
+"pictures."
+msgstr ""
+"Zeigt ein Bild einen Teil eines anderen? Ausschnitte in vielen Größen werden mit den ganzen "
+"Bildern verglichen."
+
+#: core_logic.py
+msgid "Fitting cropped copies"
+msgstr "Ausschnitte einpassen"
+
+#: core_logic.py
+msgid "Possible parts are moved and scaled until they fit."
+msgstr "Mögliche Ausschnitte werden verschoben und skaliert, bis sie passen."
+
+#: core_logic.py
 msgid "Comparing cropped copies"
 msgstr "Zugeschnittene Kopien vergleichen"
+
+#: core_logic.py
+msgid "Each part that fits is compared point by point with its place in the whole picture."
+msgstr ""
+"Jeder passende Ausschnitt wird Punkt für Punkt mit seiner Stelle im ganzen Bild verglichen."
 
 #: core_logic.py
 msgid "Nothing was removed - the group stays open."
@@ -2717,16 +2810,24 @@ msgid "Its output"
 msgstr "Ausgabe"
 
 #: static/app.js
+msgid "{text}…"
+msgstr "{text} …"
+
+#: static/app.js
+msgid "less than a minute left"
+msgstr "noch weniger als eine Minute"
+
+#: static/app.js
+msgid "about {time} left"
+msgstr "noch etwa {time}"
+
+#: static/app.js
 msgid "worst difference {worst} of {limit} allowed (0 = pixel-identical)"
 msgstr "größte Abweichung {worst} von erlaubten {limit} (0 = pixelgleich)"
 
 #: static/app.js
 msgid "Main folder: included"
 msgstr "Hauptordner: einbezogen"
-
-#: static/app.js
-msgid "{text}…"
-msgstr "{text} …"
 
 #: static/app.js
 msgid "{done} of {total} done"

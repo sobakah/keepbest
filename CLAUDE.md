@@ -255,7 +255,7 @@ found.
   progress is saved. Work in progress is never cut off.
 - **Quit stops running work too**, by `front.check_stop()` raising `Cancelled`, never by a signal,
   which could hit between removing a file and recording it. New long work calls it (a counter's
-  `advance` does; waiting for threads or processes goes through `_finished`). Files are never
+  `advance` does; waiting for threads or processes goes through `_result`). Files are never
   changed inside a `progress`. Worker processes are told to end (`_Workers.stop`), never killed: one
   killed while it returns a result leaves keepbest waiting for ever.
 - Ctrl+C or SIGTERM in the terminal ends keepbest after `INTERRUPT_GRACE`, also when the tab stays
@@ -380,6 +380,8 @@ found.
   from the room that is left; what belongs to the group stands beside the pictures from 1200 px, below them under that.
 - Groups, the overview and remuxed videos (`VIEWS`) use the whole width and open at their start, everything else is a
   column and opens at the page's end. Not the forms: each click on one is a new question, and the page would jump.
+- **Long work says what it is at**: `progress` gets a sentence on what it is for (`about`), and `now(name)` before each
+  file. Files read whole are counted in bytes (`size`), or one big video looks like a standstill.
 - **A screen counts the groups asked about** (`place`), the log and the overview every group: the overview's keys are
   those numbers.
 - What shows after the server stopped is in the page from the start (`hidden`).

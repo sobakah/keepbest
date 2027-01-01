@@ -366,6 +366,29 @@ function Tool({ event }) {
   </div>`;
 }
 
+const amount = (event, n) => (event.size ? fmtBytes(n) : n.toLocaleString(language));
+// 42 s, 3 min 20 s, 1 h 5 min
+const fmtTime = (seconds) => {
+  const s = Math.round(seconds), min = Math.floor(s / 60);
+  if (!min) return `${s} s`;
+  return min < 60 ? `${min} min${s % 60 ? ` ${s % 60} s` : ''}` : `${Math.floor(min / 60)} h ${min % 60} min`;
+};
+
+// Work in progress: how far it is, what it is for, and the file it is at.
+function Progress({ event }) {
+  const { done, total, elapsed } = event;
+  // A guess from the pace so far; before 5 seconds there is none worth showing.
+  const left = elapsed >= 5 && done ? (elapsed / done) * (total - done) : null;
+  return html`<div class="progress-box">
+    <div class="progress"><span class="spinner" aria-hidden="true"></span><span>${tr('{text}…', { text: event.label })}</span>
+      <span class="bar"><span style=${{ width: `${(100 * done) / total}%` }}></span></span>
+      <span class="progress-amount">${amount(event, done)} / ${amount(event, total)} · ${Math.floor((100 * done) / total)} %</span>
+      ${left !== null && html`<span class="muted">${left < 60 ? tr('less than a minute left')
+        : tr('about {time} left', { time: fmtTime(Math.ceil(left / 60) * 60) })}</span>`}</div>
+    ${event.about && html`<div class="small muted">${event.about}</div>`}
+    <div class="progress-now" title=${event.now}>${event.now || '\u00a0'}</div></div>`;
+}
+
 function Item({ event }) {
   switch (event.kind) {
     case 'info':
@@ -400,13 +423,13 @@ function Item({ event }) {
     case 'progress':
       if (!event.total) return null;
       return event.running
-        ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span><span>${tr('{text}…', { text: event.label })}</span>
-            <span class="bar"><span style=${{ width: `${event.total ? (100 * event.done) / event.total : 100}%` }}></span></span>
-            <span class="mono small">${event.done}/${event.total}</span></div>`
-        : html`<p class="line k-dim">${event.label}: ${event.done < event.total ? tr('{done} of {total} done', { done: event.done, total: event.total })
-          : tr('{total} done', { total: event.total })}</p>`;
+        ? html`<${Progress} event=${event} />`
+        : html`<p class="line k-dim">${event.label}: ${event.done < event.total
+          ? tr('{done} of {total} done', { done: amount(event, event.done), total: amount(event, event.total) })
+          : tr('{total} done', { total: amount(event, event.total) })}${event.elapsed >= 5 ? ` · ${fmtTime(event.elapsed)}` : ''}</p>`;
     case 'status':
-      return event.running ? html`<div class="progress"><span class="spinner" aria-hidden="true"></span>${event.text}</div>` : null;
+      return event.running ? html`<div class="progress-box"><div class="progress"><span class="spinner" aria-hidden="true"></span>${event.text}</div>
+        ${event.now && html`<div class="progress-now" title=${event.now}>${event.now}</div>`}</div>` : null;
     case 'answer':
       return html`<p class="answer">${event.text}</p>`;
     case 'tool':

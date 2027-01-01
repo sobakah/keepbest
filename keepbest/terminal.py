@@ -226,8 +226,8 @@ class TerminalFront(Front):
     def ask_path(self, prompt: str, start=None) -> str:
         raise NeedsPage(f"asked in the terminal: {prompt!r}")
 
-    def progress(self, label: str, total: int):
-        return progress(label, total)
+    def progress(self, label: str, total: int, about: str = "", size: bool = False):
+        return progress(label, total, format_size if size else str)
 
     def transient(self, text: str):
         return transient(text)
