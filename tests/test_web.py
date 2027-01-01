@@ -625,8 +625,8 @@ def test_the_command_line_starts_the_page(library, config_file, tmp_path):
         line = proc.stdout.readline()                       # printed and flushed at once, also into a pipe
         url = re.search(r"keepbest is running at (http://127\.0\.0\.1:\d+/\?token=[\w-]+)", line).group(1)
         page = Page(url)
-        start, end = page.walk("", "q")                     # the pair isn't borderline: no question about it
-        assert end["screen"] == "EndScreen"
+        start, found, end = page.walk("", "", "q")          # the pair isn't borderline: no question about it
+        assert (found["screen"], end["screen"]) == ("FoundScreen", "EndScreen")
         page.post("/api/close")
         assert proc.wait(timeout=30) == 0
     finally:

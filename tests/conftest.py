@@ -217,12 +217,14 @@ def _typed(question: dict, key: str):
     return key if key in question["keys"] else None
 
 
-def drive(page: Page, keys, proc) -> tuple[list, list, list]:
+def drive(page: Page, keys, proc, look: bool = False) -> tuple[list, list, list]:
     """Answer keepbest's questions on its page with *keys*, one per question, as
     a user clicks through it. A key the question doesn't offer (a typo) is
     skipped, as the page has no button for it. When the keys run out with a
     question open, the page is closed, which stops the flow there (like the
-    end of input in the terminal before). Returns (questions asked, typos, events)."""
+    end of input in the terminal before). The one question before clear groups are
+    removed is answered with Continue, unless *look* leaves it to the keys.
+    Returns (questions asked, typos, events)."""
     keys, asked, typos, events = list(keys), [], [], {}
     answered = set()
     rev = 0
@@ -241,6 +243,10 @@ def drive(page: Page, keys, proc) -> tuple[list, list, list]:
                 break
             continue
         if q["id"] in answered:
+            continue
+        if q.get("screen") == "FoundScreen" and not look:
+            answered.add(q["id"])
+            page.answer(q, "")
             continue
         value = None
         while value is None and keys:
@@ -275,7 +281,7 @@ def run_cli(config_file, request):
     color = os.environ.get("KEEPBEST_RECORD_COLOR", "never") if record else "never"
     calls = []
 
-    def run(*args, keys=(), env=None, timeout=180):
+    def run(*args, keys=(), env=None, timeout=180, look=False):
         args = [str(a) for a in args]
         argv = [sys.executable, "-m", "keepbest", "-c", str(config_file.path), "--color", color, "--no-browser", *args]
         proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -294,7 +300,7 @@ def run_cli(config_file, request):
                 url = found.group(1) if found else None
                 time.sleep(0.02)
             if url is not None:
-                asked, typos, events = drive(Page(url), keys, proc)
+                asked, typos, events = drive(Page(url), keys, proc, look)
             proc.wait(timeout=max(1, deadline - time.monotonic()))
         finally:
             if proc.poll() is None:

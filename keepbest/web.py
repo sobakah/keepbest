@@ -38,8 +38,8 @@ from . import front as front_mod
 from . import selfupdate, servermode, trashview
 from .config import NAME, PROJECT_URL, __version__, expand
 from .core_logic import format_size
-from .front import (AfterDryRunScreen, BackToStart, DecisionScreen, EndScreen, FolderRow, FolderScreen, Front,
-                    HandledScreen, Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
+from .front import (AfterDryRunScreen, BackToStart, DecisionScreen, EndScreen, FolderRow, FolderScreen, FoundScreen,
+                    Front, HandledScreen, Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
 from .image_utils import IMAGE_EXTENSIONS, deciding_criterion, preview_jpeg
 from .video import VIDEO_EXTENSIONS, is_other_file
 
@@ -254,6 +254,8 @@ def screen_data(screen, file_id=None) -> dict:
                            "status": g.status, "borderline": g.borderline, "worst": g.worst, "limit": g.limit,
                            "count": len(g.images)})
         data.update(current=screen.current, groups=groups)
+    elif isinstance(screen, FoundScreen):
+        data.update(clear=screen.clear, borderline=screen.borderline, files=screen.files, mode=screen.mode)
     elif isinstance(screen, RemuxScreen):
         data.update(number=screen.number, total=screen.total, group=exact_group(screen.group, screen.rel, file_id))
     elif isinstance(screen, AfterDryRunScreen):

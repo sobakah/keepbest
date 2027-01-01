@@ -912,7 +912,7 @@ const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'R
 
 const TITLES = {
   StartScreen: 'Settings', FolderScreen: 'Choose folders to scan', DecisionScreen: 'Duplicate group',
-  HandledScreen: 'Duplicate group', OverviewScreen: 'Duplicate groups overview', RemuxScreen: 'Remuxed videos',
+  HandledScreen: 'Duplicate group', FoundScreen: 'Duplicate groups found', OverviewScreen: 'Duplicate groups overview', RemuxScreen: 'Remuxed videos',
   EndScreen: 'What next?', AfterDryRunScreen: 'Dry run finished',
 };
 
@@ -981,6 +981,14 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
     }[question.screen];
     body = view ? html`<${view} ...${props} />`
       : html`<div class="stack"><${Primary} ...${props} /><${Menu} ...${props} /></div>`;
+    if (question.screen === 'FoundScreen') {
+      const { clear, borderline, files, mode } = question;
+      body = html`<div class="stack">
+        <p class="row"><${Verdict} borderline=${false} /> ${clear} group${clear === 1 ? '' : 's'}:
+          ${files} file${files === 1 ? '' : 's'} removed without asking <${Mode} mode=${mode} /></p>
+        ${borderline > 0 && html`<p class="row"><${Verdict} borderline=${true} /> ${borderline} group${borderline === 1 ? '' : 's'}: you are asked about each</p>`}
+        ${body}</div>`;
+    }
     if (question.screen === 'AfterDryRunScreen') {
       body = html`<div class="stack"><p class="row">The groups found are kept, so continuing needs no rescan. Real runs use
         the delete mode <${Mode} mode=${question.realMode} /> from your config.</p>${body}</div>`;

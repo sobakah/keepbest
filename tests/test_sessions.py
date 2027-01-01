@@ -182,7 +182,7 @@ def test_a_group_that_failed_without_asking_opens_from_the_overview(library):
     asked_about = real_groups(library, 2)[1]
     asked_about.diffs = [None, 18]                       # above 0.8 of the limit: borderline
     groups = [clear, asked_about]
-    answers = Scripted(["", "1", "q"])                   # decide b, open group 1 from the overview
+    answers = Scripted(["", "", "1", "q"])               # go on, decide b, open group 1 from the overview
     front.use(answers)
     ctx = review_context(library.path, dry=False)
     ctx.groups = groups
@@ -194,7 +194,7 @@ def test_a_group_that_failed_without_asking_opens_from_the_overview(library):
         locked.chmod(0o755)
         front.use(None)
     screens = [type(s).__name__ for s in answers.asked]
-    assert screens == ["DecisionScreen", "OverviewScreen", "DecisionScreen"]
+    assert screens == ["FoundScreen", "DecisionScreen", "OverviewScreen", "DecisionScreen"]
     assert answers.asked[-1].group is clear and clear.status == "pending"
     assert ctx.stats.failed == 1
 

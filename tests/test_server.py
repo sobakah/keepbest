@@ -339,7 +339,8 @@ def test_server_mode_stopping_running_work_returns_to_the_settings(visit, monkey
     go_on.set()
     assert v.question("StartScreen")["inScope"] == 2
     monkeypatch.setattr(app, "find_similar_images", real)
-    v.answer("")                                       # and the next run isn't stopped
+    v.answer("", "StartScreen")                        # and the next run isn't stopped
+    v.answer("", "FoundScreen")
     end = v.answer("", "EndScreen")
     assert end["primary"] == "Back to settings" and not {"q", "b"} & set(end["keys"])
     assert v.question("StartScreen")["nothingToScan"]

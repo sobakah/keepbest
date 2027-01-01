@@ -298,6 +298,15 @@ class HandledScreen(Screen):
 
 
 @dataclass
+class FoundScreen(Screen):
+    """Before a real run removes the clear groups without asking: a chance to look at them."""
+    clear: int                     # groups
+    borderline: int
+    files: int                     # what goes from the clear ones
+    mode: str
+
+
+@dataclass
 class OverviewScreen(Screen):
     groups: list
     current: int | None

@@ -22,8 +22,8 @@ from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_im
                          aspect_ratio_close, coarse, coarse_apart, comparison_thumbnail,
                          difference_spot, has_copy_number, ignore_sigint,
                          rename_target, score_image, sha256_file)
-from .front import (DecisionScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank, check_stop,
-                    confirm, dim, error, info, outcome, progress, serving, show, success, transient, warn)
+from .front import (DecisionScreen, FoundScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank,
+                    check_stop, confirm, dim, error, info, outcome, progress, serving, show, success, transient, warn)
 from .journal import Journal
 from .ui import truncate
 from .video import describe as describe_video
@@ -1354,13 +1354,32 @@ def _handled_screen(group: Group, position: str, rel, back: bool = False):
         warn("Unknown option.")
 
 
-def _overview(groups: list[Group], current: int | None, rel) -> tuple[int | None, bool]:
+def _look_first(groups: list[Group], clear: list[int], config: dict) -> bool:
+    """Asked once before a real run removes the *clear* groups by itself: whether
+    to look at the groups in the overview first."""
+    choice = ask(FoundScreen(
+        prompt="Action: ", primary="Continue",
+        menu=[("Navigate", [("t", "Groups overview"), quit_entry()])],
+        clear=len(clear), borderline=sum(g.status == "pending" for g in groups) - len(clear),
+        files=sum(len(groups[i].images) - 1 for i in clear), mode=config["delete_mode"]))
+    if choice == "q":
+        raise UserQuit
+    return choice == "t"
+
+
+def _overview(groups: list[Group], current: int | None, rel, clear: int = 0) -> tuple[int | None, bool]:
     """Tree-style list of all groups. Returns (a group index, or None to finish;
-    whether that group was opened from the list, rather than continued with)."""
+    whether that group was opened from the list, rather than continued with).
+    *clear*: how many groups continuing decides without asking."""
+    if current is None:
+        primary = "Finish and show summary"
+    else:
+        primary = f"Continue with group {current + 1}"
+        if clear:
+            primary += f" ({clear} clear group{'s' if clear != 1 else ''} without asking)"
     while True:
         choice = ask(OverviewScreen(
-            prompt="Action: ",
-            primary=f"Continue with group {current + 1}" if current is not None else "Finish and show summary",
+            prompt="Action: ", primary=primary,
             menu=[("Navigate", [(f"1-{len(groups)}", "Jump to group"), quit_entry()])],
             groups=groups, current=current, rel=rel))
         if choice == "":
@@ -1383,8 +1402,9 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
                   ctx: RunContext, start: int = 0, overview_first: bool = False) -> bool:
     """Walk through the groups.
 
-    Groups that need no confirmation are resolved as the walk reaches them;
-    the others get a full screen. Numbers ([3/12]) always refer to the
+    Groups that need no confirmation are resolved as the walk reaches them, in a
+    real run only after one question (_look_first); the others get a full screen,
+    and so does every group opened from the overview. Numbers ([3/12]) always refer to the
     position in the complete list. The session is saved before every screen
     and after every decision; while groups are resolved automatically, at
     most once per second.
@@ -1395,25 +1415,42 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
     revisit = start > 0    # arrived via overview/prev/resume: show handled groups too
     interactive = False    # at least one decision screen was shown
     tried = set()          # resolved without asking: not again in this walk if nothing could be removed
-    reopened = set()       # undone decisions: always asked again, never resolved automatically
+    asked = set()          # shown to decide on, or undone: never resolved automatically (again)
     preset = None          # a changed decision's new answer, for the decision screen
     opened = False         # the group was opened from the overview: back there once it is done
     finished = False       # "Finish" was chosen in the overview: don't show it again at the end
-    if overview_first:     # an opened dry run: its groups as a list first
-        choice, opened = _overview(groups, _next_open(groups, -1), rel)
+
+    def needs_prompt(i: int) -> bool:
+        return (confirm_mode == "always" or (confirm_mode == "uncertain" and groups[i].borderline)
+                or i in asked or i in tried)   # failed without asking: ask now
+
+    def clear_groups() -> list[int]:
+        return [i for i, g in enumerate(groups) if g.status == "pending" and not needs_prompt(i)]
+
+    def overview(current: int | None) -> tuple[int | None, bool]:
+        return _overview(groups, current, rel, len(clear_groups()))
+
+    if not overview_first and confirm_mode == "uncertain" and not ctx.dry and clear_groups():
+        ctx.save(groups, index)
+        overview_first = _look_first(groups, clear_groups(), config)
+    if overview_first:     # an opened dry run, or asked for: the groups as a list first
+        choice, opened = overview(_next_open(groups, -1))
         index, revisit, interactive = (total, True, True) if choice is None else (choice, True, True)
         finished = choice is None
 
     while True:
         if index >= total:
             ctx.save(groups, total - 1)
-            first = next((i for i, g in enumerate(groups) if g.status == "pending" and i not in tried), None)
-            if first is not None and not interactive and not finished:
-                index, revisit = first, False   # resumed past them: not shown yet, and nothing asked since
+            # Passed over (resumed or opened further down): the clear ones always, the
+            # others only when nothing was asked since; else the overview shows them.
+            first = next((i for i, g in enumerate(groups) if g.status == "pending" and i not in tried
+                          and not (interactive and needs_prompt(i))), None)
+            if first is not None and not finished:
+                index, revisit = first, False
                 continue
             if interactive and not finished:
                 success("\nReached the last group.")
-                choice, opened = _overview(groups, None, rel)
+                choice, opened = overview(None)
                 if choice is not None:
                     index, revisit = choice, True
                     continue
@@ -1426,16 +1463,17 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
 
         group = groups[index]
         position = f"{index + 1}/{total}"
-        needs_prompt = (confirm_mode == "always" or (confirm_mode == "uncertain" and group.borderline)
-                        or index in reopened or index in tried)   # failed without asking: ask now
 
+        if group.status == "skipped" and index in asked and not revisit:   # in this walk: not again
+            index += 1
+            continue
         if not group.is_open:
             if not revisit:
                 index += 1
                 continue
             ctx.save(groups, index)
             navigation = _handled_screen(group, position, rel, back=opened)
-        elif group.status == "pending" and not needs_prompt:
+        elif group.status == "pending" and not opened and not needs_prompt(index):
             try:
                 check_stop()
             except KeyboardInterrupt:   # perhaps before the first save: don't lose the groups found
@@ -1450,6 +1488,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             continue
         else:
             interactive = True
+            asked.add(index)
             ctx.save(groups, index)
             navigation = _decision_screen(group, position, config, stats, rel, ctx, preset)
             preset = None
@@ -1457,18 +1496,18 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
         revisit = False
         if isinstance(navigation, tuple):   # changed on its handled screen: undo, then the new answer
             undo_decision(group, stats, ctx)
-            reopened.add(index)
+            asked.add(index)
             preset = navigation[1]
             ctx.save(groups, index)
             revisit = True
         elif navigation == "undo":
             undo_decision(group, stats, ctx)
-            reopened.add(index)
+            asked.add(index)
             ctx.save(groups, index)
             info("Decision undone - choose again.")
             revisit = True
         elif navigation == "next" and opened:   # back to the list it was opened from
-            choice, opened = _overview(groups, _next_open(groups, index), rel)
+            choice, opened = overview(_next_open(groups, index))
             index, revisit, finished = (total, True, True) if choice is None else (choice, True, False)
         elif navigation == "next":
             index += 1
@@ -1480,7 +1519,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
                 warn("No earlier open group.")
                 revisit = True
         elif navigation == "overview":
-            choice, opened = _overview(groups, index, rel)
+            choice, opened = overview(index)
             index, revisit = (index if choice is None else choice), True
 
 

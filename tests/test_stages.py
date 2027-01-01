@@ -53,6 +53,49 @@ def test_the_copy_number_is_removed_from_a_better_copy(library, run_cli):
     assert summary(run_cli(library.path, "--auto"))["visual"] == 0
 
 
+def three_clear_pairs(library):
+    for n in (1, 2, 3):
+        library.photo(f"{n}.png", n)
+        library.variant(f"{n}.png", f"{n}.jpg", quality=90)
+
+
+def test_clear_groups_are_removed_after_one_question(library, run_cli):
+    three_clear_pairs(library)
+    result = run_cli(library.path, keys=["", "", "q"], look=True)
+    found = asked(result, "FoundScreen")[0]
+    assert (found["clear"], found["borderline"], found["files"]) == (3, 0, 3)
+    assert library.files() == ["1.png", "2.png", "3.png"]
+
+
+def test_clear_groups_can_be_looked_at_before_they_are_removed(library, run_cli):
+    """The overview was only reached from a borderline group."""
+    three_clear_pairs(library)
+    # the overview, group 2 opened and skipped; the rest without asking; finished, the session kept
+    result = run_cli(library.path, keys=["", "t", "2", "s", "", "", "n", "q"], look=True)
+    assert result.typos == []
+    first, second, last = asked(result, "OverviewScreen")
+    assert {g["status"] for g in first["groups"]} == {"pending"} and "(3 clear groups without asking)" in first["primary"]
+    assert second["primary"] == "Continue with group 3 (2 clear groups without asking)"
+    assert [g["status"] for g in last["groups"]] == ["done", "skipped", "done"]
+    assert len(asked(result, "DecisionScreen")) == 1
+    assert library.files() == ["1.png", "2.jpg", "2.png", "3.png"]
+
+
+def test_a_clear_group_looked_at_is_never_removed_without_asking(library, run_cli):
+    three_clear_pairs(library)
+    # group 1 opened, left undecided for the overview, "Continue with group 1" asks about it again
+    result = run_cli(library.path, keys=["", "t", "1", "t", "", "s", "", "n", "q"], look=True)
+    assert result.typos == [] and len(asked(result, "DecisionScreen")) == 2
+    assert library.files() == ["1.jpg", "1.png", "2.png", "3.png"]
+
+
+def test_stopping_before_the_clear_groups_keeps_everything(library, run_cli):
+    three_clear_pairs(library)
+    result = run_cli(library.path, keys=["", "q", "y"], look=True)
+    assert result.returncode == 0 and len(library.files()) == 6
+    assert asked(run_cli(library.path, keys=[""], look=True), "StartScreen")[0]["panel"]["open"] == 3
+
+
 def test_series_numbers_are_not_removed(library, run_cli):
     library.photo("Holiday (12).png", 4)
     library.variant("Holiday (12).png", "IMG_5.jpg", quality=90)

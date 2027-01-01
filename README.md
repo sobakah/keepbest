@@ -84,8 +84,9 @@ keepbest ~/Pictures
 
 1. Check the settings. For a first look, set **Delete mode** to *dry run*.
 2. Press **Start scan**.
-3. Decide on the groups you are asked about. The recommended file is framed, and Enter keeps it.
-4. After a dry run, **Carry it out** does exactly what it showed.
+3. keepbest says how many clear groups it found. **Continue** cleans them up without further questions, and **Groups overview** lets you look at them first.
+4. Decide on the borderline groups. The recommended file is framed, and Enter keeps it.
+5. After a dry run, **Carry it out** does exactly what it showed.
 
 For each group you can also:
 
