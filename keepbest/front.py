@@ -47,6 +47,11 @@ class Front:
         raise NotImplementedError
 
     @property
+    def serving(self) -> bool:
+        """Whether the page is a server's (--listen): nothing opens in apps of this computer."""
+        return False
+
+    @property
     def stopping(self) -> bool:
         """Whether the run was asked to stop (Quit on the page)."""
         return False
@@ -153,6 +158,10 @@ def transient(text: str):
 
 def stopping() -> bool:
     return current().stopping
+
+
+def serving() -> bool:
+    return current().serving
 
 
 def check_stop() -> None:

@@ -18,7 +18,7 @@ from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_f
                         resolve_limit, resume_review)
 from .front import (AfterDryRunScreen, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen, Note,
                     SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
-                    error, exit_script, info, page_address, show, success, transient, typed_path, warn)
+                    error, exit_script, info, page_address, serving, show, success, transient, typed_path, warn)
 from .image_utils import IMAGE_EXTENSIONS, STRICTNESS_PRESETS
 from .video import VIDEO_EXTENSIONS, is_other_file, is_video
 from .video import tools_available as video_tools_available
@@ -682,7 +682,8 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             rows.append(SettingRow("4", "Delete mode", MODE_OPTIONS, mode, danger="permanent", unavailable={"dry_run"}))
         else:
             rows.append(SettingRow("4", "Delete mode", MODE_OPTIONS, mode, danger="permanent"))
-        rows.append(SettingRow("5", "Viewer", VIEWER_OPTIONS, config["viewer"]))
+        if not serving():   # the apps would open on the server
+            rows.append(SettingRow("5", "Viewer", VIEWER_OPTIONS, config["viewer"]))
         if saved_finished:
             rows.append(SettingRow("6", "Rename (1)", RENAME_OPTIONS, saved_rename(saved, config),
                                    locked="carried out as the dry run showed"))
@@ -742,12 +743,13 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             rows.append(Note(f"Nothing to scan here - {'include videos, ' if hidden_videos else ''}"
                              "include subfolders or change the directory."))
 
-        if session:
-            settings_menu = [("1-7", "Next choice (not greyed-out ones)")]
-        elif grouped:
-            settings_menu = [("1-7", "Next choice for a setting"), ("f", "Choose folders to leave out")]
-        else:
-            settings_menu = [("1-7", "Next choice for a setting"), ("r", "Toggle subfolders")]
+        numbers = ("1-4", "6-7") if serving() else ("1-7",)
+        settings_menu = [(keys, "Next choice (not greyed-out ones)" if session else "Next choice for a setting")
+                         for keys in numbers]
+        if grouped:
+            settings_menu.append(("f", "Choose folders to leave out"))
+        elif not session:
+            settings_menu.append(("r", "Toggle subfolders"))
             if settings["recursive"]:
                 settings_menu.append(("f", "Choose folders"))
         groups_menu = [("Settings", settings_menu)]

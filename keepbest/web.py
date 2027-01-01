@@ -475,6 +475,10 @@ class WebFront(Front):
         return _Status(self, text)
 
     @property
+    def serving(self) -> bool:
+        return self.mode is not None
+
+    @property
     def stopping(self) -> bool:
         return self._quit
 

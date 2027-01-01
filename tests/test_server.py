@@ -17,8 +17,7 @@ from urllib.parse import quote
 
 import pytest
 
-from keepbest import handoff, servermode, trashview, web
-from keepbest import cli
+from keepbest import app, cli, handoff, servermode, trashview, web
 
 NAS = "nas.example:8444"
 KEY = "the-proxy-key"
@@ -227,6 +226,79 @@ def test_server_page_closing_cancels_nothing_and_start_again_ends(share, monkeyp
     _net(srv, "POST", "/api/close", {})                          # "Start again"
     thread.join(5)
     assert result == [0]
+
+
+class Visitor:
+    """A browser on a server that runs the real flow on *root*."""
+
+    def __init__(self, root: Path, monkeypatch, **config):
+        from keepbest.config import DEFAULT_CONFIG
+        made, real = [], web._Server
+        monkeypatch.setattr(web, "_Server", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+        config = {**DEFAULT_CONFIG, "strictness": "loose", "log_file": None, "journal_file": None, **config}
+        settings = {"stages": "1,2,3", "recursive": True, "no_ignore": False, "videos": True,
+                    "confirm": config["confirm"]}
+        self.result = []
+        self.thread = threading.Thread(daemon=True, target=lambda: self.result.append(web.serve_network(
+            lambda: app.run(root, config, settings, auto=False), _mode(root), announce=lambda m: None, echo=False)))
+        self.thread.start()
+        self.wait(lambda: made)
+        self.srv, self.last = made[0], 0
+        _net(self.srv, "GET", "/api/state")
+
+    @staticmethod
+    def wait(ready, timeout=20.0):
+        deadline = time.monotonic() + timeout
+        while not ready():
+            assert time.monotonic() < deadline, "nothing came"
+            time.sleep(0.01)
+
+    def question(self, screen=None) -> dict:
+        """The next question; *screen*: which one it has to be."""
+        self.wait(lambda: self.srv.web.question is not None and self.srv.web.question["id"] > self.last)
+        q = self.srv.web.question
+        assert screen is None or q.get("screen", q["kind"]) == screen, q
+        return q
+
+    def answer(self, value, screen=None) -> dict:
+        q = self.question(screen)
+        self.last = q["id"]
+        assert _net(self.srv, "POST", "/api/answer", {"id": q["id"], "value": value})[0].status == 200, (q, value)
+        return q
+
+    def stop(self) -> None:
+        q = self.srv.web.question
+        self.last = q["id"] if q else self.last
+        assert _net(self.srv, "POST", "/api/quit", {})[0].status == 200
+
+    def kinds(self) -> list[str]:
+        return [e["kind"] for e in json.loads(_net(self.srv, "GET", "/api/state")[1])["events"]]
+
+
+@pytest.fixture
+def visit(share, library, monkeypatch):
+    """Server mode on a folder with a clear group and a borderline one."""
+    visitors = []
+
+    def start(**config):
+        photos = type(library)(share)
+        photos.photo("a.png", 1)
+        photos.variant("a.png", "a small.jpg", quality=90)
+        visitors.append(Visitor(share, monkeypatch, **config))
+        return visitors[-1]
+    yield start
+    for v in visitors:
+        v.srv.web.page_gone()      # the flow ends at its next question
+        v.srv.stop.set()
+        v.thread.join(10)
+
+
+def test_server_mode_offers_no_viewer(visit):
+    v = visit(confirm="always", delete_mode="dry_run")
+    start = v.answer("", "StartScreen")
+    assert "Viewer" not in [r.get("label") for r in start["rows"]]
+    assert "5" not in start["keys"] and {"4", "6", "7"} <= set(start["keys"])
+    assert "v" not in v.question("DecisionScreen")["keys"]
 
 
 def test_handoff_starts_media_optimizer_as_a_server(fake_command, monkeypatch, tmp_path):

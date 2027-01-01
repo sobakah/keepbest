@@ -44,7 +44,7 @@ media-optimizer runs as a server too when you start it from keepbest, on a port 
 
 - Every device sees the same run. Closing the tab stops nothing, and another device can answer the open question.
 - When a run is over, **Start again** or **Quit** ends keepbest. The container starts a new one, and the page loads it by itself.
-- There is no **Show in folder** and no update check. The viewer apps can't open on your device either: use **Show pictures**.
+- There is no **Show in folder**, no setting **Viewer** and no update check: apps would open on the server. Use **Show pictures** to compare.
 
 **Trash**: a NAS's own recycle bin doesn't show what a container moved to the trash. **Trash** on the page lists what keepbest and media-optimizer removed inside `--root`.
 

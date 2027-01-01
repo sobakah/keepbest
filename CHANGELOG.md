@@ -14,6 +14,11 @@ All notable changes to keepbest are documented here. The format follows
   trash for more than 30 days are deleted for good. Without the option nothing is, as before. The Trash
   view says whether it is on.
 
+### Changed
+
+- **Server mode:** the setting *Viewer* and *Open images in viewer* are gone. The apps would have opened on
+  the server.
+
 ## [1.2.3] — 2026-12-27
 
 ### Changed

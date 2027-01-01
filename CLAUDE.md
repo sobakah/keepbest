@@ -411,9 +411,7 @@ of changing that repository.
 - **Small fixes:** don't group 0-byte files; warn on `--exclude` without `-r`; a friendlier goodbye
   than "Program terminated."; the summary label "Visually identical images" (with `_SUMMARY_FIELDS`
   in `tests/conftest.py`); pytest should stop early when Pillow or send2trash are missing, and
-  "Missing required packages" should name the Python used; `--auto` should print excluded folders;
-  server mode still offers the setting **Viewer** and *Open images in viewer*, which would open on
-  the server.
+  "Missing required packages" should name the Python used; `--auto` should print excluded folders.
 - **Performance:** the candidate search compares all pairs (about 90 s for 50,000 pictures): numpy or
   a BK-tree. All candidate thumbnails are held in memory (768 KB each): clusters in batches.
 - **Ideas (the owner decides):** folders never deleted from (`--prefer DIR`, rated most valuable);

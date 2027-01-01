@@ -23,7 +23,7 @@ from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_im
                          difference_spot, has_copy_number, ignore_sigint,
                          rename_target, score_image, sha256_file)
 from .front import (DecisionScreen, HandledScreen, OverviewScreen, RemuxScreen, ask, banner, blank, check_stop,
-                    confirm, dim, error, info, outcome, progress, show, success, transient, warn)
+                    confirm, dim, error, info, outcome, progress, serving, show, success, transient, warn)
 from .journal import Journal
 from .ui import truncate
 from .video import describe as describe_video
@@ -1189,11 +1189,12 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
         choice = "s" if preset == "s" else None if number is None else str(number) if number else ""
         preset = None
         if choice is None:
+            # A server has no viewer apps; the page shows the pictures itself.
+            compare = [] if serving() else [("Compare", [("v", "Open images in viewer")])]
             choice = ask(DecisionScreen(
                 prompt=f"Group {position} action: ",
                 primary=_keep_description(group, config["delete_mode"], rel),
-                menu=[("Resolve", resolve),
-                      ("Compare", [("v", "Open images in viewer")]),
+                menu=[("Resolve", resolve), *compare,
                       ("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), ("q", "Quit")])],
                 group=group, position=position, rel=rel))
 
