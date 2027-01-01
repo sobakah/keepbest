@@ -1751,6 +1751,7 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
             earlier = [i for i in range(index) if groups[i].is_open]
             if earlier:
                 index, revisit = earlier[-1], True
+                asked.add(index)   # shown, also when it is a clear one
             else:
                 warn(tr("No earlier open group."))
                 revisit = True

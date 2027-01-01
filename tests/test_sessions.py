@@ -444,6 +444,18 @@ def test_a_group_opened_from_the_overview_leads_back_to_it(library, run_cli):
     assert result.questions[5]["position"] == "3/3"
 
 
+def test_going_back_shows_a_clear_group_instead_of_deciding_it(library, run_cli):
+    for seed in (1, 2):
+        library.photo(f"{seed}.png", seed)
+        library.variant(f"{seed}.png", f"{seed}.jpg", quality=90)
+    library.photo("3.png", 3)
+    library.variant("3.png", "3 bright.png", lambda img: pictures.brighter(img, 1.11))   # asked about
+    # start, the overview first, decide group 2 there, continue with group 3, back to group 1, skip it
+    result = run_cli(library.path, keys=["", "t", "2", "", "", "p", "s", "s", "", "n", "q"], look=True)
+    assert [q["position"] for q in asked(result, "DecisionScreen")][:3] == ["2/3", "3/3", "1/3"]
+    assert library.files() == ["1.jpg", "1.png", "2.png", "3 bright.png", "3.png"]
+
+
 def test_skipping_instead_changes_a_dry_run_decision(one_group, run_cli):
     # start, keep #1, open group 1, skip it instead, keep the kept one (nothing changes), finish, quit
     result = run_cli(one_group.path, "--dry-run", "-i", keys=["", "1", "1", "s", "", ""])
