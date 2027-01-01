@@ -13,6 +13,11 @@ All notable changes to keepbest are documented here. The format follows
   with more detail or less compression is recommended, not the one that shows one per cent more.
 - **Going on from the groups overview takes no scrolling:** the button is at the top now and stays in sight.
 
+### Fixed
+
+- **A group in a wide window stays where it is:** the page could be scrolled a little further, which moved the
+  group's number out of sight. What doesn't fit beside the pictures now scrolls by itself.
+
 ## [1.4.0] — 2027-01-01
 
 ### Added

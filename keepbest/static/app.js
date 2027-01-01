@@ -770,7 +770,7 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
 
 // The cards' arrangement: as many columns as show the pictures largest while all of them are seen
 // whole. Where that makes them too small, rows to scroll through, each picture whole by itself.
-// *around*: the height of a card without its picture.
+// *around*(columns): the height of a card without its picture.
 const CARD_GAP = 14;
 const NARROWEST_CARD = 220;       // its buttons need that
 const SMALLEST_PICTURE = 200;     // its longer side
@@ -780,41 +780,46 @@ function arrange(count, ratio, width, height, around) {
   let best = { columns: 1, high: 0 };
   for (let columns = 1; columns <= most; columns++) {
     const rows = Math.ceil(count / columns);
-    const high = Math.min(columnWidth(columns) / ratio, (height - CARD_GAP * (rows - 1)) / rows - around);
+    const high = Math.min(columnWidth(columns) / ratio, (height - CARD_GAP * (rows - 1)) / rows - around(columns));
     if (high > best.high) best = { columns, high };
   }
   const whole = Math.max(best.high, best.high * ratio) >= Math.min(SMALLEST_PICTURE, width);
   if (!whole) {
     const columns = Math.max(1, Math.min(most, Math.floor((width + CARD_GAP) / (300 + CARD_GAP))));
-    best = { columns, high: Math.min(columnWidth(columns) / ratio, Math.max(SMALLEST_PICTURE, height - around)) };
+    best = { columns, high: Math.min(columnWidth(columns) / ratio, Math.max(SMALLEST_PICTURE, height - around(columns))) };
   }
-  return { columns: best.columns, high: Math.floor(best.high), whole };
+  return { columns: best.columns, high: Math.floor(best.high) };
 }
 
 // The arrangement for the room the window leaves *count* pictures, kept up to date: [ref of their box, arrangement].
 // *of*: what else changes the box.
 function useArranged(count, ratio, of) {
   const box = useRef(null);
-  const [arranged, setArranged] = useState({ columns: 1, high: SMALLEST_PICTURE, whole: false });
+  const [arranged, setArranged] = useState({ columns: 1, high: SMALLEST_PICTURE });
   useEffect(() => {
     const element = box.current;
     if (!element) return undefined;
-    // Narrower cards are higher (their texts wrap), which can ask for wider ones again:
-    // within one window size only the highest counts, so this comes to an end.
+    // Narrower cards are higher (their texts wrap), which can ask for wider ones again: what was
+    // measured for a number of columns stays within one window size, so this comes to an end.
     let size = '';
-    let around = 0;
+    let measured = [];
+    // Not measured yet: as high as narrower cards, or else as the highest.
+    const around = (columns) => measured[columns] ?? measured.slice(columns).find((high) => high) ?? Math.max(0, ...measured.filter(Boolean));
     const measure = () => {
-      // Beside the rest the box sticks to the window; its place is the group's first line then.
-      const place = getComputedStyle(element).position === 'sticky' ? element.parentElement : element;
-      const top = place.getBoundingClientRect().top - element.closest('.question').getBoundingClientRect().top;
+      const style = getComputedStyle(element);
+      const top = element.getBoundingClientRect().top + parseFloat(style.paddingTop) - element.closest('.question').getBoundingClientRect().top;
       const height = innerHeight - document.querySelector('.top').offsetHeight - top - 16;
-      const now = `${element.clientWidth} ${height}`;
-      if (now !== size) { size = now; around = 0; }
+      // With its scrollbar, or that would come and go.
+      const width = element.offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const now = `${width} ${height}`;
+      if (now !== size) { size = now; measured = []; }
+      const cards = element.querySelector('.cards');
+      const columns = cards ? getComputedStyle(cards).gridTemplateColumns.split(' ').length : 1;
       for (const card of element.querySelectorAll('.card')) {
         const others = [...card.children].filter((part) => !part.classList.contains('viewport'));
-        around = Math.max(around, others.reduce((sum, part) => sum + part.offsetHeight, 0));
+        measured[columns] = Math.max(measured[columns] || 0, others.reduce((sum, part) => sum + part.offsetHeight, 0));
       }
-      const next = arrange(count, ratio, element.clientWidth, height, around);
+      const next = arrange(count, ratio, width, height, around);
       setArranged((old) => (Object.keys(next).every((k) => old[k] === next[k]) ? old : next));
     };
     const sizes = new ResizeObserver(measure);
@@ -860,12 +865,23 @@ function GroupScreen({ question, answer, sending, covered }) {
 
   // Keys of the view, besides the flow's own: Space flips, + and - zoom.
   const keys = useRef(null);
+  const side = useRef(null);
+  // In a wide window the page has nothing to scroll: the keys for that go to the column that has.
+  const scroll = (e) => {
+    const column = [box.current, side.current].find((c) => c && c.scrollHeight > c.clientHeight + 1);
+    if (!column || e.target !== document.body) return;
+    const page = column.clientHeight * 0.9, before = column.scrollTop;
+    const by = { PageDown: page, PageUp: -page, ArrowDown: 40, ArrowUp: -40, End: column.scrollHeight, Home: -column.scrollHeight }[e.key];
+    if (by) column.scrollTop += by;
+    if (column.scrollTop !== before) e.preventDefault();
+  };
   keys.current = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA'].includes(e.target.tagName) || takesEnter(e.target)) return;
     if (!pictures || covered) return;
     if (e.key === ' ' && layout === 'flip') { e.preventDefault(); flip(); }
     else if (e.key === '+') zoomTo(ZOOMS[Math.min(ZOOMS.indexOf(view.z) + 1, ZOOMS.length - 1)] || 2);
     else if (e.key === '-') zoomTo(ZOOMS[Math.max(ZOOMS.indexOf(view.z) - 1, 0)] || 1);
+    else scroll(e);
   };
   useEffect(() => {
     const handler = (e) => keys.current(e);
@@ -932,7 +948,7 @@ function GroupScreen({ question, answer, sending, covered }) {
       <span class="small muted push">${layout === 'flip' ? tr('Drag to move · + and - zoom · Space flips') : tr('Drag to move · + and - zoom')}</span>`}
     </div>`;
   // With pictures, the cards have what the table has, and in a wide window the rest is beside them (style.css).
-  return html`<div class=${'group' + (pictures ? ' pictured' : '') + (arranged.whole ? ' whole' : '')}
+  return html`<div class=${'group' + (pictures ? ' pictured' : '')}
       style=${{ '--columns': arranged.columns, '--high': `${arranged.high}px`, '--ratio': ratio }}>
     <div class="group-about">
       <nav class="crumbs" aria-label=${tr('Where you are')}>
@@ -952,7 +968,7 @@ function GroupScreen({ question, answer, sending, covered }) {
       ? html`<div class="cards">${g.images.map(card)}</div>`
       : html`<div class="flip"><${Viewport} image=${g.images[shown]} view=${view} aspect=${ratio} spot=${g.spot} outline=${outline}
           onPan=${pan} onToggle=${flip} label=${g.images[shown].name} /></div>`}</div>`}
-    <div class="group-side stack">
+    <div class="group-side stack" ref=${side}>
       ${pictures && why}
       ${pictures && layout === 'flip' && html`<div class="stack-tight">
         <span class="small muted">${tr('Showing')}</span>

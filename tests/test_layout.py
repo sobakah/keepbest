@@ -83,22 +83,37 @@ def test_a_groups_pictures_are_seen_whole(library, keepbest_page, size, copies):
         assert picture["seen"] > 0.99, (width, height, picture)
 
 
-def test_pictures_keep_their_size_when_the_window_changes_further_down(library, keepbest_page):
+# What is left to scroll below, and whether the pictures and the group's first line are in sight.
+REST = """(() => { const line = document.querySelector('.group-about').getBoundingClientRect();
+    return {below: document.documentElement.scrollHeight - innerHeight - scrollY,
+            line: line.top > document.querySelector('.top').getBoundingClientRect().bottom && line.bottom < innerHeight}; })()"""
+
+
+@pytest.mark.parametrize("copies", [1, 11], ids=["two", "twelve"])
+def test_a_wide_group_is_as_high_as_the_window(library, keepbest_page, copies):
+    """The page scrolled on: the group's number left the window, and the log came into it."""
     library.photo("a.png", 1, (1200, 1800))
-    for i in range(2):
-        library.variant("a.png", f"copy {i}.jpg", quality=85 - 10 * i)
+    for i in range(copies):
+        library.variant("a.png", f"copy {i}.jpg", quality=90 - 3 * i)
     page = keepbest_page(library.path, "-i", "--dry-run")
     page.press("Enter")
     wait_for_question(page, "Duplicate group")
     page.resize(1400, 700)
     show_pictures(page)
-    page.resize(1400, 701)
-    before = page.js(PICTURES)[0]["height"]
-    page.js("scrollBy(0, 250)")               # to the buttons beside the pictures, which stay in sight
-    page.js("new Promise((done) => setTimeout(done, 200))")
-    assert page.js(START) < -100
-    page.resize(1400, 711)
-    assert before <= page.js(PICTURES)[0]["height"] <= before + 11
+    for width, height in ((2560, 1300), (1920, 950), (1400, 700), (1920, 950), (1400, 710)):
+        page.resize(width, height)
+        page.js("new Promise((done) => setTimeout(done, 300))")     # the arrangement comes to rest
+        assert page.js(REST) == {"below": 0, "line": True} and abs(page.js(START)) < 2, (width, height)
+    # What doesn't fit is in reach: its column scrolls, and the rest stays.
+    for column, last in ((".group-side", ".strip"), (".group-pictures", ".card:last-child")):
+        page.js(f"document.querySelector('{column}').scrollTo(0, 9999)")
+        assert page.js(f"document.querySelector('{last}').getBoundingClientRect().bottom") <= 710, column
+        assert page.js(REST) == {"below": 0, "line": True}
+    column = ".group-pictures" if copies > 1 else ".group-side"
+    for key, end in (("Home", 0), ("PageDown", 1), ("End", 2)):     # the page's keys go to it
+        page.js(f"document.body.dispatchEvent(new KeyboardEvent('keydown', {{key: '{key}', bubbles: true}}))")
+        at, rest = page.js(f"(() => {{ const c = document.querySelector('{column}'); return [c.scrollTop, c.scrollHeight - c.clientHeight - c.scrollTop]; }})()")
+        assert at == 0 if end == 0 else at > 100 if end == 1 else rest < 2, key
 
 
 def test_the_flip_view_offers_what_a_card_does(library, keepbest_page):

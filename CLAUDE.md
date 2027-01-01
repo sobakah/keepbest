@@ -381,6 +381,7 @@ found.
   in `style.css`. `icon.svg` is unreadable below about 64 px: small places use `logo.svg`.
 - **A picture is never larger than the window shows at once.** `arrange` in `app.js` picks the columns and the height
   from the room that is left; what belongs to the group stands beside the pictures from 1200 px, below them under that.
+  From 1200 px the group is as high as the window: its two columns scroll, never the page.
 - Groups, the overview and remuxed videos (`VIEWS`) use the whole width and open at their start, everything else is a
   column and opens at the page's end. Not the forms: each click on one is a new question, and the page would jump.
 - **Long work says what it is at**: `progress` gets a sentence on what it is for (`about`), and `now(name)` before each

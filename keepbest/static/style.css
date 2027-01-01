@@ -109,7 +109,9 @@ tr.kept td.file { font-weight: 700; }
 /* the open question: a whole page of its own, or a card when it is a short one */
 .question { display: flex; flex-direction: column; gap: 16px; }
 /* opens with its first line under the header bar (--bar: its height), however short it is */
-.question.from-start { padding-top: 16px; scroll-margin-top: var(--bar, 52px); min-height: calc(100vh - var(--bar, 52px)); }
+.question.from-start { padding-top: 16px; scroll-margin-top: var(--bar, 52px); min-height: calc(100vh - var(--bar, 52px));
+                        padding-bottom: 24px; }
+main:has(.from-start) { padding-bottom: 0; }   /* or the page would scroll on below a short one */
 .question.boxed { background: var(--surface); border-radius: 12px; padding: 16px 18px; box-shadow: 0 0 0 2px var(--accent), var(--card-shadow); }
 .question.danger { box-shadow: 0 0 0 2px var(--bad), var(--card-shadow); }
 .question.form { width: 100%; max-width: 800px; margin-inline: auto; }
@@ -224,10 +226,16 @@ main.full .section, main.full .question.boxed, .group:not(.pictured) { width: 10
 .question:has(.group) > .prompt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (min-width: 1200px) {
   .pictured { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 22vw, 460px);
-              grid-template-rows: auto 1fr; gap: 16px 20px; align-items: start; }
-  .pictured > .group-pictures { grid-column: 1; grid-row: 1 / 3; }
+              grid-template-rows: auto minmax(0, 1fr); gap: 16px 20px; align-items: start; flex: 1; min-height: 0; }
+  /* The group is as high as the window, so the page has nothing to scroll: what doesn't fit scrolls in its column. */
+  .question.from-start:has(.pictured) { height: calc(100vh - var(--bar, 52px)); padding-bottom: 0; }
+  .pictured > .group-pictures { grid-column: 1; grid-row: 1 / 3; max-height: calc(100% + 3px); }
+  /* (room for the cards' frames, which the edge would cut off) */
+  .pictured > .group-pictures, .pictured > .group-side { overflow-y: auto; overscroll-behavior: contain;
+                                                         margin: -3px -3px 0; padding: 3px 3px 16px; }
   .pictured > .group-about, .pictured > .group-side { grid-column: 2; }
-  .pictured.whole > .group-pictures { position: sticky; top: calc(var(--bar, 52px) + 16px); }
+  /* its scrollbar is in the page's margin, so the texts keep their width */
+  .pictured > .group-side { max-height: calc(100% + 3px); scrollbar-width: thin; scrollbar-gutter: stable; margin-right: -18px; }
 }
 
 .strip { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--surface); border-radius: 12px;
