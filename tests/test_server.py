@@ -18,6 +18,7 @@ from urllib.parse import quote
 import pytest
 
 import pictures
+from browser import CHROME, wait_for_question
 from keepbest import app, cli, handoff, servermode, trashview, web
 
 NAS = "nas.example:8444"
@@ -398,7 +399,7 @@ def test_server_page_closing_cancels_nothing_and_start_again_ends(share, monkeyp
 class Visitor:
     """A browser on a server that runs the real flow on *root*."""
 
-    def __init__(self, root: Path, monkeypatch, **config):
+    def __init__(self, root: Path, monkeypatch, mode=None, **config):
         from keepbest.config import DEFAULT_CONFIG
         made, real = [], web._Server
         monkeypatch.setattr(web, "_Server", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
@@ -407,7 +408,7 @@ class Visitor:
                     "confirm": config["confirm"]}
         self.result = []
         self.thread = threading.Thread(daemon=True, target=lambda: self.result.append(web.serve_network(
-            lambda: app.run(root, config, settings, auto=False), _mode(root), announce=lambda m: None, echo=False)))
+            lambda: app.run(root, config, settings, auto=False), mode or _mode(root), announce=lambda m: None, echo=False)))
         self.thread.start()
         self.wait(lambda: made)
         self.srv, self.last = made[0], 0
@@ -458,6 +459,36 @@ def visit(share, library, monkeypatch):
         v.srv.web.page_gone()      # the flow ends at its next question
         v.srv.stop.set()
         v.thread.join(10)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
+def test_server_mode_trash_view_gives_the_group_back_where_it_was(visit, browser, share):
+    def top(selector):
+        return page.js(f"document.querySelector('{selector}').getBoundingClientRect().top")
+    # Browser.click would scroll the page to the button, which is always in sight.
+    trash = "document.querySelector(\"button[title='What went to the trash']\").click()"
+    v = visit(confirm="always", delete_mode="dry_run", mode=_mode(share, proxy_key="", password="pw"))
+    page = browser(f"http://{NAS}/", hosts=f"MAP {NAS} 127.0.0.1:{v.srv.port}")
+    page.wait("document.activeElement?.id === 'password'")
+    for key in ("p", "w", "Enter"):
+        page.press(key)
+    wait_for_question(page, "Settings")
+    page.resize(1000, 400)
+    page.press("Enter")
+    wait_for_question(page, "Duplicate group")
+    for further in (0, 60):                               # at its start, and further down
+        page.js(f"scrollBy(0, {further})")
+        page.js("new Promise((done) => setTimeout(done, 200))")
+        before, scrolled = top(".question"), page.js("scrollY")
+        assert scrolled > 100
+        page.js(trash)
+        page.wait("!!document.querySelector('main > [hidden]')")
+        page.js("new Promise((done) => setTimeout(done, 200))")
+        assert page.js("scrollY") == 0
+        page.js(trash)
+        page.wait("!document.querySelector('main > [hidden]')")
+        page.js("new Promise((done) => setTimeout(done, 200))")
+        assert abs(top(".question") - before) < 2
 
 
 def test_server_mode_offers_no_viewer_and_no_quit(visit):

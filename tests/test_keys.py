@@ -1,57 +1,17 @@
 """What keys do on the page, in a real browser (skipped without Chrome or Chromium):
 Enter removes files, so it must reach the question only when it is meant for it."""
 
-import subprocess
-import sys
 import threading
 import time
 
 import pytest
 
-from browser import CHROME, Browser
-from conftest import ADDRESS, REPO, make_video, remux, requires_ffmpeg
+from browser import CHROME, QUESTION, wait_for_question
+from conftest import make_video, remux, requires_ffmpeg
 from keepbest import servermode, web
 from keepbest.front import FolderEntry, FolderHeader, FolderScreen
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
-QUESTION = "document.querySelector('.question:not(.stale) .prompt')?.innerText"
-
-
-def wait_for_question(page, title):
-    page.wait(f"{QUESTION} === {title!r}")
-    page.js("new Promise((done) => setTimeout(done, 100))")   # it takes keys just after it is drawn
-
-
-@pytest.fixture
-def browser(tmp_path):
-    started = []
-
-    def start(url, hosts=""):
-        started.append(Browser(tmp_path / "chrome", hosts))
-        started[-1].open(url)
-        return started[-1]
-    yield start
-    for each in started:
-        each.close()
-
-
-@pytest.fixture
-def keepbest_page(config_file, browser):
-    """keepbest on a folder and a browser showing its page."""
-    processes = []
-
-    def start(*args):
-        proc = subprocess.Popen([sys.executable, "-m", "keepbest", "-c", str(config_file.path), "--no-browser",
-                                 *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)
-        processes.append(proc)
-        page = browser(ADDRESS.search(proc.stdout.readline()).group(1))
-        wait_for_question(page, "Settings")
-        return page
-    yield start
-    for proc in processes:
-        proc.terminate()
-        proc.wait(timeout=20)
-        proc.stdout.close()
 
 
 def test_a_held_enter_decides_one_group(library, keepbest_page):

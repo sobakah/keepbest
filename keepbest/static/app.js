@@ -953,6 +953,9 @@ const RESTING = [...FORMS, 'EndScreen', 'AfterDryRunScreen'];
 // Screens that are a page of their own; what is left is a short question, in a card.
 const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
+// Screens that open at their start: what they show comes first, their choices follow.
+const FROM_START = ['DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
+
 const TITLES = {
   StartScreen: tr('Settings'), FolderScreen: tr('Choose folders to scan'), DecisionScreen: tr('Duplicate group'),
   HandledScreen: tr('Duplicate group'), FoundScreen: tr('Duplicate groups found'), OverviewScreen: tr('Duplicate groups overview'),
@@ -1040,7 +1043,7 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
   }
   const page = question.kind === 'path' || PAGES.includes(question.screen);
   return html`<section class=${'question' + (page ? '' : ' boxed') + (form || question.kind === 'path' ? ' form' : '')
-    + (question.tone === 'danger' ? ' danger' : '') + (stale || (form && sent === question.id) ? ' stale' : '')} aria-live="polite" aria-busy=${stale}>
+    + (FROM_START.includes(question.screen) ? ' from-start' : '') + (question.tone === 'danger' ? ' danger' : '') + (stale || (form && sent === question.id) ? ' stale' : '')} aria-live="polite" aria-busy=${stale} data-id=${question.id}>
     <h2 class="prompt">${title}</h2>${body}</section>`;
 }
 
@@ -1103,6 +1106,10 @@ function App() {
   const stick = useRef(true);
   const lastHeight = useRef(0);
   const ownScroll = useRef(false);
+  const top = useRef(null);         // the header bar
+  const opened = useRef(null);      // the question last shown from its start
+  const atStart = useRef(false);    // it is still there
+  const behind = useRef(null);      // where the page was when the Trash view covered it
   // A form (settings, folders) stays in place while its next state is worked out
   // (counting files), instead of vanishing and coming back. Only what keepbest
   // shows ends that: its next question, or the start of its work.
@@ -1186,10 +1193,23 @@ function App() {
 
   // Like a terminal: new content scrolls the page only for a reader who was
   // at its end; one who scrolled up to read stays where they are. Only the
-  // reader's own scrolling decides (cdport's ownScroll).
+  // reader's own scrolling decides (cdport's ownScroll). A group or the overview
+  // opens at its start instead: at its end, the pictures would be out of sight.
+  const fromStart = () => document.querySelector('.question.from-start');
+  const toStart = (element) => {
+    const before = scrollY;
+    element.scrollIntoView();
+    ownScroll.current = scrollY !== before;
+    atStart.current = true;
+  };
   const follow = () => {
+    if (behind.current !== null) return;
     const height = document.documentElement.scrollHeight;
-    if (height !== lastHeight.current && stick.current) {
+    const element = fromStart();
+    if (element) {
+      if (opened.current !== element.dataset.id && stick.current) toStart(element);
+      opened.current = element.dataset.id;
+    } else if (height !== lastHeight.current && stick.current) {
       ownScroll.current = true;
       scrollTo(0, height);
     }
@@ -1198,13 +1218,37 @@ function App() {
   useEffect(() => {
     const onScroll = () => {
       if (ownScroll.current) { ownScroll.current = false; return; }
-      stick.current = scrollY + innerHeight >= document.documentElement.scrollHeight - 40;
+      if (behind.current !== null) return;
+      const element = fromStart();
+      const start = element && element.getBoundingClientRect().top;
+      atStart.current = !!element && Math.abs(start - top.current.offsetHeight) < 8;
+      stick.current = element ? start < innerHeight / 2
+        : scrollY + innerHeight >= document.documentElement.scrollHeight - 40;
     };
+    // Another window size, or a higher header bar, moves the log above: a screen seen from its start stays there.
+    const onResize = () => { const element = fromStart(); if (element && atStart.current && behind.current === null) toStart(element); };
     addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onResize);
     const grows = new ResizeObserver(follow);
     grows.observe(document.body);
-    return () => { removeEventListener('scroll', onScroll); grows.disconnect(); };
+    const bar = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar', `${top.current.offsetHeight}px`);
+      onResize();
+    });
+    bar.observe(top.current);
+    return () => {
+      removeEventListener('scroll', onScroll); removeEventListener('resize', onResize);
+      grows.disconnect(); bar.disconnect();
+    };
   }, []);
+  // The Trash view opens at its start and gives the page back where it was; what came meanwhile is followed then.
+  const showTrash = (on) => { if (on) behind.current = scrollY; setTrashing(on); };
+  useEffect(() => {
+    if (trashing) { scrollTo(0, 0); return; }
+    if (behind.current === null) return;
+    scrollTo(0, behind.current);
+    behind.current = null;
+  }, [trashing]);
   useEffect(follow);
 
   const answer = async (id, value) => {
@@ -1289,7 +1333,7 @@ function App() {
   const keyOf = (q) => (isForm(q) ? q.screen : q.id);
 
   return html`
-    <div class="top"><header class="topbar">
+    <div class="top" ref=${top}><header class="topbar">
       <div><span class="brand"><img src="/static/logo.svg" alt="" width="28" height="28" />
         <span class="brand-text"><span class="brand-name">keepbest</span>
           ${folder && html`<span class="brand-sub" title=${folder}>${folder}</span>`}</span></span></div>
@@ -1304,7 +1348,7 @@ function App() {
       </ol>
       <div class="topbar-end">
         ${server && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title=${tr('What went to the trash')}
-          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">${tr('Trash')}</span></button>`}
+          onClick=${() => showTrash(!trashing)}><${Icon} name="trash" /><span class="btn-text">${tr('Trash')}</span></button>`}
         ${canStop && (server
           ? html`<button class="btn" title=${tr('Stop the run and go back to the settings (key: q)')} disabled=${stopping} onClick=${quit}>
               <${Icon} name="stop" /><span class="btn-text">${stopping ? tr('Stopping…') : tr('Stop run')}</span></button>`
@@ -1316,7 +1360,7 @@ function App() {
     </header>
     <${UpdateNotice} update=${update} onError=${setError} /></div>
     <main class="wide">
-      ${trashing && server && html`<${TrashView} onClose=${() => setTrashing(false)} onError=${setError} ready=${server.trash} />`}
+      ${trashing && server && html`<${TrashView} onClose=${() => showTrash(false)} onError=${setError} ready=${server.trash} />`}
       <div hidden=${covered}>
       ${sections.map((s, i) => html`<section class=${'section' + (i < sections.length - 1 ? ' old' : '')} key=${i}>
         ${s.title && html`<h2><span class="dot"><${StepIcon} name=${STEP_ICONS[s.step] || 'flag'} /></span>${s.title}</h2>`}

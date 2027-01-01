@@ -56,6 +56,11 @@ class Browser:
     def open(self, url):
         self._call("Page.navigate", url=url)
 
+    def resize(self, width, height):
+        """The window's size, and two frames for the page to follow it."""
+        self._call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False)
+        self.js("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))))")
+
     def js(self, expression):
         result = self._call("Runtime.evaluate", expression=expression, returnByValue=True, awaitPromise=True)
         assert "exceptionDetails" not in result, result
@@ -94,3 +99,12 @@ class Browser:
         self.process.wait(timeout=20)
         os.close(self._out)
         os.close(self._in)
+
+
+# The open question's title, once it takes answers.
+QUESTION = "document.querySelector('.question:not(.stale) .prompt')?.innerText"
+
+
+def wait_for_question(page, title):
+    page.wait(f"{QUESTION} === {title!r}")
+    page.js("new Promise((done) => setTimeout(done, 100))")   # it takes keys just after it is drawn

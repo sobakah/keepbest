@@ -4,6 +4,13 @@ All notable changes to keepbest are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A group opens at its start:** the page used to scroll to the buttons at its end, which moved the pictures out
+  of the window. The groups overview and remuxed videos open at their start, too.
+
 ## [1.3.1] — 2027-01-01
 
 ### Added

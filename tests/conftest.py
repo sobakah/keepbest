@@ -33,6 +33,7 @@ from pathlib import Path
 import pytest
 
 import pictures
+from browser import Browser, wait_for_question
 
 REPO = Path(__file__).resolve().parent.parent
 FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
@@ -328,6 +329,39 @@ def run_cli(config_file, request):
             (Path(record) / name).write_text(text, encoding="utf-8", errors="surrogateescape")
         return result
     return run
+
+
+# --- the page in a real browser (test_keys.py, test_layout.py) ---
+@pytest.fixture
+def browser(tmp_path):
+    started = []
+
+    def start(url, hosts=""):
+        started.append(Browser(tmp_path / "chrome", hosts))
+        started[-1].open(url)
+        return started[-1]
+    yield start
+    for each in started:
+        each.close()
+
+
+@pytest.fixture
+def keepbest_page(config_file, browser):
+    """keepbest on a folder and a browser showing its page."""
+    processes = []
+
+    def start(*args):
+        proc = subprocess.Popen([sys.executable, "-m", "keepbest", "-c", str(config_file.path), "--no-browser",
+                                 *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)
+        processes.append(proc)
+        page = browser(ADDRESS.search(proc.stdout.readline()).group(1))
+        wait_for_question(page, "Settings")
+        return page
+    yield start
+    for proc in processes:
+        proc.terminate()
+        proc.wait(timeout=20)
+        proc.stdout.close()
 
 
 def _strings(value):

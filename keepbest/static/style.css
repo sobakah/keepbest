@@ -103,7 +103,9 @@ td.win { font-weight: 700; color: var(--accent-ink); }
 .tile dd { margin: 0; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* the open question: a whole page of its own, or a card when it is a short one */
-.question { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 80px; transition: opacity .15s ease; }
+.question { display: flex; flex-direction: column; gap: 16px; }
+/* opens with its first line under the header bar (--bar: its height), however short it is */
+.question.from-start { padding-top: 16px; scroll-margin-top: var(--bar, 52px); min-height: calc(100vh - var(--bar, 52px)); }
 .question.boxed { background: var(--surface); border-radius: 12px; padding: 16px 18px; box-shadow: 0 0 0 2px var(--accent), var(--card-shadow); }
 .question.danger { box-shadow: 0 0 0 2px var(--bad), var(--card-shadow); }
 .question.form { width: 100%; max-width: 800px; margin-inline: auto; }
