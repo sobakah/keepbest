@@ -261,6 +261,8 @@ found.
 - Ctrl+C or SIGTERM in the terminal ends keepbest after `INTERRUPT_GRACE`, also when the tab stays
   open.
 - Answers are screen keys, checked against `screen_keys()`.
+- **The page keeps its port** (`web.PORT`), because browsers store the notification permission and the switch by
+  address. Where it is taken, the system picks one. A closed page stops asking, or it would load the next keepbest.
 - **Files and previews are reachable only by the random ids** `file_id` hands out. An id is given only
   while the file is on disk; a real run's log has ids for kept files only.
 - Previews come from the comparison's own `_normalize`, so 16-bit, CMYK and JPEG XL pictures look as

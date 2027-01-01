@@ -6,6 +6,12 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A notification when a run is finished or needs you:** switch on **Notification** on the start screen, and your
+  browser tells you while you do something else. For that, keepbest's page now keeps the same address from one
+  start to the next.
+
 ### Changed
 
 - **Groups with pictures fit the window:** each picture is seen whole, as large as the window allows. In a wide

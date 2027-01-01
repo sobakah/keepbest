@@ -58,11 +58,11 @@ msgstr "ausgelassen"
 msgid "included"
 msgstr "einbezogen"
 
-#: app.py
+#: app.py static/app.js
 msgid "on"
 msgstr "ein"
 
-#: app.py
+#: app.py static/app.js
 msgid "off"
 msgstr "aus"
 
@@ -2498,6 +2498,22 @@ msgid "keepbest is not responding. Is it still running?"
 msgstr "keepbest antwortet nicht. Läuft es noch?"
 
 #: static/app.js
+msgid "keepbest ended with exit code {code}"
+msgstr "keepbest wurde mit Exit-Code {code} beendet"
+
+#: static/app.js
+msgid "The run is finished."
+msgstr "Der Durchlauf ist fertig."
+
+#: static/app.js
+msgid "The analysis is finished. The duplicates are waiting for you."
+msgstr "Die Analyse ist fertig. Die Duplikate warten auf dich."
+
+#: static/app.js
+msgid "keepbest needs your answer to go on."
+msgstr "keepbest braucht deine Antwort, um weiterzumachen."
+
+#: static/app.js
 msgid "Identical"
 msgstr "Identisch"
 
@@ -2846,6 +2862,36 @@ msgstr[1] "alle {n} Unterordner"
 #: static/app.js
 msgid "Locked: {reason}"
 msgstr "Gesperrt: {reason}"
+
+#: static/app.js
+msgid "Your browser allows this only over HTTPS."
+msgstr "Dein Browser erlaubt das nur über HTTPS."
+
+#: static/app.js
+msgid ""
+"Your browser blocks notifications from this page. Its settings for this address can allow them."
+msgstr ""
+"Dein Browser blockiert Benachrichtigungen dieser Seite. Du kannst sie in seinen Einstellungen "
+"für diese Adresse erlauben."
+
+#: static/app.js
+msgid "This is how keepbest tells you that it is done."
+msgstr "So meldet sich keepbest, wenn es fertig ist."
+
+#: static/app.js
+msgid "This browser can't show notifications from keepbest."
+msgstr "Dieser Browser kann keine Benachrichtigungen von keepbest anzeigen."
+
+#: static/app.js
+msgid "Notification"
+msgstr "Benachrichtigung"
+
+#: static/app.js
+msgid ""
+"When a run is finished or needs you while you do something else. This browser remembers it."
+msgstr ""
+"Wenn ein Durchlauf fertig ist oder dich braucht, während du etwas anderes machst. Dieser "
+"Browser merkt sich die Wahl."
 
 #: static/app.js
 msgid "finished"
@@ -3431,10 +3477,6 @@ msgstr "keepbest ist fertig"
 #: static/app.js
 msgid "keepbest was stopped"
 msgstr "keepbest wurde angehalten"
-
-#: static/app.js
-msgid "keepbest ended with exit code {code}"
-msgstr "keepbest wurde mit Exit-Code {code} beendet"
 
 #: static/app.js
 msgid "Start again brings the page back with the settings."

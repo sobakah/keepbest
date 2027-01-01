@@ -6,6 +6,8 @@ keepbest reads `~/.config/keepbest/config.json`. Copy [config.example.json](../c
 
 The start screen's choices apply to the current run only. They aren't written to the file.
 
+**Notification** is the exception: your browser remembers it, together with its permission. If several keepbests run at once, only the first has the address the browser knows, and the others ask anew.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `delete_mode` | `trash` | `trash`, `dry_run` or `permanent`. `--auto` deletes permanently only with `--permanent` |

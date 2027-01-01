@@ -102,6 +102,9 @@ FULL_SIZE = 16384
 UPDATE_SCREENS = ("StartScreen", "EndScreen")
 # Screens that come back changed after most answers.
 FORMS = (StartScreen, FolderScreen)
+# The page's usual port: a browser keeps the permission for notifications by address. Below the
+# ports systems hand out themselves; taken by another keepbest, it is one of those.
+PORT = 27413
 # After an update: the address the new keepbest takes over ("port token"), so the tab stays.
 RESTART_ENV = "KEEPBEST_RESTART_PAGE"
 # How long the page gets to see that keepbest starts again.
@@ -946,6 +949,7 @@ def _translated(page: str) -> str:
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = os.name != "nt"   # Windows would give two programs the same port
 
     def __init__(self, web: WebFront, token: str, port: int = 0,
                  mode: servermode.ServerMode | None = None, language: str = i18n.SYSTEM) -> None:
@@ -1301,7 +1305,7 @@ def _check_for_update(web: WebFront) -> None:
 
 def _server(web: WebFront, port: int, language: str) -> tuple[_Server, bool]:
     """The page's server; after an update on the address the old keepbest had
-    (True), so its tab carries on. Taken meanwhile: a new address."""
+    (True), so its tab carries on. Where *port* is taken, the system picks one."""
     restarted = os.environ.pop(RESTART_ENV, "")
     old_port, _, old_token = restarted.partition(" ")
     if old_port.isdigit() and old_token:
@@ -1309,7 +1313,11 @@ def _server(web: WebFront, port: int, language: str) -> tuple[_Server, bool]:
             return _Server(web, old_token, int(old_port), language=language), True
         except OSError:
             pass
-    return _Server(web, secrets.token_urlsafe(24), port, language=language), False
+    token = secrets.token_urlsafe(24)
+    try:
+        return _Server(web, token, port, language=language), False
+    except OSError:
+        return _Server(web, token, language=language), False
 
 
 # The page's first line: its address, which run_cli and dbus_service read

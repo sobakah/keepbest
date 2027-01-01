@@ -24,6 +24,29 @@ async function api(path, body) {
   return data;
 }
 
+// A notification when keepbest's work ends while nobody looks at the page. Chosen in this browser,
+// where the permission is too: both belong to the page's address (web.PORT).
+const NOTIFY = 'keepbest-notify';
+const notifies = () => {
+  try { return 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem(NOTIFY) === '1'; }
+  catch (err) { return false; }
+};
+let notification = null;
+function notify(text) {
+  notification = new Notification('keepbest', { body: text, icon: '/static/icon.svg', tag: 'keepbest' });
+  notification.onclick = () => { window.focus(); notification.close(); };
+}
+const looking = () => document.visibilityState === 'visible' && document.hasFocus();
+addEventListener('focus', () => { if (notification) notification.close(); });
+// What to say about what the page waits for now; nothing about a run the reader stopped, or a form.
+function waitingText({ question, finished }) {
+  if (!question) return finished === 130 ? '' : finished ? tr('keepbest ended with exit code {code}', { code: finished }) : tr('The run is finished.');
+  if (isForm(question) || question.kind === 'path') return '';
+  if (RESTING.includes(question.screen)) return tr('The run is finished.');
+  return ANALYSED.includes(question.screen) ? tr('The analysis is finished. The duplicates are waiting for you.')
+    : tr('keepbest needs your answer to go on.');
+}
+
 // Server mode: how long the page waits for keepbest to start again before it says it hasn't.
 const RESTART_WAIT_MS = 30000;
 
@@ -506,6 +529,33 @@ function SettingRow({ row, set, sending }) {
   </div>`;
 }
 
+function NotifyRow() {
+  const [on, setOn] = useState(notifies);
+  const [problem, setProblem] = useState(window.isSecureContext ? '' : tr('Your browser allows this only over HTTPS.'));
+  const choose = async (wanted, button) => {
+    button.blur();
+    setProblem('');
+    try {
+      if (wanted && await Notification.requestPermission() !== 'granted') {
+        setProblem(tr("Your browser blocks notifications from this page. Its settings for this address can allow them."));
+        return;
+      }
+      localStorage.setItem(NOTIFY, wanted ? '1' : '0');
+      if (wanted) notify(tr('This is how keepbest tells you that it is done.'));
+      setOn(wanted);
+    } catch (err) {   // phones: no Notification, or one that a page can't make
+      try { localStorage.removeItem(NOTIFY); } catch (e) { /* nothing was kept */ }
+      setProblem(tr("This browser can't show notifications from keepbest."));
+    }
+  };
+  return html`<div class="setting notify"><div class="label">${tr('Notification')}
+      <div class="small muted">${problem || tr('When a run is finished or needs you while you do something else. This browser remembers it.')}</div></div>
+    <div class="value"><div class="choices" role="group" aria-label=${tr('Notification')}>
+      ${[[true, tr('on')], [false, tr('off')]].map(([value, text]) => html`<button key=${text} class=${'choice' + (on === value ? ' on' : '')}
+        aria-pressed=${on === value} disabled=${on === value || !window.isSecureContext}
+        onClick=${(e) => choose(value, e.currentTarget)}>${text}</button>`)}</div></div></div>`;
+}
+
 function Panel({ panel }) {
   const groups = trn('{n} group', '{n} groups', panel.groups);
   const state = panel.finished
@@ -537,7 +587,8 @@ function StartForm({ question, answer, sending }) {
     ${q.panel && html`<${Panel} panel=${q.panel} />`}
     <div>
       <div class="row settings-head"><h2>${tr('Settings')}</h2><${Mode} mode=${q.mode} /></div>
-      <div class="settings">${q.rows.map((row, i) => html`<${SettingRow} key=${i} row=${row} set=${set} sending=${sending} />`)}</div>
+      <div class="settings">${q.rows.map((row, i) => html`<${SettingRow} key=${i} row=${row} set=${set} sending=${sending} />`)}
+        <${NotifyRow} /></div>
     </div>
     ${q.blocked && html`<p class="note note-warn">${q.blocked}</p>`}
     ${!q.blocked && !q.primary && q.nothingToScan && html`<p class="note note-warn">${tr('Fewer than two files in scope - nothing to compare.')}</p>`}
@@ -1050,6 +1101,9 @@ const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'R
 // and open at their start, as what they show comes first and their choices follow.
 const VIEWS = ['DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
+// Questions that come once everything is read and compared.
+const ANALYSED = ['FoundScreen', 'DecisionScreen', 'HandledScreen', 'OverviewScreen'];
+
 const TITLES = {
   StartScreen: tr('Settings'), FolderScreen: tr('Choose folders to scan'), DecisionScreen: tr('Duplicate group'),
   HandledScreen: tr('Duplicate group'), FoundScreen: tr('Duplicate groups found'), OverviewScreen: tr('Duplicate groups overview'),
@@ -1214,8 +1268,10 @@ function App() {
   const leaving = useRef(false);
 
   useEffect(() => {
-    let alive = true;
+    let alive = !closed;   // a closed page stays closed when the next keepbest answers on its address
+    if (!alive) return undefined;
     let rev = 0;
+    let worked = false;    // keepbest has worked since the page last waited for the reader
     let boot = null;
     let restarting = false;
     let downSince = 0;   // when a server that ended stopped answering (0: it answers)
@@ -1226,6 +1282,7 @@ function App() {
           const state = await api(`/state?since=${restarting ? 0 : rev}`);
           if (boot && state.boot !== boot) { location.reload(); return; }
           boot = state.boot;
+          const first = !rev;
           rev = state.rev;
           restarting = !!state.update && state.update.state === 'restarting';
           setUpdate(state.update);
@@ -1258,6 +1315,12 @@ function App() {
           setQuestion(state.question);
           if (state.question && state.question.screen === 'StartScreen') setFolder(state.question.targetShort);
           setFinished(state.finished);
+          if (state.events.some((e) => e.kind === 'progress')) worked = true;
+          if (state.question || state.finished !== null) {
+            const text = worked && !first && !looking() && notifies() && waitingText(state);
+            worked = false;
+            if (text) notify(text);
+          }
           setStopping(state.stopping);
           if (state.server && state.finished !== null) leaving.current = true;
           downSince = 0;
@@ -1283,7 +1346,7 @@ function App() {
     const closing = () => navigator.sendBeacon('/api/closing', '');
     addEventListener('pagehide', closing);
     return () => { alive = false; clearInterval(ping); removeEventListener('pagehide', closing); };
-  }, []);
+  }, [closed]);
 
   // Like a terminal: new content scrolls the page only for a reader who was
   // at its end; one who scrolled up to read stays where they are. Only the

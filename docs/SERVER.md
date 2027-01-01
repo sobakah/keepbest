@@ -48,6 +48,7 @@ media-optimizer runs as a server too when you start it from keepbest, on a port 
 - There is no **Quit**: keepbest keeps running, and **Back to settings** after a run leads to the next one.
 - **Stop run**, at the top while a run is going, ends it at the next safe point and leads back to the settings. Groups already found are saved, as with *Quit* on your own computer.
 - There is no **Show in folder**, no setting **Viewer** and no update check: apps would open on the server. Use **Show pictures** to compare.
+- **Notification** is chosen on each device and needs HTTPS. Browsers on phones may not offer it.
 
 **Trash**: a NAS's own recycle bin doesn't show what a container moved to the trash. **Trash** on the page lists what keepbest and media-optimizer removed inside `--root`.
 

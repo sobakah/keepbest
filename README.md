@@ -122,6 +122,7 @@ The start screen has the settings for a run:
 | Rename (1) | Removes copy numbers from kept files |
 | Videos, Subfolders, Folders | What is scanned |
 | Cropped copies | Ask about them, or don't look for them |
+| Notification | Your browser tells you when a run is finished or needs you while you do something else |
 
 To change the defaults, see [docs/CONFIGURATION.md](docs/CONFIGURATION.md). It also says where keepbest keeps its files. How pictures are compared, which copy is kept and how to adjust that is in [docs/COMPARING.md](docs/COMPARING.md).
 

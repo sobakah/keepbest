@@ -342,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         from . import web
         initial = Path(args.path) if args.path else None  # from the app menu: the page asks
         return web.serve(lambda: app.run(initial, config, settings, auto=False, exclude=args.exclude, groups=groups),
-                         open_browser=not args.no_browser and graphical_session(),
+                         open_browser=not args.no_browser and graphical_session(), port=web.PORT,
                          check_updates=config["check_for_updates"], unvisited=args.unvisited_timeout,
                          language=config["language"])
     update = _UpdateCheck() if config["check_for_updates"] else None
