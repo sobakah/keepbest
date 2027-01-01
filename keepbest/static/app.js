@@ -928,7 +928,10 @@ function RemuxView({ question, answer, sending }) {
   const video = !exact || g.files[0].video;
   const [playing, setPlaying] = useState(0);
   const [player, setPlayer] = useState(prefs.pictures);
-  const togglePlayer = (e) => { prefs.pictures = !player; setPlayer(!player); e.currentTarget.blur(); };
+  const togglePlayer = (e) => {
+    prefs.pictures = !player; setPlayer(!player); e.currentTarget.blur();
+    e.currentTarget.closest('.question').scrollIntoView();
+  };
   return html`<div class="stack">
     <div class="row"><span class="mono">[${q.number}/${q.total}]</span>${exact
       ? html`<span class="badge b-notdup">${tr('Identical')}</span>` : html`<span class="badge b-keep">${tr('Remux')}</span>`}
@@ -947,7 +950,7 @@ function RemuxView({ question, answer, sending }) {
         ${video ? html`<${Player} key=${playing} file=${g.files[playing]} />`
           : html`<${InlinePicture} image=${{ name: g.files[0].name, preview: g.files[0].file, file: g.files[0].file }} />`}
       </div>`}
-      <div class="remux-files stack-tight">${g.files.map((f, i) => html`<article key=${i} class=${'card' + (i === 0 ? ' keep' : '')}>
+      <div class="remux-side stack"><div class="remux-files stack-tight">${g.files.map((f, i) => html`<article key=${i} class=${'card' + (i === 0 ? ' keep' : '')}>
         <div class="card-head"><b class="mono">#${i}</b><span class=${'badge ' + (i === 0 ? BADGES.keep : BADGES.remove)[1]}>${(i === 0 ? BADGES.keep : BADGES.remove)[0]}</span>
           ${i === 0 && html`<span class="small muted">${tr('recommended')}</span>`}<span class="mono small push">${f.size}</span></div>
         <div class="card-body"><div class="file">${f.name}</div><div class="small muted">${f.streams}</div></div>
@@ -956,9 +959,9 @@ function RemuxView({ question, answer, sending }) {
           onClick=${() => answer(i === 0 ? '' : String(i))}><${Icon} name="check" size=${14} /> ${tr('Keep')}${i === 0 ? html` <${Key} k="" />` : ''}</button>
           <${FileActions} id=${f.file} video=${video} /></div>
       </article>`)}</div>
+        <${EnterHint} question=${q} />
+        <${Menu} question=${q} answer=${answer} sending=${sending} skip=${(k) => /^\d+(-\d+)?$/.test(k)} /></div>
     </div>
-    <${EnterHint} question=${q} />
-    <${Menu} question=${q} answer=${answer} sending=${sending} skip=${(k) => /^\d+(-\d+)?$/.test(k)} />
   </div>`;
 }
 
@@ -1014,10 +1017,9 @@ const RESTING = [...FORMS, 'EndScreen', 'AfterDryRunScreen'];
 // Screens that are a page of their own; what is left is a short question, in a card.
 const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
-// Screens with pictures use the window's whole width; texts and the log stay a column.
-const FULL = ['DecisionScreen', 'HandledScreen'];
-// Screens that open at their start: what they show comes first, their choices follow.
-const FROM_START = ['DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
+// Screens with pictures or videos: they use the window's whole width (texts and the log stay a column)
+// and open at their start, as what they show comes first and their choices follow.
+const VIEWS = ['DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
 const TITLES = {
   StartScreen: tr('Settings'), FolderScreen: tr('Choose folders to scan'), DecisionScreen: tr('Duplicate group'),
@@ -1106,7 +1108,7 @@ function Question({ question, onAnswer, stale = false, covered = false }) {
   }
   const page = question.kind === 'path' || PAGES.includes(question.screen);
   return html`<section class=${'question' + (page ? '' : ' boxed') + (form || question.kind === 'path' ? ' form' : '')
-    + (FROM_START.includes(question.screen) ? ' from-start' : '') + (question.tone === 'danger' ? ' danger' : '') + (stale || (form && sent === question.id) ? ' stale' : '')} aria-live="polite" aria-busy=${stale} data-id=${question.id}>
+    + (VIEWS.includes(question.screen) ? ' from-start' : '') + (question.tone === 'danger' ? ' danger' : '') + (stale || (form && sent === question.id) ? ' stale' : '')} aria-live="polite" aria-busy=${stale} data-id=${question.id}>
     <h2 class="prompt">${title}</h2>${body}</section>`;
 }
 
@@ -1422,7 +1424,7 @@ function App() {
       </div>
     </header>
     <${UpdateNotice} update=${update} onError=${setError} /></div>
-    <main class=${shown && FULL.includes(shown.screen) ? 'full' : 'wide'}>
+    <main class=${shown && VIEWS.includes(shown.screen) ? 'full' : 'wide'}>
       ${trashing && server && html`<${TrashView} onClose=${() => showTrash(false)} onError=${setError} ready=${server.trash} />`}
       <div hidden=${covered}>
       ${sections.map((s, i) => html`<section class=${'section' + (i < sections.length - 1 ? ' old' : '')} key=${i}>

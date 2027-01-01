@@ -378,8 +378,8 @@ found.
   in `style.css`. `icon.svg` is unreadable below about 64 px: small places use `logo.svg`.
 - **A picture is never larger than the window shows at once.** `arrange` in `app.js` picks the columns and the height
   from the room that is left; what belongs to the group stands beside the pictures from 1200 px, below them under that.
-- Groups, the overview and remuxed videos (`FROM_START`) open at their start, everything else at the page's end. Not
-  the forms: each click on one is a new question, and the page would jump.
+- Groups, the overview and remuxed videos (`VIEWS`) use the whole width and open at their start, everything else is a
+  column and opens at the page's end. Not the forms: each click on one is a new question, and the page would jump.
 - What shows after the server stopped is in the page from the start (`hidden`).
 - Config: a new key goes into `DEFAULT_CONFIG`, is validated in `config.py`, and appears in
   `config.example.json` and `docs/CONFIGURATION.md` (or `docs/COMPARING.md`). A value that no

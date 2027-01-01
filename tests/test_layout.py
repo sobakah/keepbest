@@ -4,6 +4,7 @@
 import pytest
 
 from browser import CHROME, wait_for_question
+from conftest import make_video, remux, requires_ffmpeg
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
 # How far the open question's first line is below the header bar.
@@ -136,3 +137,34 @@ def test_a_wide_window_is_used(library, keepbest_page):
     page.js("scrollBy(0, 200)")               # to the end of what is beside them: the pictures stay
     page.js("new Promise((done) => setTimeout(done, 200))")
     assert all(p["seen"] > 0.99 for p in page.js(PICTURES))
+
+
+@requires_ffmpeg
+def test_a_video_fits_the_window(library, keepbest_page):
+    remux(make_video(library / "a.mp4"), library / "b.mkv")
+    page = keepbest_page(library.path, "-i", "--dry-run")
+    page.press("Enter")
+    wait_for_question(page, "Remuxed videos")
+    page.click(".question .switch")
+    page.wait("!!document.querySelector('.player')")
+    for width, height in ((2560, 1300), (1920, 950), (1366, 650), (1000, 850), (390, 800)):
+        page.resize(width, height)
+        left, bottom, wide = page.js("""(() => { const r = document.querySelector('.player').getBoundingClientRect();
+            return [r.left, r.bottom, r.width]; })()""")
+        assert abs(page.js(START)) < 2 and bottom <= height and left < 30, (width, height)
+        assert wide > width * 0.6 and page.js(CUT_OFF) == [], (width, height)
+
+
+def test_the_overview_uses_a_wide_window(library, keepbest_page):
+    for i in range(9):
+        library.photo(f"{i}.png", i + 1)
+        library.variant(f"{i}.png", f"{i}.jpg", quality=85)
+    page = keepbest_page(library.path, "-i", "--dry-run")
+    page.press("Enter")
+    wait_for_question(page, "Duplicate group")
+    page.press("t")
+    wait_for_question(page, "Duplicate groups overview")
+    page.resize(2560, 900)                    # all nine in one row
+    assert page.js("new Set([...document.querySelectorAll('.grid > li')].map((e) => e.getBoundingClientRect().top)).size") == 1
+    page.resize(390, 800)
+    assert page.js(CUT_OFF) == []

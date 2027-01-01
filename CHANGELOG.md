@@ -11,6 +11,7 @@ All notable changes to keepbest are documented here. The format follows
 - **Groups with pictures fit the window:** each picture is seen whole, as large as the window allows. In a wide
   window the pictures use all its width, with the buttons, the zoom and the largest difference beside them; in a
   narrower one these follow below.
+- **The groups overview and the video player use the whole width**, and the player fits the window's height.
 - With pictures shown, their cards also give the bits per pixel, so the table of details below them is gone. It
   is there as before while pictures are off.
 

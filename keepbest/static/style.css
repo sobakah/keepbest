@@ -235,8 +235,12 @@ main.full .section, main.full .question.boxed, .group:not(.pictured) { width: 10
 /* remuxed videos */
 .remux { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .remux-player { flex: 999 1 560px; min-width: 0; }
-.remux-files { flex: 1 1 280px; }
-.remux.no-player .remux-files { flex-basis: 100%; }
+.remux-side { flex: 1 1 280px; min-width: 0; }
+.remux.no-player .remux-side { flex-basis: 100%; }
+.question:has(.no-player) { width: 100%; max-width: 1280px; margin-inline: auto; }
+/* as high as the window leaves below the texts above it */
+.remux-player :is(.player, .inline-picture) { max-height: max(200px, calc(100vh - var(--bar, 52px) - 224px)); }
+@media (min-width: 1200px) { .remux-side { flex: 0 0 clamp(320px, 22vw, 460px); } }
 .player { width: 100%; aspect-ratio: 16 / 9; background: var(--picture-bg); border-radius: 12px; }
 .picture-row .player { max-width: 960px; }
 .player.no-play { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
