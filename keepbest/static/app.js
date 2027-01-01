@@ -132,6 +132,9 @@ function TrashView({ onClose, onError, ready }) {
     <h1>Trash</h1>
     <p class="muted">Files keepbest and media-optimizer moved to the trash from ${data ? data.root : 'this folder'}.
       The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good.</p>
+    ${data && (data.days
+      ? html`<p class="note note-info"><strong>Automatic clean-up is on:</strong> keepbest deletes files for good after ${data.days === 1 ? 'a day' : `${data.days} days`} in the trash.</p>`
+      : html`<p class="note note-gray"><strong>Automatic clean-up is off:</strong> keepbest deletes nothing here by itself. The option <code>--trash-days</code> switches it on.</p>`)}
     ${!ready && html`<p class="note note-warn">The trash can be changed on the start screen, the end screen or the folder question.</p>`}
     ${note && html`<p class="note note-info">${note}</p>`}
     ${!data ? html`<p class="muted">Looking in the trash…</p>` : entries.length === 0 ? html`<p class="muted">The trash is empty.</p>` : html`

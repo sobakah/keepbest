@@ -385,6 +385,7 @@ class WebFront(Front):
         # page at optimizer_host (the proxy's name for it).
         self.mode: servermode.ServerMode | None = None
         self.optimizer_host = ""
+        self.trash_days: int | None = None   # --trash-days; None: no automatic clean-up
         self._file_ids: dict[Path, str] = {}
         self._preview_cache: OrderedDict[tuple[str, str], bytes] = OrderedDict()
 
@@ -727,7 +728,7 @@ class WebFront(Front):
     # the trash (server mode)
     def trash(self) -> dict:
         assert self.mode is not None
-        return {"root": str(self.mode.root),
+        return {"root": str(self.mode.root), "days": self.trash_days,
                 "entries": [trashview.as_json(e, self.mode.root) for e in trashview.entries(self.mode.root)]}
 
     def trash_change(self, action: str, ids) -> dict:
@@ -1189,15 +1190,17 @@ RUNNING_LINE = f"{NAME} is running at {{url}}"
 
 
 def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", announce=_say,
-                  echo: bool = True) -> int:
+                  echo: bool = True, trash_days: int | None = None) -> int:
     """Server mode: *flow* once, for the home network, from the first visit
     on. A closed page cancels nothing (another device carries on with the
     open question). After the flow the end stays shown until the page's
     "Start again" (/api/close): keepbest ends, and a container starts a fresh
     one (compose's restart: unless-stopped). Ctrl+C (a container's stop) ends
-    it at any time. No update check, no D-Bus, no app-menu entry."""
+    it at any time. No update check, no D-Bus, no app-menu entry. With
+    *trash_days* the trash is cleaned up by itself."""
     web = WebFront(echo=echo)
-    web.mode, web.optimizer_host = mode, optimizer_host
+    web.mode, web.optimizer_host, web.trash_days = mode, optimizer_host, trash_days
+    cleaner = trashview.AutoEmpty(mode.root, trash_days, announce) if trash_days else None
     server = _Server(web, "", mode=mode)
     threading.Thread(target=server.serve_forever, name=f"{NAME}-web", daemon=True).start()
     code = 130
@@ -1209,6 +1212,11 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
                  else f"{NAME}'s own password")
         announce(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
         announce(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+        if cleaner is not None:
+            announce(f"Automatic clean-up of the trash is on: files are deleted for good after {trash_days} day(s).")
+            cleaner.start()
+        else:
+            announce("Automatic clean-up of the trash is off (--trash-days DAYS switches it on).")
         sys.stdout.flush()
         while not server.visited.wait(0.5):
             pass
@@ -1235,6 +1243,8 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
     except KeyboardInterrupt:
         pass
     finally:
+        if cleaner is not None:
+            cleaner.stop()
         server.shutdown()
         server.server_close()
     return code

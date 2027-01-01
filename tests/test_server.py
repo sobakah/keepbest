@@ -11,6 +11,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -145,6 +146,36 @@ def test_server_mode_trash_only_where_an_update_could_go(proxied, share):
     thread.join(5)
 
 
+@pytest.mark.parametrize("days, kept", [(30, ["new.jpg"]), (None, ["new.jpg", "old.jpg"])])
+def test_server_mode_cleans_up_the_trash_only_when_told(share, monkeypatch, days, kept):
+    trash = share.parent / f".Trash-{os.getuid()}"
+    (trash / "files").mkdir(parents=True)
+    (trash / "info").mkdir()
+    for name, date in (("old.jpg", "2026-01-01T10:00:00"), ("new.jpg", datetime.now().isoformat(timespec="seconds"))):
+        (trash / "files" / name).write_bytes(b"jpg")
+        (trash / "info" / f"{name}.trashinfo").write_text(f"[Trash Info]\nPath=Photos/{name}\nDeletionDate={date}\n")
+    made, said = [], []
+    real = web._Server
+    monkeypatch.setattr(web, "_Server", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    thread = threading.Thread(target=lambda: web.serve_network(lambda: 0, _mode(share), announce=said.append,
+                                                               echo=False, trash_days=days), daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while (len(said) < 4 or sorted(p.name for p in (trash / "files").iterdir()) != kept) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    time.sleep(0.3)                                  # nobody has opened the page yet
+    assert sorted(p.name for p in (trash / "files").iterdir()) == kept
+    listed = json.loads(_net(made[0], "GET", "/api/trash")[1])
+    assert listed["days"] == days and [e["path"] for e in listed["entries"]] == sorted(kept)
+    assert any(f"clean-up of the trash is {'on: ' if days else 'off'}" in line for line in said)
+    _net(made[0], "GET", "/api/state")               # the first visit: the flow runs, then ends
+    while made[0].web.finished is None and time.monotonic() < deadline + 5:
+        time.sleep(0.02)
+    _net(made[0], "POST", "/api/close", {})
+    thread.join(5)
+    assert not thread.is_alive()
+
+
 def test_server_mode_password_login(share):
     srv = _start(share, proxy_key="", password="pw")
     try:
@@ -211,6 +242,11 @@ def test_handoff_starts_media_optimizer_as_a_server(fake_command, monkeypatch, t
                  ["--allow-return", "https://nas.example:8444/"], ["--return-url", "https://nas.example:8444/"]):
         i = call.index(pair[0])
         assert call[i:i + 2] == pair, pair
+    assert "--trash-days" not in call
+    monkeypatch.setattr(handoff, "trash_days", 30)
+    handoff.run(tmp_path, lines.append, "https://nas.example:8444/")
+    call = cmd.calls()[1]
+    assert call[call.index("--trash-days") + 1] == "30"
 
 
 def test_server_mode_follows_only_the_optimizer_it_started(share):
@@ -227,6 +263,9 @@ def test_server_mode_follows_only_the_optimizer_it_started(share):
     (["--root", "/x"], "--root only applies together with --listen"),
     (["--listen", "0.0.0.0:8081", "--auto"], "--auto doesn't go with --listen"),
     (["--listen", "0.0.0.0:8081", "--install"], "--install doesn't go with --listen"),
+    (["--trash-days", "30"], "--trash-days only applies together with --listen"),
+    (["--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "0"], "a whole number of days, 1 or more"),
+    (["--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "30", "--dry-run"], "doesn't go with --dry-run"),
 ])
 def test_server_mode_options(argv, message, capsys):
     with pytest.raises(SystemExit):

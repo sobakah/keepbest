@@ -28,6 +28,7 @@ A line break at the end of the file doesn't count.
 | `--behind-https` | With the password: a proxy in front speaks HTTPS |
 | `--optimizer-host NAME:PORT` | The address your browsers use for media-optimizer's page |
 | `--optimizer-listen ADDRESS:PORT` | Where media-optimizer answers (default `0.0.0.0:8082`) |
+| `--trash-days DAYS` | Cleans up the trash: what has been in it for more than this many days is deleted for good. Without it, keepbest never empties the trash |
 
 `--listen` can't be combined with `--auto`, `--groups`, the D-Bus options or the app menu options.
 
@@ -50,6 +51,12 @@ media-optimizer runs as a server too when you start it from keepbest, on a port 
 - **Restore** puts a file back where it was, but never over a file that is there again.
 - **Delete for good** can't be undone.
 - Both work on the start screen, the end screen and the folder question, not during a run.
+
+**Automatic clean-up** is off unless you start keepbest with `--trash-days`, for example `--trash-days 30`. The Trash view and the lines keepbest prints at its start say whether it is on.
+
+- It runs when keepbest starts and then once a day, also during a run.
+- It deletes what **Trash** lists, whichever of the two programs moved it there. A file without a readable date stays.
+- A media-optimizer started from keepbest gets the same number of days. That needs a media-optimizer that knows `--trash-days`.
 
 ## In a container
 

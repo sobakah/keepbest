@@ -30,6 +30,7 @@ _stopped = False                         # Ctrl+C or a closed terminal reached t
 # its page would have no address the browser reaches.
 server_mode = False
 server: tuple[str, str, str] | None = None   # (its --listen, its name for the browser, the root)
+trash_days: int | None = None                # --trash-days, passed on
 
 
 def available() -> str | None:
@@ -80,6 +81,8 @@ def run(target: Path, output, return_url: str, recursive: bool = True, excluded=
         # _PASSWORD_FILE, compose's); its "Back to" leads to keepbest's page there.
         listen, host, root = server
         argv += ["--listen", listen, "--root", root, "--allow-host", host, "--allow-return", return_url]
+        if trash_days:   # the same trash: its page says the same about it
+            argv += ["--trash-days", str(trash_days)]
     captured = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
     # Ctrl+C and a closed terminal (where keepbest was started) reach
     # media-optimizer directly (same process group); it stops its encoders cleanly. keepbest must neither stop nor kill

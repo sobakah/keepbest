@@ -10,6 +10,9 @@ All notable changes to keepbest are documented here. The format follows
 
 - **A `Dockerfile` for server mode**: build keepbest's container image yourself, alone or together with
   media-optimizer. See *In a container* in `docs/SERVER.md`.
+- **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the
+  trash for more than 30 days are deleted for good. Without the option nothing is, as before. The Trash
+  view says whether it is on.
 
 ## [1.2.3] — 2026-12-27
 

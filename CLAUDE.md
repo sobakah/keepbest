@@ -281,6 +281,9 @@ found.
 - `web.page_url` is the address the browser used, media-optimizer's way back.
 - The hand-over follows only `_SERVER_HANDOFF` lines naming `optimizer_host`. The Trash view changes
   files only where `_update_ready()` holds.
+- `--trash-days` (`trashview.AutoEmpty`) is the only thing that empties the trash, and off by default.
+  It runs at any time, as a run never reads the trash. Both programs' servers can share one trash: a
+  clean-up lists and deletes under a lock. An option, not a setting: the page must not be able to start it.
 - `_serve_network` installs Python's SIGINT handler: started in a script's background, SIGINT
   arrives ignored.
 

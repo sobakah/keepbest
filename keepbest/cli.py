@@ -29,6 +29,14 @@ def parse_stages(text: str) -> str:
     return ",".join(sorted(numbers))
 
 
+def parse_trash_days(text: str) -> int:
+    from .trashview import parse_days
+    try:
+        return parse_days(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("a whole number of days, 1 or more") from None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=NAME,
@@ -93,6 +101,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "(the proxy's, e.g. nas.local:8445); without it media-optimizer isn't offered")
     server.add_argument("--optimizer-listen", metavar="ADDRESS:PORT", default="0.0.0.0:8082",
                         help="with --optimizer-host, where media-optimizer listens (default: 0.0.0.0:8082)")
+    server.add_argument("--trash-days", type=parse_trash_days, metavar="DAYS",
+                        help="with --listen, delete files for good once they have been in the trash of --root "
+                             "for this many days (without it: never)")
 
     setup = parser.add_argument_group("app menu and D-Bus (Linux)")
     install = setup.add_mutually_exclusive_group()
@@ -236,9 +247,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         given = [flag for flag, on in (("--root", args.root), ("--allow-host", args.allow_host),
                                        ("--behind-https", args.behind_https),
-                                       ("--optimizer-host", args.optimizer_host)) if on]
+                                       ("--optimizer-host", args.optimizer_host),
+                                       ("--trash-days", args.trash_days)) if on]
         if given:
             parser.error(f"{given[0]} only applies together with --listen")
+    if args.trash_days and args.dry_run:
+        parser.error("--trash-days deletes files, so it doesn't go with --dry-run")
     configure_logging(args.verbose)
 
     moved, migration_warnings = migrate_old_locations()  # before the config is looked for
@@ -351,13 +365,13 @@ def _serve_network(args, app, config: dict, settings: dict) -> int:
     # background of a non-interactive shell it arrives ignored, and Python then
     # installs no handler: take it back, as Ctrl+C.
     signal.signal(signal.SIGINT, signal.default_int_handler)
-    handoff.server_mode = True
+    handoff.server_mode, handoff.trash_days = True, args.trash_days
     if args.optimizer_host:
         handoff.server = (args.optimizer_listen, args.optimizer_host, str(mode.root))
     initial = Path(args.path) if args.path and mode.is_inside(Path(args.path)) else None
     try:
         return web.serve_network(lambda: app.run(initial, config, settings, auto=False, exclude=args.exclude),
-                                 mode, optimizer_host=args.optimizer_host or "")
+                                 mode, optimizer_host=args.optimizer_host or "", trash_days=args.trash_days)
     except OSError as exc:
         ui.error(f"Cannot listen at {args.listen}: {exc.strerror or exc}")
         return 2
