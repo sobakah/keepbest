@@ -308,7 +308,8 @@ def test_auto_says_nothing_without_a_newer_release(library, run_cli, tmp_path, m
 DRIVER = """
 import sys
 sys.path.insert(0, {repo!r})
-from keepbest import cli, selfupdate
+from keepbest import cli, selfupdate, web
+web.PORT = 0      # another test's keepbest could take the usual one while this one starts again
 # a pipx install whose update is a stand-in: keepbest really starts again (exec)
 selfupdate.how_installed = lambda version: selfupdate.Install(
     "pipx", "pipx upgrade keepbest", [["sh", "-c", "echo installed >> {marker}"]])
