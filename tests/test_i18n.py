@@ -134,7 +134,7 @@ def test_a_run_in_german(library, run_cli, config_file, german, tmp_path):
     assert result.stdout.startswith("keepbest is running at http://")
     assert "Zusammenfassung" in result.stdout and "Summary" not in result.stdout
     [start] = asked(result, "StartScreen")
-    assert {"Strenge", "Bildbetrachter"} <= {row.get("label") for row in start["rows"]}
+    assert {"Vergleich", "Bildbetrachter"} <= {row.get("label") for row in start["rows"]}
     decision = asked(result, "DecisionScreen")[0]
     assert "Entscheiden" in [heading for heading, _ in decision["menu"]]
     # The steps in the page's header don't depend on the words.
@@ -170,3 +170,24 @@ def test_a_long_label_keeps_its_space_before_the_file_name(library, run_cli):
     result = run_cli(library.path, "--auto", env={"LANG": "de_DE.UTF-8", "LC_ALL": ""})
     assert re.search(r"✗ In Papierkorb +a \(1\)\.png", result.stdout), result.stdout
     assert re.search(r"✓ Behalten +a\.png", result.stdout)
+
+
+def test_the_comparison_names_what_another_program_translates_differently(tmp_path, monkeypatch, capsys):
+    """keepbest's own name and a {name} for it are the same; a note "Differs:" allows a difference."""
+    tool = _tool()
+    head = 'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n'
+    texts = {"keepbest": 'msgid "Close {name}"\nmsgstr "{name} schließen"\n\nmsgid "Stop"\nmsgstr "Anhalten"\n',
+             "lyrembed": 'msgid "Close lyrembed"\nmsgstr "lyrembed schließen"\n\nmsgid "Stop"\nmsgstr "Abbrechen"\n'}
+    for name, text in texts.items():
+        checkout = "a worktree" if name == "keepbest" else name
+        (tmp_path / checkout / name / "translations").mkdir(parents=True)
+        (tmp_path / checkout / name / "translations" / "de.po").write_text(head + text, encoding="utf-8")
+    package = tmp_path / "a worktree" / "keepbest"
+    monkeypatch.setattr(tool, "ROOT", package.parent)
+    monkeypatch.setattr(tool, "PACKAGE", package)
+    monkeypatch.setattr(tool.i18n, "FOLDER", package / "translations")
+    assert tool.differences() == ["de.po: “Stop”\n  keepbest: Anhalten\n  lyrembed: Abbrechen"]
+    assert "media-optimizer: no de.po" in capsys.readouterr().out
+    path = package / "translations" / "de.po"
+    path.write_text(path.read_text("utf-8").replace('msgid "Stop"', '# Differs: on purpose.\nmsgid "Stop"'), "utf-8")
+    assert tool.differences() == []

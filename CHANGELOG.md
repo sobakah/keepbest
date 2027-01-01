@@ -12,6 +12,11 @@ All notable changes to keepbest are documented here. The format follows
   screen and the groups overview can switch to borderline groups only, or stop asking. A real run first says how
   many files that removes without asking. Groups you have already seen stay yours to decide.
 
+### Changed
+
+- **The German is easier to read:** plainer sentences instead of word-for-word translations, the same words as in
+  media-optimizer and lyrembed, and „du“ instead of „Sie“.
+
 ### Fixed
 
 - **Stopping a run frees the processor at once.** keepbest used to finish every picture it had already begun or

@@ -150,6 +150,7 @@ python3 -m pytest -q                  # about 2.5 minutes
 python3 -m pytest -q -k video         # a subset
 python3 -m pyflakes keepbest tests run.py tools
 python3 tools/translations.py         # new and changed texts into translations/*.po, to translate there
+python3 tools/translations.py --compare   # German that differs from media-optimizer's and lyrembed's
 ./run.py ~/Pictures --dry-run         # run from the checkout
 ```
 
@@ -358,7 +359,10 @@ found.
 - **Every text a person reads is a whole English sentence in `tr()` or `trn()`**, with `{names}`, in Python and
   on the page. Constants read before a language is chosen go in `mark()`, and through `tr()` where used.
 - **A commit that adds or changes a text also has its German.** `tools/translations.py` names what is missing,
-  and the suite fails while anything is. The head of `de.po` lists the words used.
+  and the suite fails while anything is.
+- **German says "du"**, in short sentences that aren't translated word for word. media-optimizer and lyrembed use
+  the same words, listed at the head of `de.po`. After a change, `tools/translations.py --compare` names texts
+  another of the three translates differently; correct it there too, if the owner agrees.
 - **Code never compares translated words**: messages and questions carry fields for that (`step`, `canCancel`).
 - English stay `--help`, set-up errors, D-Bus, `RUNNING_LINE`, `--groups`' errors, the action log and the journal.
 - The flow's texts are made once for all pages, so the first visit's language becomes everybody's
