@@ -75,6 +75,28 @@ def test_different_pictures_and_plain_ones_are_not_similar(library):
     assert crops.refine([m["search"] for m in everything], [m["width"] / m["height"] for m in everything], found) == []
 
 
+def test_the_memory_does_not_grow_with_every_pair(library, monkeypatch):
+    """Many pictures of one shape are compared in parts, which find the same as all at once."""
+    import tracemalloc
+
+    import numpy as np
+    library.photo("a.png", 1, SIZE)
+    library.variant("a.png", "part.jpg", cut(.1, .2, .7, .6), quality=80)
+    smalls = [m["search"] for m in metas(library, "a.png", "part.jpg")]
+    smalls += [s.tobytes() for s in np.random.default_rng(1).integers(0, 255, (1500, crops.SIDE, crops.SIDE), np.uint8)]
+    few = [(w, h) for w, h in crops._shares() if .55 < w < .8 and .55 < h < .8]
+    monkeypatch.setattr(crops, "_shares", lambda: few)
+    found, peaks = [], []
+    for columns in (len(smalls), 100):
+        monkeypatch.setattr(crops, "COLUMNS", columns)
+        tracemalloc.start()
+        found.append([(a, b, round(value, 4), box) for a, b, value, box in crops.search(smalls, [4 / 3] * len(smalls))])
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    assert found[0] == found[1] and found[0]
+    assert peaks[1] < peaks[0] / 2, peaks
+
+
 # --- asking ----------------------------------------------------------------------
 def test_a_crop_is_asked_about_and_the_whole_picture_recommended(cropped, run_cli):
     result = run_cli(cropped.path, keys=["", "", "", "q"])

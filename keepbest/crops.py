@@ -35,7 +35,8 @@ ALIKE = .92           # ... and once it fits: other pictures stay below 0.9
 CANDIDATES = 8        # windows looked at more closely, for each picture
 TEXTURE = 6.0         # a picture with less in it than this (sky, a plain colour) fits nearly anywhere
 MARGIN = 12           # similar pictures are always asked about: what their score may exceed the limit by
-CHUNK = 128
+CHUNK = 128           # pictures looked at together ...
+COLUMNS = 2048        # ... and how many others they are compared with at once: this bounds the memory
 
 
 def available() -> bool:
@@ -139,16 +140,19 @@ def search(smalls: list[bytes], shapes: list[float], wanted=None, advance=lambda
             if high <= low:
                 continue
             steps = _describe_windows(pics[rows], boxes)
-            likeness = steps.reshape(-1, steps.shape[-1]) @ sorted_whole[low:high].T
-            at = np.flatnonzero(likeness > MAYBE)
-            window, column = np.divmod(at, likeness.shape[1])
-            row, box = np.divmod(window, len(boxes))
-            a, b = rows[row], order[low:high][column]
-            fits = (a != b) & textured[b] & (np.abs(shape[a] - log_shape[b]) < SHAPE)
-            for i, j, value, k in zip(a[fits].tolist(), b[fits].tolist(), likeness.ravel()[at][fits].tolist(),
-                                      box[fits].tolist()):
-                if ((i, j) not in best or best[i, j][0] < value) and (wanted is None or wanted(i, j)):
-                    best[i, j] = (value, tuple(boxes[k].tolist()))
+            steps = steps.reshape(-1, steps.shape[-1])
+            for start in range(low, high, COLUMNS):
+                others = slice(start, min(start + COLUMNS, high))
+                likeness = steps @ sorted_whole[others].T
+                at = np.flatnonzero(likeness > MAYBE)
+                window, column = np.divmod(at, likeness.shape[1])
+                row, box = np.divmod(window, len(boxes))
+                a, b = rows[row], order[others][column]
+                fits = (a != b) & textured[b] & (np.abs(shape[a] - log_shape[b]) < SHAPE)
+                for i, j, value, k in zip(a[fits].tolist(), b[fits].tolist(), likeness.ravel()[at][fits].tolist(),
+                                          box[fits].tolist()):
+                    if ((i, j) not in best or best[i, j][0] < value) and (wanted is None or wanted(i, j)):
+                        best[i, j] = (value, tuple(boxes[k].tolist()))
     of = {}
     for (i, j), (value, box) in best.items():
         of.setdefault(j, []).append((i, j, value, box))
