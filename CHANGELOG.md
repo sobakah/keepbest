@@ -13,6 +13,8 @@ All notable changes to keepbest are documented here. The format follows
 - **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the
   trash for more than 30 days are deleted for good. Without the option nothing is, as before. The Trash
   view says whether it is on.
+- **Server mode can use the NAS's own recycle bin:** with `--recycle-bin`, files go to the folder `#recycle`
+  of their share on a UGREEN NAS instead of a trash folder the NAS doesn't know. See `docs/SERVER.md`.
 - **Look at clear matches before they are removed:** when keepbest found groups it would clean up without
   asking, it now says how many and waits. **Continue** goes on as before, and **Groups overview** shows
   them all, where each can be opened, decided differently or skipped. Dry runs and `--auto` don't ask.

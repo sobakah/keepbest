@@ -175,6 +175,92 @@ def test_server_mode_cleans_up_the_trash_only_when_told(share, monkeypatch, days
     assert not thread.is_alive()
 
 
+@pytest.fixture
+def recycle(share, monkeypatch):
+    """A share with the NAS's recycle bin, and --recycle-bin."""
+    (share.parent / "#recycle").mkdir()
+    probe = share / "probe"
+    probe.touch()
+    try:
+        os.setxattr(probe, "user.probe", b"1")
+    except (AttributeError, OSError):
+        pytest.skip("no extended attributes here")
+    probe.unlink()
+    monkeypatch.setattr(trashview, "use_recycle_bin", True)
+    return share.parent / "#recycle"
+
+
+def notes(path):
+    return [name for name in os.listxattr(path) if name.startswith("user.")]
+
+
+def between_mounts(monkeypatch, bin_folder):
+    """The bin is a mount of its own, as in a container: nothing can be renamed into or out of it."""
+    import errno
+    real = os.rename
+
+    def rename(source, target):
+        if (bin_folder in Path(source).parents) != (bin_folder in Path(target).parents):
+            raise OSError(errno.EXDEV, "Invalid cross-device link")
+        real(source, target)
+    monkeypatch.setattr(os, "rename", rename)
+
+
+@pytest.mark.parametrize("mounts", [False, True])
+def test_the_recycle_bin_of_the_nas_gets_the_copies(share, recycle, visit, monkeypatch, mounts):
+    if mounts:
+        between_mounts(monkeypatch, recycle)
+    began = time.time_ns()
+    v = visit(confirm="never")
+    small = share / "a small.jpg"
+    before = (small.read_bytes(), small.stat().st_mtime_ns)
+    v.answer("", "StartScreen")
+    v.question("EndScreen")
+    moved = recycle / "Photos" / "a small.jpg"            # its path in the share, as the NAS has it
+    assert not small.exists() and (moved.read_bytes(), moved.stat().st_mtime_ns) == before
+    assert began < int(os.getxattr(moved, "user.enter_recycle_timestamp")) < time.time_ns()
+    assert not list(share.parent.glob(".Trash*"))
+    (recycle / "Photos" / "by the NAS.jpg").write_bytes(b"jpg")   # deleted over the network: not ours to list
+    listed = json.loads(_net(v.srv, "GET", "/api/trash")[1])
+    assert listed["recycleBin"] and [e["path"] for e in listed["entries"]] == ["a small.jpg"]
+    assert trashview.delete_older(share, 1, datetime(2100, 1, 1)) == (0, [])        # the NAS empties it
+    response, data = _net(v.srv, "POST", "/api/trash/restore", {"ids": [listed["entries"][0]["id"]]})
+    assert json.loads(data)["count"] == 1 and not moved.exists()
+    assert (small.read_bytes(), small.stat().st_mtime_ns) == before and notes(small) == []
+
+
+def test_the_recycle_bin_keeps_what_it_has(share, recycle):
+    for content in (b"first", b"second"):
+        (share / "x.jpg").write_bytes(content)
+        assert trashview.into_recycle_bin(share / "x.jpg")
+    assert sorted(p.name for p in (recycle / "Photos").iterdir()) == ["x (1).jpg", "x.jpg"]
+    entries = trashview.entries(share)
+    assert [e.original for e in entries] == [share.resolve() / "x.jpg"] * 2
+    newest = next(e for e in entries if e.files_path.read_bytes() == b"second")
+    assert trashview.restore(share, [newest.id]) == ([share.resolve() / "x.jpg"], [])
+    assert (share / "x.jpg").read_bytes() == b"second"
+    assert trashview.delete(share, [e.id for e in entries]) == (1, []) and trashview.entries(share) == []
+
+
+def test_a_copy_that_fails_leaves_the_file_alone(share, recycle, monkeypatch):
+    between_mounts(monkeypatch, recycle)
+    (share / "x.jpg").write_bytes(b"jpg")
+    monkeypatch.setattr(os, "fsync", lambda fd: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    with pytest.raises(OSError):
+        trashview.into_recycle_bin(share / "x.jpg")
+    assert (share / "x.jpg").read_bytes() == b"jpg" and notes(share / "x.jpg") == []
+    assert not [p for p in recycle.rglob("*") if p.is_file()]
+
+
+def test_without_a_recycle_bin_the_usual_trash_is_used(share, recycle):
+    recycle.rmdir()
+    (share / "x.jpg").write_bytes(b"jpg")
+    assert not trashview.into_recycle_bin(share / "x.jpg")
+    recycle.mkdir()
+    os.link(share / "x.jpg", share / "y.jpg")             # its other name would carry the notes
+    assert not trashview.into_recycle_bin(share / "x.jpg") and notes(share / "y.jpg") == []
+
+
 def test_server_mode_password_login(share):
     srv = _start(share, proxy_key="", password="pw")
     try:
@@ -397,6 +483,7 @@ def test_server_mode_follows_only_the_optimizer_it_started(share):
     (["--listen", "0.0.0.0:8081", "--auto"], "--auto doesn't go with --listen"),
     (["--listen", "0.0.0.0:8081", "--install"], "--install doesn't go with --listen"),
     (["--trash-days", "30"], "--trash-days only applies together with --listen"),
+    (["--recycle-bin"], "--recycle-bin only applies together with --listen"),
     (["--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "0"], "a whole number of days, 1 or more"),
     (["--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "30", "--dry-run"], "doesn't go with --dry-run"),
 ])

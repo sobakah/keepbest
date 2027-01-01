@@ -764,6 +764,7 @@ class WebFront(Front):
     def trash(self) -> dict:
         assert self.mode is not None
         return {"root": str(self.mode.root), "days": self.trash_days,
+                "recycleBin": trashview.use_recycle_bin and bool(trashview.recycle_bins(self.mode.root)),
                 "entries": [trashview.as_json(e, self.mode.root) for e in trashview.entries(self.mode.root)]}
 
     def trash_change(self, action: str, ids) -> dict:
@@ -1253,6 +1254,12 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
             cleaner.start()
         else:
             announce("Automatic clean-up of the trash is off (--trash-days DAYS switches it on).")
+        if trashview.use_recycle_bin:
+            bins = [str(folder) for folder, _ in trashview.recycle_bins(mode.root)]
+            announce(f"Files are moved to the NAS's recycle bin: {', '.join(bins)}. Without one above it, "
+                     "a file goes to the trash as usual." if bins else
+                     f"--recycle-bin: no {trashview.RECYCLE} folder here that can be written to. "
+                     "Files go to the trash as usual.")
         sys.stdout.flush()
         while not server.visited.wait(0.5):
             pass

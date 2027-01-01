@@ -125,7 +125,7 @@ keepbest/           The package; all imports inside are relative
   dbus_service.py   The D-Bus interface (--dbus) and its service file
   selfupdate.py     A newer keepbest: release tags via git, the pipx command, the restart
   running.py        The folder lock: one JSON file per process; does nothing on Windows
-  trashview.py      Server mode's Trash view (the same file in media-optimizer)
+  trashview.py      Server mode's Trash view and the NAS's recycle bin (media-optimizer has a copy without the latter)
   container.py, servermode.py   lyrembed's, unchanged
   viewer.py, desktop.py, migrate.py   Comparison apps, app-menu entry, the old name's folders
   static/           The page
@@ -288,6 +288,9 @@ found.
 - `--trash-days` (`trashview.AutoEmpty`) is the only thing that empties the trash, and off by default.
   It runs at any time, as a run never reads the trash. Both programs' servers can share one trash: a
   clean-up lists and deletes under a lock. An option, not a setting: the page must not be able to start it.
+- `--recycle-bin`: UGOS's format is copied from files found in its `#recycle`; whether UGOS lists and restores
+  ours is unchecked. Between two bind mounts nothing can be renamed: `_move` copies (reflink), syncs, then
+  removes. Hard links go to the usual trash, as the notes on the file would show on its other names.
 - `_serve_network` installs Python's SIGINT handler: started in a script's background, SIGINT
   arrives ignored.
 

@@ -105,6 +105,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="with --listen, delete files for good once they have been in the trash of --root "
                              "for this many days (without it: never)")
 
+    server.add_argument("--recycle-bin", action="store_true",
+                        help="with --listen, move files to the NAS's own recycle bin (#recycle at the top of "
+                             "their share, as on a UGREEN NAS) where there is one, instead of a trash folder")
+
     setup = parser.add_argument_group("app menu and D-Bus (Linux)")
     install = setup.add_mutually_exclusive_group()
     install.add_argument("--install", action="store_true",
@@ -248,7 +252,8 @@ def main(argv: list[str] | None = None) -> int:
         given = [flag for flag, on in (("--root", args.root), ("--allow-host", args.allow_host),
                                        ("--behind-https", args.behind_https),
                                        ("--optimizer-host", args.optimizer_host),
-                                       ("--trash-days", args.trash_days)) if on]
+                                       ("--trash-days", args.trash_days),
+                                       ("--recycle-bin", args.recycle_bin)) if on]
         if given:
             parser.error(f"{given[0]} only applies together with --listen")
     if args.trash_days and args.dry_run:
@@ -349,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _serve_network(args, app, config: dict, settings: dict) -> int:
     """--listen: the page for the home network (web.serve_network)."""
-    from . import handoff, servermode, web
+    from . import handoff, servermode, trashview, web
 
     try:
         mode = servermode.from_options(NAME, args.listen, args.root, args.allow_host, args.behind_https)
@@ -366,6 +371,7 @@ def _serve_network(args, app, config: dict, settings: dict) -> int:
     # installs no handler: take it back, as Ctrl+C.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     handoff.server_mode, handoff.trash_days = True, args.trash_days
+    trashview.use_recycle_bin = args.recycle_bin
     if args.optimizer_host:
         handoff.server = (args.optimizer_listen, args.optimizer_host, str(mode.root))
     initial = Path(args.path) if args.path and mode.is_inside(Path(args.path)) else None

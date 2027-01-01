@@ -17,7 +17,7 @@ from pathlib import Path
 
 from send2trash import send2trash
 
-from . import container
+from . import container, trashview
 from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_image,
                          aspect_ratio_close, coarse, coarse_apart, comparison_thumbnail,
                          difference_spot, has_copy_number, ignore_sigint,
@@ -232,7 +232,8 @@ def execute_deletion(kept: dict, others: list[dict], delete_mode: str,
             if not dry and path.exists() and not _stamp_matches(other):
                 raise OSError("changed since it was compared, left alone")
             if delete_mode == "trash":
-                send2trash(path)
+                if not (trashview.use_recycle_bin and trashview.into_recycle_bin(path)):
+                    send2trash(path)
             elif delete_mode == "permanent":
                 path.unlink()
             elif not dry:
