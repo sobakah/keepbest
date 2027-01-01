@@ -32,7 +32,7 @@ const OPTIMIZE_STEP = ['optimize', 'media-optimizer', 'tools'];  // shown once i
 const STEP_ICONS = Object.fromEntries([...STEPS, OPTIMIZE_STEP].map(([id, , icon]) => [id, icon]));
 const MODES = { trash: ['Trash', 'b-keep'], dry_run: ['Dry run', 'b-plain'], permanent: ['Permanent', 'b-danger'] };
 const STATUS = { done: ['Done', 'b-ok'], skipped: ['Skipped', 'b-borderline'], ignored: ['Not duplicates', 'b-notdup'],
-  pending: ['Open', 'b-plain'] };
+  pending: ['Open', 'b-plain'], over: ['Settled', 'b-plain'] };
 const MARKS = { success: '✓', warn: '!', error: '✗' };
 const URL_PATTERN = /https?:\/\/[^\s)\]]*[^\s)\].,;:!?'"]/g;
 
@@ -72,8 +72,9 @@ const Mode = ({ mode }) => {
   const [text, cls] = MODES[mode] || [String(mode).toUpperCase(), 'b-plain'];
   return html`<span class=${'badge ' + cls}>${text}</span>`;
 };
-const Verdict = ({ borderline }) => (borderline
-  ? html`<span class="badge b-borderline">Borderline</span>` : html`<span class="badge b-ok">Confident</span>`);
+const WHY_ASKED = { similar: 'Similar' };
+const Verdict = ({ borderline, why }) => (borderline
+  ? html`<span class="badge b-borderline">${WHY_ASKED[why] || 'Borderline'}</span>` : html`<span class="badge b-ok">Confident</span>`);
 const Key = ({ k }) => (k === '' ? html`<kbd>Enter</kbd>` : html`<kbd>${k}</kbd>`);
 
 // Key badges are only shown for Enter and the numbers that keep another file.
@@ -179,6 +180,7 @@ function FileActions({ id, video = false, open = false, onToggle = null, noOpen 
 
 // Why a file is kept: score_image's criteria in which it ranks above the others.
 const CRITERIA = {
+  part: 'fuller view',
   resolution: 'larger resolution', lossless: 'lossless format', format: 'preferred format',
   name: 'name without a copy number', bpp: 'less compressed (more bits per pixel)', age: 'older file',
 };
@@ -203,6 +205,14 @@ function Why({ group, keepIndex, decided }) {
   return html`<p class="why"><span class="muted">${decided ? 'Kept' : 'Recommended'} #${keepIndex} for its</span>
     ${list.map((r, i) => html`<span key=${r.criterion}>${i ? (i === list.length - 1 ? ' and ' : ', ') : ' '}<b>${r.text}</b>${
       r.against.length < all ? html` <span class="muted">(than ${r.against.map((n) => `#${n}`).join(', ')})</span>` : ''}</span>`)}<span class="muted">.</span></p>`;
+}
+
+// What a picture of a similar group shows, next to the group's #0 (crops.py's place).
+function partText({ place }) {
+  if (!place) return '';
+  const share = place[2] * place[3];
+  const percent = (v) => `${Math.min(99, Math.max(1, Math.round(v * 100)))}%`;
+  return share < 1 ? `shows ${percent(share)} of #0` : `shows more: #0 is ${percent(1 / share)} of it`;
 }
 
 // --- the log ----------------------------------------------------------------------
@@ -242,7 +252,7 @@ function VisualTable({ group, keepIndex = 0, done = false, actions = null }) {
       const hot = image.diff !== null && image.diff > group.borderlineAbove;
       return html`<tr class=${kept ? 'kept' : ''} key=${i}>
         <td class="mono">${i}</td><td><span class=${'badge ' + badge[1]}>${badge[0]}</span></td>
-        <td class=${cell(i, 'file', 'file')}>${image.name}</td><td class=${cell(i, 'format')}>${image.format}</td>
+        <td class=${cell(i, 'file', 'file')}>${image.name}${image.place && html` <span class="small muted">(${partText(image)})</span>`}</td><td class=${cell(i, 'format')}>${image.format}</td>
         <td class=${cell(i, 'type')}>${image.type}</td>
         <td class=${cell(i, 'resolution', 'num')}>${image.width}×${image.height}</td><td class="num">${image.size}</td>
         <td class=${cell(i, 'bpp', 'num')}>${image.bpp ?? ''}</td>
@@ -364,7 +374,7 @@ function Item({ event }) {
     case 'exact_table':
       return html`<${ExactTable} group=${event.group} keepIndex=${event.keepIndex} />`;
     case 'group_line':
-      return html`<h3 class="group-head"><span class="mono">[${event.position}]</span><${Verdict} borderline=${event.borderline} />
+      return html`<h3 class="group-head"><span class="mono">[${event.position}]</span><${Verdict} borderline=${event.borderline} why=${event.why} />
         <span class="muted">worst difference ${event.worst} of ${event.limit} allowed (0 = pixel-identical)</span></h3>`;
     case 'group_table':
       return html`<${VisualTable} group=${event.group} keepIndex=${event.keepIndex} done=${event.done} />`;
@@ -653,7 +663,8 @@ function Viewport({ image, view, aspect, spot, outline, onPan, onToggle, label }
     ${!image.preview || failed
       ? html`<span class="no-picture">${image.preview ? 'No preview: the file is gone or unreadable' : 'No preview'}</span>`
       : html`<div class="stage" style=${stage}>
-          <img src=${previewSrc(image.preview, view.z > 1.5)} alt=${label} draggable="false" onError=${() => setFailed(true)} />
+          <img style=${image.place && { left: `${image.place[0] * 100}%`, top: `${image.place[1] * 100}%`,
+            width: `${image.place[2] * 100}%`, height: `${image.place[3] * 100}%` }} src=${previewSrc(image.preview, view.z > 1.5)} alt=${label} draggable="false" onError=${() => setFailed(true)} />
           ${outline && spot && html`<span class="spot" style=${{ left: `${spot[0] * 100}%`, top: `${spot[1] * 100}%`,
             width: `${spot[2] * 100}%`, height: `${spot[2] * 100}%` }}></span>
             <span class="ring" style=${{ left: `${(spot[0] + spot[2] / 2) * 100}%`, top: `${(spot[1] + spot[2] / 2) * 100}%` }}></span>`}
@@ -718,6 +729,7 @@ function GroupScreen({ question, answer, sending, covered }) {
       <div class="card-body">
         <div class="file">${image.name}</div>
         <div class="small muted">${image.format} · ${image.type} · ${image.width}×${image.height} · ${image.size}</div>
+        ${image.place && html`<div class="small">${partText(image)}</div>`}
       </div>
       <div class="row card-actions">${choices(i)}<${FileActions} id=${image.file} noOpen=${true} /></div>
     </article>`;
@@ -744,7 +756,7 @@ function GroupScreen({ question, answer, sending, covered }) {
       ${q.keys.includes('t') && html`<button class="btn btn-small" disabled=${sending} title="Key: t"
         onClick=${() => answer('t')}><${Icon} name="left" size=${14} /> Groups overview</button>`}
       <b>Group ${number} of ${total}</b></nav>
-    <div class="row"><${Verdict} borderline=${g.borderline} />
+    <div class="row"><${Verdict} borderline=${g.borderline} why=${g.why} />
       <span class="muted">worst difference <b class="mono">${g.worst}</b> of ${g.limit} allowed (0 = pixel-identical)</span>
       ${g.status === 'skipped' && decision && html`<span class="badge b-borderline">Skipped earlier</span>`}</div>
 
@@ -894,7 +906,7 @@ function Overview({ question, answer, sending }) {
         <span class="row"><b class="mono">${g.key}</b><span class=${'badge ' + cls}>${text}</span>
           ${String(q.current + 1) === g.key && html`<span class="badge b-keep">Current</span>`}</span>
         <span class="file">${g.keeper}</span>
-        <span class=${'small ' + (g.borderline ? 'diff-hot' : 'muted')}>${g.count} images · worst ${g.worst}/${g.limit}${g.borderline ? ' · borderline' : ''}</span>
+        <span class=${'small ' + (g.borderline ? 'diff-hot' : 'muted')}>${g.count} images · worst ${g.worst}/${g.limit}${g.borderline ? ` · ${(WHY_ASKED[g.why] || 'Borderline').toLowerCase()}` : ''}</span>
       </button><div class="tile-actions"><${FileActions} id=${g.file} /></div></li>`;
     })}</ul>
     <${Primary} question=${q} answer=${answer} sending=${sending} />

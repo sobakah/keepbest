@@ -201,6 +201,14 @@ def _dhash(gray, size):
     return bits
 
 
+SEARCH_SIDE = 48             # the pictures crops.py searches: 48 x 48, grey
+
+
+def search_thumbnail(norm):
+    """A picture as crops.py searches it, as bytes."""
+    return norm.convert("L").resize((SEARCH_SIDE, SEARCH_SIDE), Image.LANCZOS).tobytes()
+
+
 def _webp_is_lossless(path):
     """Walk the RIFF chunks: 'VP8L' = lossless bitstream, 'VP8 ' = lossy."""
     with open(path, "rb") as f:
@@ -264,6 +272,7 @@ def analyze_image(path, hash_size, format_ranks, prefer_jxl=False):
             width, height = img.size
             orientation = img.getexif().get(0x0112, 1)
             compression = img.info.get("compression")
+            high_bit = _high_bit(img)
             if orientation in (5, 6, 7, 8):  # displayed rotated by 90 degrees
                 width, height = height, width
             norm, alpha = _normalize(img, 256)
@@ -288,6 +297,8 @@ def analyze_image(path, hash_size, format_ranks, prefer_jxl=False):
             'animated': False,
             'frames': frames,
             'hash': _dhash(alpha if alpha is not None and _blank(norm) else norm.convert("L"), hash_size),
+            # None: only ever compared as a whole (crops.py)
+            'search': None if alpha is not None or high_bit or frames > 1 else search_thumbnail(norm),
         }
     except Exception as e:
         return {'path': path, 'error': f"{type(e).__name__}: {e}"}
@@ -304,11 +315,15 @@ class Thumbnail(NamedTuple):
     alpha: bytes | None = None                  # the transparency, if there is any
 
 
+def _high_bit(img):
+    return img.mode in _HIGH_BIT_MODES
+
+
 def comparison_thumbnail(path, max_side):
     """Square thumbnail used for pixel verification. Never upscales beyond the
     image's own short side."""
     with Image.open(path) as img:
-        if img.mode in _HIGH_BIT_MODES:
+        if _high_bit(img):
             return _high_bit_thumbnail(img, max_side)
         norm, alpha = _normalize(img, max_side * 2)
     side = _square_side(norm.width, norm.height, max_side)

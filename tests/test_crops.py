@@ -1,0 +1,204 @@
+"""Cropped copies (crops.py): found at any size, always asked about, in step with the normal groups."""
+
+import json
+
+import pytest
+
+import pictures
+from conftest import asked, shown, summary
+from keepbest import crops
+from keepbest.image_utils import analyze_image
+
+pytest.importorskip("numpy")
+SIZE = (800, 600)
+
+
+def cut(left, top, width, height, scale=1.0):
+    def change(img):
+        w, h = img.size
+        part = img.crop((round(left * w), round(top * h), round((left + width) * w), round((top + height) * h)))
+        return pictures.downscaled(part, scale)
+    return change
+
+
+@pytest.fixture
+def cropped(library):
+    """a.png and a smaller, compressed crop of it, next to other pictures."""
+    library.photo("a.png", 1, SIZE)
+    library.variant("a.png", "part.jpg", cut(.1, .2, .7, .6, .8), quality=80)
+    for seed in range(2, 6):
+        library.photo(f"other {seed}.png", seed, SIZE)
+    return library
+
+
+def metas(library, *names):
+    return [analyze_image(library / n, 8, {"PNG": 3, "JPEG": 2}) for n in names]
+
+
+def match(library, keeper, other, limit=32):
+    return crops.match(*metas(library, keeper, other), 512, limit, .02)
+
+
+# --- recognising -----------------------------------------------------------------
+@pytest.mark.parametrize("box, scale", [
+    ((.1, .2, .7, .6), 1), ((0, .15, 1, .75), .5), ((.3, 0, .6, 1), .7), ((.05, .05, .9, .9), 1), ((.3, .25, .55, .55), .6)])
+def test_a_crop_is_recognised_at_any_size(library, box, scale):
+    library.photo("a.png", 7, SIZE)
+    library.variant("a.png", "part.jpg", cut(*box, scale), quality=75)
+    score, spot, place = match(library, "a.png", "part.jpg")
+    assert score <= 20
+    assert place == pytest.approx(box, abs=.01)
+    # where they differ most is a place of the part
+    assert place[0] - .01 <= spot[0] <= place[0] + place[2] and place[1] - .01 <= spot[1] <= place[1] + place[3]
+
+
+def test_seen_from_the_crop_the_picture_is_bigger(cropped):
+    left, top, width, height = match(cropped, "part.jpg", "a.png")[2]
+    assert (left, top, width, height) == pytest.approx((-.1 / .7, -.2 / .6, 1 / .7, 1 / .6), abs=.03)
+
+
+def test_an_edited_crop_is_another_picture(library):
+    library.photo("a.png", 1, SIZE)
+    library.variant("a.png", "part.png", lambda img: pictures.with_patch(cut(.1, .2, .7, .6)(img)))
+    assert match(library, "a.png", "part.png") is None
+
+
+def test_different_pictures_and_plain_ones_are_not_similar(library):
+    from PIL import Image
+    library.photo("a.png", 1, SIZE)
+    library.photo("b.png", 2, SIZE)
+    sky = Image.linear_gradient("L").resize(SIZE).convert("RGB")
+    pictures.save(sky, library / "sky.png")
+    pictures.save(sky.crop((0, 100, 800, 500)), library / "sky part.png")
+    everything = metas(library, "a.png", "b.png", "sky.png", "sky part.png")
+    found = crops.search([m["search"] for m in everything], [m["width"] / m["height"] for m in everything])
+    assert crops.refine([m["search"] for m in everything], [m["width"] / m["height"] for m in everything], found) == []
+
+
+# --- asking ----------------------------------------------------------------------
+def test_a_crop_is_asked_about_and_the_whole_picture_recommended(cropped, run_cli):
+    result = run_cli(cropped.path, keys=["", "", "", "q"])
+    [decision] = asked(result, "DecisionScreen")
+    group = decision["group"]
+    assert [i["name"] for i in group["images"]] == ["a.png", "part.jpg"]
+    assert group["why"] == "similar" and group["borderline"] and group["images"][1]["beaten"] == "part"
+    assert group["images"][1]["place"] == pytest.approx([.1, .2, .7, .6], abs=.01)
+    assert summary(result)["visual"] == 1
+    assert cropped.files() == ["a.png"] + [f"other {n}.png" for n in range(2, 6)]
+
+
+@pytest.mark.parametrize("how", ["auto", "never", "off"])
+def test_crops_are_left_alone_without_questions(cropped, run_cli, config_file, how):
+    before = cropped.files()
+    if how != "auto":
+        config_file({"confirm": "never"} if how == "never" else {"similar_copies": False})
+    result = run_cli(cropped.path, "--auto") if how == "auto" else run_cli(cropped.path, keys=["", "q"])
+    assert summary(result)["visual"] == 0 and not asked(result, "DecisionScreen")
+    assert cropped.files() == before
+
+
+def test_the_crop_can_be_kept_instead(cropped, run_cli):
+    result = run_cli(cropped.path, keys=["", "1", "", "q"])
+    assert summary(result)["visual"] == 1
+    assert "part.jpg" in cropped.files() and "a.png" not in cropped.files()
+
+
+def test_a_marked_crop_is_not_shown_again(cropped, run_cli):
+    run_cli(cropped.path, keys=["", "i", "", "q"])
+    assert not asked(run_cli(cropped.path, keys=["", "q"]), "DecisionScreen")
+    assert "part.jpg" in cropped.files()
+
+
+def test_a_heavily_changed_copy_is_asked_about(library, run_cli):
+    """Above the limit, but not by much: the same shape, so there is no part to show."""
+    library.photo("a.png", 1, SIZE)
+    library.variant("a.png", "a bright.png", lambda img: pictures.brighter(img, 1.11))
+    result = run_cli(library.path, keys=["", "", "", "q"])
+    [decision] = asked(result, "DecisionScreen")
+    assert decision["group"]["why"] == "similar" and decision["group"]["worst"] > 20
+    assert decision["group"]["images"][1]["place"] is None
+
+
+# --- a picture in a normal group and a similar one ---------------------------------
+@pytest.fixture
+def shared(cropped):
+    """Besides the crop, a copy of the crop: a normal group whose kept file is in the similar one."""
+    (cropped / "part.jpg").rename(cropped / "part (1).jpg")
+    cropped.variant("part (1).jpg", "part.jpg", quality=60)
+    return cropped
+
+
+def rest(library):
+    return [f for f in library.files() if not f.startswith("other")]
+
+
+def test_the_normal_group_comes_first_and_its_new_name_counts(shared, run_cli):
+    result = run_cli(shared.path, keys=["", "", "", "q"])   # the clear group goes by itself
+    [decision] = asked(result, "DecisionScreen")
+    assert [i["name"] for i in decision["group"]["images"]] == ["a.png", "part.jpg"]
+    assert summary(result)["visual"] == 2 and summary(result)["failed"] == 0
+    assert rest(shared) == ["a.png"]
+
+
+def test_a_similar_group_opened_first_waits_for_the_normal_one(shared, run_cli):
+    result = run_cli(shared.path, keys=["", "t", "2", "1", "", "", "q"], look=True)
+    decisions = asked(result, "DecisionScreen")
+    assert "Group 1 comes first" in shown(result)
+    assert {i["name"] for i in decisions[0]["group"]["images"]} == {"part (1).jpg", "part.jpg"}
+    # the other copy was chosen there, so the one in the similar group is gone: nothing left to decide
+    assert len(decisions) == 1
+    assert rest(shared) == ["a.png", "part.jpg"]
+
+
+def test_undoing_the_normal_group_opens_the_similar_one_again(shared, run_cli):
+    """In a dry run: start, keep a.png, back to the first group, keep the other copy, finish, carry out."""
+    result = run_cli(shared.path, keys=["4", "", "", "1", "1", "", "", "", "y", "q"])
+    assert not result.typos, result.typos
+    overviews = asked(result, "OverviewScreen")
+    assert [g["status"] for g in overviews[0]["groups"]] == ["done", "done"]
+    assert overviews[1]["groups"][0]["status"] == "done" and overviews[1]["groups"][1]["status"] == "pending"
+    assert rest(shared) == ["a.png", "part.jpg"]
+    assert summary(result)["failed"] == 0
+
+
+def test_a_dry_run_with_both_groups_is_carried_out(shared, run_cli):
+    result = run_cli(shared.path, keys=["4", "", "", "", "", "y", "q"])
+    assert not result.typos, result.typos
+    assert summary(result)["visual"] == 2 and summary(result)["failed"] == 0
+    assert rest(shared) == ["a.png"]
+
+
+def test_a_saved_session_keeps_the_similar_group(cropped, run_cli, config_file):
+    config_file({"save_sessions": True})
+    run_cli(cropped.path, keys=["", "q", "y"])
+    result = run_cli(cropped.path, keys=["", "", "", "q"])
+    assert "Resuming" in shown(result)
+    [decision] = asked(result, "DecisionScreen")
+    assert decision["group"]["why"] == "similar" and decision["group"]["images"][1]["place"]
+    assert rest(cropped) == ["a.png"]
+
+
+def test_a_resumed_similar_group_is_left_alone_without_questions(cropped, run_cli):
+    run_cli(cropped.path, keys=["", "q", "y"])
+    result = run_cli(cropped.path, keys=["3", "3", "", "n", "q"])   # Confirm: always, never
+    assert not asked(result, "DecisionScreen")
+    assert summary(result)["skipped"] == 1
+    assert rest(cropped) == ["a.png", "part.jpg"]
+
+
+# --- --groups --------------------------------------------------------------------
+def test_crops_are_looked_for_only_within_a_group(cropped, run_cli, tmp_path):
+    def groups(*names):
+        path = tmp_path / "groups.json"
+        path.write_text(json.dumps({"v": 1, "from": "picktag", "groups": [[str(cropped / n) for n in g] for g in names]}))
+        return path
+    apart = run_cli("--groups", groups(["a.png", "other 2.png"], ["part.jpg", "other 3.png"]), keys=["", "q"])
+    assert not asked(apart, "DecisionScreen")
+    together = run_cli("--groups", groups(["a.png", "part.jpg", "other 2.png"]), keys=["", "", "", "q"])
+    assert summary(together)["visual"] == 1
+
+
+def test_without_numpy_crops_are_not_looked_for(cropped, monkeypatch):
+    monkeypatch.setattr(crops, "np", None)
+    assert not crops.available()
+    assert match(cropped, "a.png", "part.jpg") is None

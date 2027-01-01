@@ -13,6 +13,7 @@ The start screen's choices apply to the current run only. They aren't written to
 | `strictness` | `normal` | `strict`, `normal` or `loose` |
 | `viewer` | `auto` | `auto` (the system's), `imagecompare` or `identity` |
 | `include_videos` | `true` | Also compare videos |
+| `similar_copies` | `true` | Also look for [cropped copies](COMPARING.md#cropped-copies) |
 | `prefer_jxl` | `false` | Keep a JPEG XL copy instead of a lossless original of the same size |
 | `format_ranks` | see the example | Preferred formats when choosing the copy to keep; the highest number wins |
 | `rename_numbered` | `true` | Remove "(1)" from kept copies |

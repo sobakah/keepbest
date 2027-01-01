@@ -474,7 +474,8 @@ def test_every_step_of_stage_3_counts_on_the_page(library, serve):
     start, decision = page.walk("", "q")
     assert decision["screen"] == "DecisionScreen"
     bars = {e["label"]: e for e in page.events("progress")}
-    assert list(bars)[-4:] == ["Analyzing images", "Finding candidates", "Loading pictures", "Comparing pixels"]
+    assert list(bars)[-6:] == ["Analyzing images", "Finding candidates", "Loading pictures", "Comparing pixels",
+                               "Looking for cropped copies", "Comparing cropped copies"]
     assert all(not e["running"] and e["done"] == e["total"] for e in bars.values()), bars
     analyzed = next(e["text"] for e in page.events() if e.get("text", "").startswith("Analyzed"))
     assert f"· {bars['Comparing pixels']['total']} candidate pair(s)" in analyzed

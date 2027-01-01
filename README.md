@@ -4,7 +4,7 @@
 
 Finds duplicate pictures and videos in a folder and removes the redundant copies, keeping the best one.
 
-You decide on a page in your browser that only your own computer can open. Pictures that merely look similar (an edited version, a crop, the next frame of a burst) are left alone. Files go to the trash, and a dry run shows everything before anything happens.
+You decide on a page in your browser that only your own computer can open. Pictures that merely look similar (an edited version, the next frame of a burst) are left alone. Files go to the trash, and a dry run shows everything before anything happens.
 
 ## Features
 
@@ -13,10 +13,11 @@ You decide on a page in your browser that only your own computer can open. Pictu
 - **Identical files**, whatever their names and folders.
 - **Remuxed videos**: the same video in another container, such as `clip.mp4` and `clip.mkv`.
 - **Visually identical pictures**: the same picture in another format, quality or size.
+- **Cropped copies**: pictures that show a part of another one, at any size.
 
 **Deciding**
 
-- Clear matches are handled by themselves. You are asked about borderline ones.
+- Clear matches are handled by themselves. You are asked about borderline ones and about every crop.
 - Pictures side by side or flipping in one place, with zoom, and a jump to the square that differs most.
 - Each group says why a file is recommended: resolution, lossless format, less compression and so on.
 - Pairs you mark as not duplicates are never shown together again.
@@ -118,6 +119,7 @@ The start screen has the settings for a run:
 | Viewer | The app that opens a group's pictures |
 | Rename (1) | Removes copy numbers from kept files |
 | Videos, Subfolders, Folders | What is scanned |
+| Cropped copies | Ask about them, or don't look for them |
 
 To change the defaults, see [docs/CONFIGURATION.md](docs/CONFIGURATION.md). It also says where keepbest keeps its files. How pictures are compared, which copy is kept and how to adjust that is in [docs/COMPARING.md](docs/COMPARING.md).
 
@@ -147,6 +149,7 @@ keepbest can run on a NAS that holds your pictures, so you can open its page fro
 - A very small watermark on a very large picture can be missed. [Adjusting the comparison](docs/COMPARING.md#adjusting-the-comparison) helps.
 - A video that was converted again isn't recognised as a copy.
 - Pictures with more than 300 megapixels are skipped, and named.
+- Cropped copies that show less than about a third of the picture, or that were edited too, can be missed.
 - Thousands of similar-looking pictures can need several GB of memory.
 - The home folder itself and system folders are refused, and so is a folder another keepbest is working on. Hidden folders are skipped.
 - macOS and Windows are untested.

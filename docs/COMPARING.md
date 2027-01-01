@@ -34,11 +34,24 @@ One changed spot, such as a date stamp, is therefore enough to keep two pictures
 
 Some files are special:
 
-- Pictures whose shape differs by more than 2% are never compared.
+- Pictures whose shape differs by more than 2% are only compared as [cropped copies](#cropped-copies).
 - Animated pictures take part only in stage 1.
 - Files that hold several pictures (MPO from some cameras, TIFF with several pages) are compared by their first one. They may be kept, but are never removed for another file.
 - Of transparent pictures, the shape counts too: two white icons on a transparent background are different pictures. A transparent picture still matches its copy on white, such as a JPEG, unless nothing of it can be seen there.
 - Greyscale pictures with 16 bits are compared on one brightness scale. A dark one matches its 8-bit copy, but not a brighter version of itself.
+
+### Cropped copies
+
+After that, keepbest looks for pictures that show a part of another one. It compares parts of different shapes and sizes of every picture with all the others, moves the best ones until they fit, and scores the pixels as above.
+
+- You are always asked about them, and the picture that shows more is recommended. The page says how much of it the crop shows.
+- With `--auto`, or **Confirm** set to *never*, they aren't looked for.
+- Crops down to about a third of the picture's area are found.
+- The score may exceed the limit by 12. This also finds copies that were sharpened or compressed too much to count as identical.
+- Pictures with transparency, 16-bit greyscale and files with several pictures are left out, and so are pictures that show hardly anything, such as plain sky: they would fit in many places.
+- A picture can be in a normal group and in one of these. The normal one comes first.
+
+Looking takes a few seconds for some thousand pictures, and minutes for tens of thousands. The setting **Cropped copies**, or `similar_copies` in the config file, switches it off.
 
 ## Which copy is kept
 
@@ -72,7 +85,7 @@ Try any change with a dry run first. These keys go into the [config file](CONFIG
 | `max_pixel_diff` | from `strictness` | Finds heavily compressed copies; small edits may slip through | Safer; heavily compressed copies stay |
 | `uncertain_ratio` | 0.8 | Fewer questions (1: none) | More questions (0: always) |
 | `compare_size` | 512 | Notices smaller watermarks; slower | Faster; small differences blur away |
-| `max_aspect_diff` | 0.02 | Slightly cropped copies are compared | Below 0.01, small resized copies can be missed |
+| `max_aspect_diff` | 0.02 | Slightly cropped copies count as the same picture | Below 0.01, small resized copies can be missed |
 | `hash_max_distance` | 28 | More pairs are compared; slower, never less accurate | Faster; real copies can be missed |
 
 - `strictness` sets the highest score that still counts as the same picture: `strict` 12, `normal` 20, `loose` 28. A number in `max_pixel_diff` replaces it.

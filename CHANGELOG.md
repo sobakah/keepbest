@@ -19,6 +19,9 @@ All notable changes to keepbest are documented here. The format follows
 - **Look at clear matches before they are removed:** when keepbest found groups it would clean up without
   asking, it now says how many and waits. **Continue** goes on as before, and **Groups overview** shows
   them all, where each can be opened, decided differently or skipped. Dry runs and `--auto` don't ask.
+- **Cropped copies are found**, at any size, and copies changed a little too much to count as identical. You
+  are asked about each, the picture that shows more is recommended, and the page lays the crop over the
+  place it shows. The setting **Cropped copies** switches it off. It needs numpy, which is installed along.
 
 ### Changed
 

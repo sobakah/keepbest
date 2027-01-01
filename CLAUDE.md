@@ -2,8 +2,8 @@
 
 keepbest finds duplicate pictures and videos in a folder and removes the redundant copies, keeping
 the best one. It asks only on its page in the browser (`web.py` and `static/`, Preact and htm);
-`--auto` runs in the terminal without questions. Python 3.9+ with Pillow, send2trash and jeepney
-(D-Bus); optional `pillow-jxl-plugin`, and ffmpeg for videos. User docs: `README.md` and
+`--auto` runs in the terminal without questions. Python 3.9+ with Pillow, send2trash, numpy
+(`crops.py`) and jeepney (D-Bus); optional `pillow-jxl-plugin`, and ffmpeg for videos. User docs: `README.md` and
 `docs/`; there is no design document.
 
 ## The program family
@@ -116,6 +116,7 @@ keepbest/           The package; all imports inside are relative
   app.py            Start screen, folder list, sessions, end menu, --groups
   core_logic.py     The three stages, review loop, deletion, resume
   image_utils.py    Normalising, hashing, pixel comparison, keeper ranking
+  crops.py          Finds pictures that show a part of another one (numpy)
   video.py          ffprobe, stream hashes
   session.py        Log, saved sessions, "not duplicates" marks
   config.py         Defaults, validation, NAME, version
@@ -200,6 +201,13 @@ found.
   (`_shapes_count`), or white icons all match. Colours hidden under transparent pixels never count.
 - `find_groups` settles clusters in threads: results must not depend on timing. `stop` ends every
   thread at its next comparison.
+
+- **Cropped copies (`find_similar`) are always asked about**, and not looked for when nobody is asked. Their
+  limit is `crops.MARGIN` above the normal one, also in `tighten_groups`. `regroup_around` uses
+  `crops.match`, which sees either picture as the part.
+- `place` is a picture's frame in #0's, so it changes with the keeper. `spot` is always in #0's frame.
+- A picture can be kept by a normal group and be in a similar one: no other groups overlap. The normal one is
+  decided first, `_settle_shared` takes out what it removed, and undoing it reopens the similar one.
 
 **Videos (stage 2)**
 

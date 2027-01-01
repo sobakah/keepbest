@@ -11,6 +11,7 @@ requires-python = ">=3.9"
 dependencies = [
     "Pillow>=10.0",
     "send2trash",
+    "numpy>=1.22",   # cropped copies (crops.py); without it only those are missing
     "jeepney>=0.8",  # the D-Bus interface (--dbus); without it only that is missing
 ]
 keywords = ["duplicates", "images", "photos", "dedupe", "perceptual-hash", "cli"]

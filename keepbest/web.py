@@ -154,10 +154,23 @@ def _lossless(meta: dict) -> str:
     return {True: "lossless", None: "unknown"}.get(meta.get("lossless"), "lossy")
 
 
+def _beaten(keeper: dict, meta: dict) -> str | None:
+    """In what *meta* ranks below the kept file: a crop shows less, whatever else it has."""
+    place = meta.get("place")
+    if place is None:
+        return deciding_criterion(keeper, meta)
+    return "part" if place[2] * place[3] < 1 else None
+
+
 def _present(file_id, path) -> str | None:
     """*path*'s id for opening it or showing it in its folder, while it is on disk
     (after a real run, only the kept file of a group is)."""
     return file_id(path) if file_id and Path(path).is_file() else None
+
+
+def _why_asked(group) -> str | None:
+    """Why a visual group is asked about, besides its scores."""
+    return "similar" if group.similar else None
 
 
 def visual_group(group, rel, preview=None) -> dict:
@@ -171,16 +184,16 @@ def visual_group(group, rel, preview=None) -> dict:
         "images": [{"name": rel(meta["path"]), "format": meta.get("format"), "type": _lossless(meta),
                     "width": meta.get("width"), "height": meta.get("height"), "size": format_size(meta["size"]),
                     "bpp": round(meta["bpp"], 2) if meta.get("bpp") is not None else None, "diff": diff,
-                    "spot": meta.get("spot"), "preview": _present(preview, meta["path"]),
+                    "spot": meta.get("spot"), "place": meta.get("place"), "preview": _present(preview, meta["path"]),
                     "file": _present(preview, meta["path"]),
-                    "beaten": deciding_criterion(keeper, meta) if keeper is not None and i != kept else None,
+                    "beaten": _beaten(keeper, meta) if keeper is not None and i != kept else None,
                     "jxlPreferred": meta.get("format") == "JXL" and bool(meta.get("lossless_rank"))
                                     and meta.get("lossless") is not True}
                    for i, (meta, diff) in enumerate(zip(group.images, group.diffs))],
         # where the group differs most: the spot of its least similar image
         "spot": group.images[worst].get("spot"),
         "worst": group.worst, "limit": group.limit, "borderline": group.borderline,
-        "borderlineAbove": group.borderline_above, "status": group.status, "kept": group.kept,
+        "why": _why_asked(group), "borderlineAbove": group.borderline_above, "status": group.status, "kept": group.kept,
         "removed": group.removed, "rename": group.rename,
     }
 
@@ -251,7 +264,7 @@ def screen_data(screen, file_id=None) -> dict:
             keeper = g.images[g.kept if g.kept is not None else 0]["path"]
             groups.append({"key": str(n), "keeper": screen.rel(keeper), "preview": file_id(keeper) if file_id else None,
                            "file": _present(file_id, keeper),
-                           "status": g.status, "borderline": g.borderline, "worst": g.worst, "limit": g.limit,
+                           "status": g.status, "borderline": g.borderline, "why": _why_asked(g), "worst": g.worst, "limit": g.limit,
                            "count": len(g.images)})
         data.update(current=screen.current, groups=groups)
     elif isinstance(screen, FoundScreen):
@@ -293,7 +306,7 @@ def message_data(kind: str, data: dict, file_id=None) -> dict:
     if kind == "group_line":
         group = data["group"]
         return {"position": data["position"], "worst": group.worst, "limit": group.limit,
-                "borderline": group.borderline}
+                "borderline": group.borderline, "why": _why_asked(group)}
     if kind == "group_table":
         group = visual_group(data["group"], data["rel"], file_id)
         _only_kept(group["images"], data.get("keep_index", 0), data.get("dry", False))

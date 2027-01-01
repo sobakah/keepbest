@@ -195,7 +195,7 @@ button.twisty[aria-expanded=true] { transform: rotate(90deg); }
 .viewport.pannable { cursor: grab; }
 .viewport.pannable:active { cursor: grabbing; }
 .stage { position: absolute; }
-.stage img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.stage img { position: absolute; display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 .spot { position: absolute; box-sizing: border-box; border: 2px solid #F8E45C; pointer-events: none; }
 .ring { position: absolute; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%;
         border: 2px dashed #F8E45C; pointer-events: none; }

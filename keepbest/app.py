@@ -10,7 +10,7 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import container, handoff, running
+from . import container, crops, handoff, running
 from .config import NAME, __version__, expand
 from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_from_session,
                         apply_dry_run, find_exact_duplicates, find_remuxes, find_similar_images,
@@ -51,6 +51,7 @@ VIEWER_OPTIONS = {"auto": "system viewer", "identity": "Identity", "imagecompare
 SUBFOLDER_OPTIONS = {False: "excluded", True: "included"}
 RENAME_OPTIONS = {True: "on", False: "off"}
 VIDEO_OPTIONS = {True: "included", False: "excluded"}
+SIMILAR_OPTIONS = {True: "ask about them", False: "not looked for"}
 
 
 # --- file discovery ----------------------------------------------------------
@@ -556,7 +557,7 @@ def matching_settings(config: dict, settings: dict, target: Path, index: FolderI
         folders = f"{main} + " + ("all subfolders" if chosen == len(entries) else f"{chosen} of {len(entries)} subfolders")
     return {"limit": limit, "preset": preset, "stages": settings["stages"], "stages_version": 2,
             "recursive": settings["recursive"], "excluded": sorted(settings["excluded"]),
-            "videos": settings.get("videos", True),
+            "videos": settings.get("videos", True), "similar": config["similar_copies"],
             "description": f"{preset} ({limit}) · {folders}"}
 
 
@@ -688,12 +689,18 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             rows.append(SettingRow("6", "Rename (1)", RENAME_OPTIONS, config["rename_numbered"]))
         if session:
             rows.append(SettingRow("7", "Videos", VIDEO_OPTIONS, matching.get("videos", settings["videos"]), locked=fixed))
+            rows.append(SettingRow("8", "Cropped copies", SIMILAR_OPTIONS, matching.get("similar", False), locked=fixed))
             rows.append(SettingRow("r", "Subfolders", SUBFOLDER_OPTIONS, matching.get("recursive", settings["recursive"]),
                                    locked=fixed))
         else:
             rows.append(SettingRow("7", "Videos", VIDEO_OPTIONS, settings["videos"]))
             if settings["videos"] and not video_tools_available():
                 rows.append(Note("ffmpeg not found: identical video copies are found, remuxes are not."))
+            rows.append(SettingRow("8", "Cropped copies", SIMILAR_OPTIONS, config["similar_copies"]))
+            if config["similar_copies"] and settings["confirm"] == "never":
+                rows.append(Note("Cropped copies are always asked about, so with Confirm \"never\" they are not looked for."))
+            elif config["similar_copies"] and not crops.available():
+                rows.append(Note("numpy not found: cropped copies can't be looked for."))
             if not grouped:
                 rows.append(SettingRow("r", "Subfolders", SUBFOLDER_OPTIONS, settings["recursive"]))
         if grouped:
@@ -739,7 +746,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             rows.append(Note(f"Nothing to scan here - {'include videos, ' if hidden_videos else ''}"
                              "include subfolders or change the directory."))
 
-        numbers = ("1-4", "6-7") if serving() else ("1-7",)
+        numbers = ("1-4", "6-8") if serving() else ("1-8",)
         settings_menu = [(keys, "Next choice (not greyed-out ones)" if session else "Next choice for a setting")
                          for keys in numbers]
         if grouped:
@@ -789,7 +796,7 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
                 store.delete()
                 saved = plan = None
                 info("Saved session discarded - all settings can be changed now; Enter starts a new scan.")
-        elif session and choice in ("1", "7", "r", "f"):
+        elif session and choice in ("1", "7", "8", "r", "f"):
             warn("That setting belongs to the saved session. Start over to change all settings.")
         elif choice == "2" and saved_finished:
             warn("A finished dry run is carried out as it showed. Start over to change all settings.")
@@ -824,6 +831,8 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
                 config["rename_numbered"] = not config["rename_numbered"]
         elif choice == "7":
             settings["videos"] = not settings["videos"]
+        elif choice == "8":
+            config["similar_copies"] = not config["similar_copies"]
         elif choice == "r":
             settings["recursive"] = not settings["recursive"]
         elif choice == "f" and settings["recursive"]:

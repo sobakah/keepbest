@@ -11,13 +11,13 @@ import threading
 from collections import defaultdict
 from concurrent.futures.process import BrokenProcessPool
 import time
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
 from send2trash import send2trash
 
-from . import container, trashview
+from . import container, crops, trashview
 from .image_utils import (JXL_SUPPORTED, STRICTNESS_PRESETS, Blurred, analyze_image,
                          aspect_ratio_close, coarse, coarse_apart, comparison_thumbnail,
                          difference_spot, has_copy_number, ignore_sigint,
@@ -632,8 +632,10 @@ def _decide_remux(group: ExactGroup, number: int, total: int, config: dict, conf
 # --- Stage 3: finding groups -------------------------------------------------
 # "spot": where the image differs most from the group's #0 (left, top, size as
 # fractions; image_utils.difference_spot), for the page. Older sessions have none.
+# "place": in a similar group, the image's (left, top, width, height) in #0's frame
+# (crops.py): within 0 to 1 it shows a part of #0, beyond it more; None: the same part.
 _SAVED_FIELDS = ("width", "height", "resolution", "format", "format_rank", "lossless", "lossless_rank",
-                 "bpp", "age", "size", "mtime_ns", "numbered", "frames", "spot")
+                 "bpp", "age", "size", "mtime_ns", "numbered", "frames", "spot", "place")
 
 
 @dataclass
@@ -642,13 +644,15 @@ class Group:
     diffs: list[int | None]       # difference of each image to images[0]
     limit: int
     borderline_above: float
-    status: str = "pending"       # pending | skipped | done | ignored ("not duplicates")
+    status: str = "pending"       # pending | skipped | done | ignored ("not duplicates") | over (_settle_shared)
     kept: int | None = None
     removed: int = 0
     rename: bool = True           # strip "(1)" from the kept file's name
     decision: str | None = None   # 'automatic' or 'user', for the log
     undo: dict | None = None      # dry runs: the group before its decision, to decide again
     failed: int = 0               # failures of attempts that removed nothing, in the totals until it is done
+    similar: bool = False         # crops or strongly changed copies of #0 (find_similar): always asked about
+    away: list[tuple[dict, int | None]] = field(default_factory=list)   # dry runs: see _settle_shared
 
     @property
     def worst(self) -> int:
@@ -656,7 +660,7 @@ class Group:
 
     @property
     def borderline(self) -> bool:
-        return self.worst > self.borderline_above
+        return self.similar or self.worst > self.borderline_above
 
     @property
     def paths(self) -> list[Path]:
@@ -675,7 +679,7 @@ class Group:
             "images": [_image_to_dict(m) for m in self.images],
             "diffs": self.diffs, "limit": self.limit, "borderline_above": self.borderline_above,
             "status": self.status, "kept": self.kept, "removed": self.removed, "rename": self.rename,
-            "decision": self.decision, "undo": undo, "failed": self.failed,
+            "decision": self.decision, "undo": undo, "failed": self.failed, "similar": self.similar,
         }
 
     @classmethod
@@ -686,7 +690,8 @@ class Group:
         return cls(images=[_image_from_dict(m) for m in data["images"]], diffs=list(data["diffs"]),
                    limit=data["limit"], borderline_above=data["borderline_above"], status=data["status"],
                    kept=data.get("kept"), removed=data.get("removed", 0), rename=data.get("rename", True),
-                   decision=data.get("decision"), undo=undo, failed=data.get("failed", 0))
+                   decision=data.get("decision"), undo=undo, failed=data.get("failed", 0),
+                   similar=data.get("similar", False))
 
 
 def _image_to_dict(meta: dict) -> dict:
@@ -902,7 +907,7 @@ def hint_pairs(metas: list[dict], hints: list[list[Path]]) -> set[tuple[int, int
 
 def find_groups(files: list[Path], config: dict, rel, ignores=None,
                 planned: dict[Path, Path] | None = None,
-                hints: list[list[Path]] | None = None) -> tuple[list[Group], int]:
+                hints: list[list[Path]] | None = None, left: list[dict] | None = None) -> tuple[list[Group], int]:
     """Group visually identical images around the best one of each cluster.
 
     Images marked "not duplicates" of an anchor (*ignores*) stay out of its group
@@ -910,7 +915,8 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
     found next to a better image they were both marked against. *planned*: the
     names a dry run's Stage 1 would give files, which rank like in a real run.
     *hints* (``--groups``): only images in the same group are compared, every
-    such pair by its pixels, without the hash as a filter first.
+    such pair by its pixels, without the hash as a filter first. *left* gets the
+    images no group would remove, for find_similar.
     Returns (groups, images left out of every group by such a mark)."""
     limit, _ = resolve_limit(config)
     borderline_above = limit * float(config["uncertain_ratio"])
@@ -1066,7 +1072,65 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
     info(f"Analyzed {len(metas)} images · {len(pairs)} candidate pair(s) · "
          f"{len(groups)} duplicate group(s)")
     grouped = {id(m) for g in groups for m in g.images}
+    if left is not None:
+        removed = {id(m) for g in groups for m in g.images[1:]}
+        left += [m for m in metas if id(m) not in removed]
     return groups, sum(1 for i in marked_out if id(metas[i]) not in grouped)
+
+
+def find_similar(images: list[dict], config: dict, ignores=None, hints: list[list[Path]] | None = None) -> list[Group]:
+    """Group pictures that show a part of another one, or the same one changed more
+    than the limit allows, around the one that shows most. *images* are those the
+    normal groups keep or don't have, so a picture can be in a normal group (as the
+    one to keep) and in one of these; _settle_shared keeps them in step. Every
+    picture is compared with its group's #0, pixel by pixel."""
+    images = [m for m in images if m.get("search")]
+    if len(images) < 2:
+        return []
+    limit = resolve_limit(config)[0] + crops.MARGIN
+    pairs = None if hints is None else hint_pairs(images, hints)
+
+    def wanted(a: int, b: int) -> bool:
+        return ((pairs is None or (min(a, b), max(a, b)) in pairs)
+                and not (ignores is not None and ignores.contains(images[a], images[b])))
+
+    searched, shapes = [m["search"] for m in images], [m["width"] / m["height"] for m in images]
+    with progress("Looking for cropped copies", crops.search_steps(len(images))) as bar:
+        found = crops.search(searched, shapes, wanted, bar.advance)
+        found = crops.refine(searched, shapes, found, check_stop)
+    if not found:
+        return []
+    workers = _Workers()
+    try:
+        results = _parallel(workers, crops.compare, [(images[a], images[b], box) for a, b, _, box in found],
+                            "Comparing cropped copies", config["compare_size"], limit, config["max_aspect_diff"])
+    except BaseException:
+        workers.shutdown(wait=False, cancel_futures=True)
+        raise
+    workers.shutdown(wait=True)
+
+    # {the picture that shows more, or the better one of the same part: {the other one: result}}
+    shows = defaultdict(dict)
+    for (a, b, _, _), result in zip(found, results):
+        if result is None:
+            continue
+        if result[2] is None and score_image(images[b]) > score_image(images[a]):
+            a, b = b, a
+        if b not in shows[a] or result[0] < shows[a][b][0]:
+            shows[a][b] = result
+    parts = {b for others in shows.values() for b in others}
+    groups, used = [], set()
+    for a in sorted(shows, key=lambda i: (i not in parts, score_image(images[i])), reverse=True):
+        others = sorted((b for b in shows[a] if b not in used), key=lambda i: score_image(images[i]), reverse=True)
+        if a in used or not others:
+            continue
+        used.update([a, *others])
+        members = [{**images[b], "spot": shows[a][b][1], "place": shows[a][b][2]} for b in others]
+        groups.append(Group(images=[{**images[a], "spot": None, "place": None}, *members],
+                            diffs=[None] + [shows[a][b][0] for b in others], limit=limit,
+                            borderline_above=limit * float(config["uncertain_ratio"]), similar=True))
+    groups.sort(key=lambda g: str(g.images[0]["path"]).lower())
+    return groups
 
 
 # --- Stage 3: presenting and resolving groups --------------------------------
@@ -1074,6 +1138,11 @@ def _how(automatic: bool, keep_index: int) -> str:
     if automatic:
         return "automatic"
     return "confirmed by user" if keep_index == 0 else f"user kept #{keep_index}"
+
+
+def _match(group: Group) -> str:
+    """For the log: what kind of match a group is."""
+    return "similar picture" if group.similar else "visual match"
 
 
 def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
@@ -1090,7 +1159,7 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
     others = [m for i, m in enumerate(group.images) if i != keep_index]
     group.decision = "automatic" if automatic else "user"
     if reason is None:
-        reason = f"visual match (worst diff {group.worst}/{group.limit}), {_how(automatic, keep_index)}"
+        reason = f"{_match(group)} (worst diff {group.worst}/{group.limit}), {_how(automatic, keep_index)}"
     failed_before = stats.failed
     group.removed = execute_deletion(group.images[keep_index], others, config["delete_mode"], stats, "similar",
                                      rel, ctx, reason)
@@ -1104,7 +1173,12 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
         warn("  Nothing was removed - the group stays open.")
         return
     if group.rename:
-        group.images[keep_index]["path"] = rename_kept(keep, group.paths, config["delete_mode"], stats, rel, ctx)
+        name = rename_kept(keep, group.paths, config["delete_mode"], stats, rel, ctx)
+        group.images[keep_index]["path"] = name
+        if name != keep:   # a similar group can have the picture too
+            for meta in (m for g in ctx.groups or [] if g.similar and g is not group for m in g.images):
+                if meta["path"] == keep:
+                    meta["path"] = name
     group.kept = keep_index
     group.status = "done"
     stats.failed -= group.failed   # what couldn't be removed before is kept now, or was tried again
@@ -1114,6 +1188,40 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
         group.undo = {**before, "stats": added}
     else:  # files are really gone: nothing to undo
         group.undo = None
+
+
+def _settle_shared(group: Group, ctx: RunContext) -> None:
+    """Take out of an open group what another group's decision removed: a picture can
+    be in a normal group and in a similar one. Without its #0, or with nothing beside
+    it, nothing is left to decide (status "over"). A dry run's decisions can change,
+    so there the pictures wait in *away*."""
+    def gone(meta: dict) -> bool:
+        return meta["path"] in ctx.dropping if ctx.dry else not _stamp_matches(meta)
+
+    members = list(zip(group.images, group.diffs))
+    if ctx.dry:
+        members += group.away
+    here = [(m, d) for m, d in members if not gone(m)]
+    if len(here) > 1 and here[0][0] is group.images[0]:
+        group.images, group.diffs = [m for m, _ in here], [d for _, d in here]
+        if ctx.dry:
+            group.away = [(m, d) for m, d in members if gone(m)]
+    else:
+        group.status = "over"
+
+
+def _reopen_shared(group: Group, groups: list[Group], stats: Stats, ctx: RunContext) -> None:
+    """A dry run's decision on *group* was taken back: those on similar groups with one
+    of its pictures followed from it, so they are open again too."""
+    paths = set(group.paths)
+    for other in groups:
+        if other is group or not (other.similar or group.similar):
+            continue
+        if other.status == "over" and not paths.isdisjoint([*other.paths, *(m["path"] for m, _ in other.away)]):
+            other.status = "pending"
+        elif (other.similar and other.status == "done" and other.undo is not None
+              and not paths.isdisjoint([*other.paths, *(m["path"] for m, _ in other.away)])):
+            undo_decision(other, stats, ctx)
 
 
 def regroup_around(group: Group, keep_index: int, config: dict) -> list[tuple[dict, int | None]] | None:
@@ -1126,7 +1234,7 @@ def regroup_around(group: Group, keep_index: int, config: dict) -> list[tuple[di
     compared), or None, leaving the group unchanged, if no image is close enough."""
     keeper = group.images[keep_index]
     size = config["compare_size"]
-    anchor = _safe_thumbnail(keeper["path"], size)
+    anchor = None if group.similar else _safe_thumbnail(keeper["path"], size)
     close, far = [], []
     for i, meta in enumerate(group.images):
         if i == keep_index:
@@ -1135,7 +1243,10 @@ def regroup_around(group: Group, keep_index: int, config: dict) -> list[tuple[di
             far.append((meta, "frames", None))
             continue
         score = spot = None
-        if anchor is not None and aspect_ratio_close(keeper, meta, config["max_aspect_diff"]):
+        if group.similar:
+            score, spot, meta["place"] = (crops.match(keeper, meta, size, group.limit, config["max_aspect_diff"])
+                                          or (None, None, meta.get("place")))
+        elif anchor is not None and aspect_ratio_close(keeper, meta, config["max_aspect_diff"]):
             thumb = _safe_thumbnail(meta["path"], size)
             if thumb is not None:
                 score, spot = difference_spot(anchor, thumb)
@@ -1145,6 +1256,8 @@ def regroup_around(group: Group, keep_index: int, config: dict) -> list[tuple[di
     for meta, _, spot in close:
         meta["spot"] = spot
     keeper["spot"] = None
+    if group.similar:
+        keeper["place"] = None
     group.images = [keeper] + [m for m, _, _ in close]
     group.diffs = [None] + [d for _, d, _ in close]
     return [(m, score) for m, score, _ in far]
@@ -1154,7 +1267,7 @@ def _far_text(score, limit: int) -> str:
     """Why regroup_around left an image out of the group."""
     if score == "frames":
         return "holds several pictures, only ever kept"
-    return "can't be compared" if score is None else f"differs by {score} > {limit}"
+    return "no match" if score is None else f"differs by {score} > {limit}"
 
 
 def _keep_description(group: Group, delete_mode: str, rel) -> str:
@@ -1293,7 +1406,7 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
             for meta, score in far:
                 shown = _far_text(score, group.limit)
                 warn(f"  Kept, not a duplicate of #{chosen}: {rel(meta['path'])} ({shown})")
-            reason = (f"visual match (worst diff {group.worst}/{group.limit} to the chosen image), "
+            reason = (f"{_match(group)} (worst diff {group.worst}/{group.limit} to the chosen image), "
                       f"user kept #{chosen}")
             ctx.save()
         if config["delete_mode"] == "permanent" and not confirm(
@@ -1320,6 +1433,8 @@ def _handled_screen(group: Group, position: str, rel, back: bool = False):
     if group.status == "ignored":
         note = ("\nMarked as not duplicates - all files were kept. Delete .keepbest_ignore.json "
                 "in the scanned folder to be asked about such pairs again.")
+    elif group.status == "over":
+        note = "\nNothing left to decide: a picture of this group was removed or changed meanwhile."
     else:
         kept = rel(group.images[group.kept or 0]["path"])
         if can_undo:
@@ -1419,6 +1534,8 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
     asked = set()          # shown to decide on, or undone: never resolved automatically (again)
     preset = None          # a changed decision's new answer, for the decision screen
     opened = False         # the group was opened from the overview: back there once it is done
+    shared = any(g.similar for g in groups)   # groups can have a picture in common
+    ctx.groups = groups
     finished = False       # "Finish" was chosen in the overview: don't show it again at the end
 
     def needs_prompt(i: int) -> bool:
@@ -1465,6 +1582,28 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
         group = groups[index]
         position = f"{index + 1}/{total}"
 
+        if shared and group.is_open and (group.similar or group.status == "skipped"):
+            paths = set(group.paths)
+            first = next((i for i, g in enumerate(groups) if g.status == "pending" and not g.similar
+                          and not paths.isdisjoint(g.paths)), None)
+            if group.similar and first is not None:   # opened from the overview: the other group's decision can change this one
+                info(f"Group {first + 1} comes first: it has copies of a picture in group {index + 1}.")
+                index = first
+                continue
+            was_skipped = group.status == "skipped"
+            _settle_shared(group, ctx)
+            if group.status == "over":
+                stats.groups_skipped -= was_skipped
+                ctx.save(groups, index)
+                if not opened:   # only shown to whoever opens it
+                    index, revisit = index + 1, False
+                    continue
+            elif group.similar and group.status == "pending" and confirm_mode == "never":   # a resumed one
+                group.status = "skipped"
+                stats.groups_skipped += 1
+                index += 1
+                continue
+
         if group.status == "skipped" and index in asked and not revisit:   # in this walk: not again
             index += 1
             continue
@@ -1496,12 +1635,14 @@ def review_groups(groups: list[Group], config: dict, confirm_mode: str, stats: S
 
         revisit = False
         if isinstance(navigation, tuple):   # changed on its handled screen: undo, then the new answer
+            _reopen_shared(group, groups, stats, ctx)
             undo_decision(group, stats, ctx)
             asked.add(index)
             preset = navigation[1]
             ctx.save(groups, index)
             revisit = True
         elif navigation == "undo":
+            _reopen_shared(group, groups, stats, ctx)
             undo_decision(group, stats, ctx)
             asked.add(index)
             ctx.save(groups, index)
@@ -1531,8 +1672,15 @@ def find_similar_images(files: list[Path], config: dict, confirm_mode: str, stat
     banner("Stage 3 · Visually identical images")
     show("stage3_header", limit=limit, preset=preset, confirm_mode=confirm_mode, delete_mode=config["delete_mode"])
 
-    groups, hidden = find_groups(files, config, rel, ctx.ignores, ctx.planned, hints)
+    similar = config["similar_copies"] and confirm_mode != "never"   # always asked about
+    left = []
+    groups, hidden = find_groups(files, config, rel, ctx.ignores, ctx.planned, hints, left)
     report_ignored(hidden, groups)
+    if similar and crops.available():
+        more = find_similar(left, config, ctx.ignores, hints)
+        if more:
+            info(f"{len(more)} more group(s) of cropped or changed copies - you are asked about each.")
+        groups += more
     if not groups:
         dim("No visually identical images found.")
         return False, groups
@@ -1579,8 +1727,9 @@ def tighten_groups(groups: list[Group], limit: int) -> tuple[list[Group], int]:
     keeps the score of each of its images, so images above *limit* are taken out
     and groups left with only their recommended image disappear. A looser limit
     changes nothing. Returns (groups, images taken out)."""
-    removed = 0
+    removed, normal = 0, limit
     for group in groups:
+        limit = normal + crops.MARGIN if group.similar else normal
         if group.is_open and limit < group.limit:
             keep = [(m, d) for m, d in zip(group.images[1:], group.diffs[1:]) if d is not None and d <= limit]
             removed += len(group.images) - 1 - len(keep)
@@ -1727,20 +1876,24 @@ def apply_dry_run(exact_groups: list[ExactGroup], groups: list[Group], config: d
     decided = [g for g in groups if g.status == "done"]
     skipped = [g for g in groups if g.status != "done"]
     decided, dropped_images = _check_decided(decided)
+    ctx.groups = decided
     if dropped_files or dropped_images:
         warn(f"{dropped_files + dropped_images} file(s) changed on disk since the dry run and were left alone.")
     if decided or skipped:
         banner("Stage 3 · Visually identical images")
     for number, group in enumerate(decided, 1):
         check_stop()
+        _settle_shared(group, ctx)
+        if group.status == "over":
+            continue
         how = "automatic" if group.decision == "automatic" else "chosen by user"
-        reason = f"visual match (worst diff {group.worst}/{group.limit}), {how} in the dry run"
+        reason = f"{_match(group)} (worst diff {group.worst}/{group.limit}), {how} in the dry run"
         show("group_line", group=group, position=f"{number}/{len(decided)}")
         show("group_table", group=group, rel=rel, dry=config["delete_mode"] == "dry_run")
         automatic = group.decision == "automatic"
         _resolve(group, 0, config, stats, rel, ctx, automatic=automatic, reason=reason)
     if skipped:
-        stats.groups_skipped += sum(g.status != "ignored" for g in skipped)
+        stats.groups_skipped += sum(g.status not in ("ignored", "over") for g in skipped)
         dim(f"\n{len(skipped)} group(s) skipped or marked as not duplicates in the dry run were left as they are.")
 
 
