@@ -239,6 +239,17 @@ def test_a_waiting_picture_is_saved_with_the_session(several, run_cli):
     assert "part.jpg" in names(decisions[-1])
 
 
+def test_a_similar_group_renaming_its_picture_tells_the_skipped_normal_one(cropped, run_cli, config_file):
+    config_file({"confirm": "always"})
+    (cropped / "a.png").rename(cropped / "part.png")
+    (cropped / "part.jpg").rename(cropped / "part (1).jpg")
+    cropped.variant("part (1).jpg", "small.jpg", pictures.downscaled, quality=60)
+    # skip the normal group, keep the crop in the similar one, then come back to the normal one
+    result = run_cli(cropped.path, keys=["", "s", "1", "1", "", "", "q"])
+    assert not result.typos, result.typos
+    assert rest(cropped) == ["part.jpg"]
+
+
 # --- --groups --------------------------------------------------------------------
 def test_crops_are_looked_for_only_within_a_group(cropped, run_cli, tmp_path):
     def groups(*names):

@@ -1263,8 +1263,8 @@ def _resolve(group: Group, keep_index: int, config: dict, stats: Stats, rel,
     if group.rename:
         name = rename_kept(keep, group.paths, config["delete_mode"], stats, rel, ctx)
         group.images[keep_index]["path"] = name
-        if name != keep:   # a similar group can have the picture too
-            for meta in (m for g in ctx.groups or [] if g.similar and g is not group for m in g.images):
+        if name != keep:   # another group can have the picture too: a normal one and a similar one
+            for meta in (m for g in ctx.groups or [] if g is not group for m in g.images):
                 if meta["path"] == keep:
                     meta["path"] = name
     group.kept = keep_index
