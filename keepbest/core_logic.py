@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import logging
+import multiprocessing
 import os
 import re
 import sys
@@ -915,9 +916,18 @@ def _safe_thumbnail(path: Path, size: int):
         return None
 
 
+_stopped = None              # in a worker process: set when the run was stopped
+
+
+def _start_worker(stopped) -> None:
+    global _stopped
+    _stopped = stopped
+    ignore_sigint()
+
+
 def _chunk(fn, items: list, extra: tuple) -> list:
-    """fn over a few items in one worker process."""
-    return [fn(item, *extra) for item in items]
+    """fn over a few items in one worker process; after a stop, none of those left."""
+    return [fn(item, *extra) for item in items if not _stopped.value]
 
 
 class _Workers:
@@ -928,17 +938,28 @@ class _Workers:
         # Those this process may use (a container can be limited); Python before 3.13 can't tell.
         available = getattr(os, "process_cpu_count", os.cpu_count)()
         self.count = min(available or 4, 61)        # 61: the most Windows takes
+        # Without a lock, as an Event has: a process killed while it holds that one (Python ends the
+        # others when one dies) would leave every later look at it waiting for ever.
+        self._stopped = multiprocessing.Value("b", 0, lock=False)
         self._start()
 
     def _start(self) -> None:
         # Workers ignore Ctrl+C; the main process cancels queued work so an
         # interrupt stops at once instead of finishing every pending image.
-        self._pool = concurrent.futures.ProcessPoolExecutor(self.count, initializer=ignore_sigint)
+        self._pool = concurrent.futures.ProcessPoolExecutor(self.count, initializer=_start_worker,
+                                                            initargs=(self._stopped,))
         self.submit, self.shutdown = self._pool.submit, self._pool.shutdown
 
     def restart(self) -> None:
         self.shutdown(wait=False, cancel_futures=True)
         self._start()
+
+    def stop(self) -> None:
+        """End with the picture each process is at. shutdown() alone leaves them all they
+        were handed: a minute's work for big pictures on a slow computer. Never by killing
+        them: one killed while it hands over a result leaves this process waiting for the rest."""
+        self._stopped.value = 1
+        self.shutdown(wait=False, cancel_futures=True)
 
 
 def _parallel(workers: _Workers, fn, items: list, label: str, *extra, lost=lambda item: None) -> list:
@@ -1095,7 +1116,7 @@ def find_groups(files: list[Path], config: dict, rel, ignores=None,
                 if t is not None:
                     thumbs[i] = t
     except BaseException:
-        workers.shutdown(wait=False, cancel_futures=True)
+        workers.stop()
         raise
     workers.shutdown(wait=True)
 
@@ -1232,7 +1253,7 @@ def find_similar(images: list[dict], config: dict, ignores=None, hints: list[lis
         results = _parallel(workers, crops.compare, [(images[a], images[b], box) for a, b, _, box in found],
                             tr("Comparing cropped copies"), config["compare_size"], limit, config["max_aspect_diff"])
     except BaseException:
-        workers.shutdown(wait=False, cancel_futures=True)
+        workers.stop()
         raise
     workers.shutdown(wait=True)
 

@@ -6,6 +6,11 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Stopping a run frees the processor at once.** keepbest used to finish every picture it had already begun or
+  queued: with big JPEG XL or PNG files on a NAS, all processor cores stayed busy long after *Stop run*.
+
 ## [1.3.0] — 2027-01-01
 
 ### Added

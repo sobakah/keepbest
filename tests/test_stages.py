@@ -2,6 +2,7 @@
 
 import os
 import signal
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -461,3 +462,59 @@ def test_a_file_that_vanishes_while_hashing_is_left_out(library, monkeypatch):
     files = sorted(library.path.iterdir())
     _, groups = find_exact_duplicates(files, {"delete_mode": "dry_run"}, Stats(), lambda p: p.name, RunContext())
     assert [[f["path"].name for f in g.files] for g in groups] == [["a.png", "b.png"]]
+
+
+def _slow(*args):
+    """A picture that takes a second, in a worker process."""
+    time.sleep(1)
+
+
+def test_stopping_ends_the_worker_processes(tmp_path, monkeypatch):
+    # They finished every picture they had been handed already: with big JPEG XL
+    # files all processors stayed busy long after the page said it had stopped.
+    from keepbest import core_logic
+    from keepbest.config import DEFAULT_CONFIG
+    from keepbest.front import BackToStart
+    made, real = [], core_logic._Workers._start
+
+    def start(self):
+        real(self)
+        made.append(self._pool)
+    monkeypatch.setattr(core_logic._Workers, "_start", start)
+    monkeypatch.setattr(core_logic, "analyze_image", _slow)
+    processes = []
+
+    def stop():
+        processes.extend(made[0]._processes.values())
+        raise BackToStart
+    monkeypatch.setattr(core_logic, "check_stop", stop)
+    files = [tmp_path / f"{n}.png" for n in range(2000)]
+    with pytest.raises(BackToStart):
+        core_logic.find_groups(files, DEFAULT_CONFIG, str)
+    deadline = time.monotonic() + 5     # for all together: each was handed 16 pictures
+    for process in processes:
+        process.join(max(0, deadline - time.monotonic()))
+    assert processes and not any(process.is_alive() for process in processes)
+
+
+def _die_while_looking(*args):
+    """A worker killed while it looks whether the run was stopped: a lock it held stays locked."""
+    from keepbest import core_logic
+    lock = getattr(core_logic._stopped, "_cond", None) or getattr(core_logic._stopped, "get_lock", lambda: None)()
+    if lock is not None:
+        lock.acquire()
+    os._exit(1)
+
+
+def test_a_worker_that_dies_while_looking_for_a_stop_blocks_nobody():
+    from concurrent.futures.process import BrokenProcessPool
+    from keepbest import core_logic
+    workers = core_logic._Workers()
+    try:
+        with pytest.raises(BrokenProcessPool):
+            workers.submit(core_logic._chunk, _die_while_looking, [1], ()).result(timeout=20)
+        workers.restart()
+        assert workers.submit(core_logic._chunk, abs, [-1], ()).result(timeout=20) == [1]
+    finally:
+        for process in list((workers._pool._processes or {}).values()):
+            process.terminate()
