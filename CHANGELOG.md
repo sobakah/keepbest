@@ -6,6 +6,8 @@ All notable changes to keepbest are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] — 2027-01-01
+
 ### Added
 
 - **A notification when a run is finished or needs you:** switch on **Notification** on the start screen, and your
@@ -20,7 +22,6 @@ All notable changes to keepbest are documented here. The format follows
 - **The groups overview and the video player use the whole width**, and the player fits the window's height.
 - With pictures shown, their cards also give the bits per pixel, so the table of details below them is gone. It
   is there as before while pictures are off.
-
 - **You see what keepbest is doing:** each step says what it is for, which file it is at, how far it is and about how
   long it still takes. Files that are read whole count by their size, so a big video no longer looks like a
   standstill. Steps that said nothing before, such as reading the folders, show up, too.
@@ -294,7 +295,8 @@ a page in your browser; `--auto` runs in the terminal without questions.
   `pipx install "keepbest[jxl] @ git+https://github.com/sobakah/keepbest.git"`. Needs Python 3.9 or
   newer, and ffmpeg for remuxed videos.
 
-[Unreleased]: https://github.com/sobakah/keepbest/compare/1.3.1...HEAD
+[Unreleased]: https://github.com/sobakah/keepbest/compare/1.4.0...HEAD
+[1.4.0]: https://github.com/sobakah/keepbest/compare/1.3.1...1.4.0
 [1.3.1]: https://github.com/sobakah/keepbest/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/sobakah/keepbest/compare/1.2.3...1.3.0
 [1.2.3]: https://github.com/sobakah/keepbest/compare/1.2.2...1.2.3
