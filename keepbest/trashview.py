@@ -232,11 +232,18 @@ def _move(source: Path, target: Path) -> None:
         with contextlib.suppress(OSError):
             part.unlink()
         raise
+    _remove_moved(source, target)
+
+
+def _remove_moved(source: Path, target: Path) -> None:
+    """Remove *source*, which *target* now has too. When that fails it stays where it was, and
+    only there; gone already (the NAS emptied its bin meanwhile), *target* is the only one left."""
     try:
         source.unlink()
-    except OSError:                            # it stays where it was, and only there
-        target.unlink()
-        raise
+    except OSError:
+        if os.path.lexists(source):
+            target.unlink()
+            raise
 
 
 def _free_name(path: Path) -> Path:

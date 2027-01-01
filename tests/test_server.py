@@ -252,6 +252,33 @@ def test_a_copy_that_fails_leaves_the_file_alone(share, recycle, monkeypatch):
     assert not [p for p in recycle.rglob("*") if p.is_file()]
 
 
+def test_a_file_that_vanishes_while_it_is_copied_is_not_lost(share, recycle, monkeypatch):
+    """The NAS empties its bin during a restore: the copy is the only one left, and was deleted."""
+    between_mounts(monkeypatch, recycle)
+    (share / "x.jpg").write_bytes(b"jpg")
+    assert trashview.into_recycle_bin(share / "x.jpg")
+    [entry] = trashview.entries(share)
+    copy = trashview._copy
+    monkeypatch.setattr(trashview, "_copy", lambda source, target: (copy(source, target), source.unlink()))
+    assert trashview.restore(share, [entry.id]) == ([share.resolve() / "x.jpg"], [])
+    assert (share / "x.jpg").read_bytes() == b"jpg"
+
+
+def test_a_file_that_cannot_be_removed_stays_in_one_place(share, recycle, monkeypatch):
+    between_mounts(monkeypatch, recycle)
+    (share / "x.jpg").write_bytes(b"jpg")
+    unlink = Path.unlink
+
+    def refuse(path, *args, **kwargs):
+        if path == share / "x.jpg":
+            raise PermissionError(13, "Permission denied")
+        unlink(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "unlink", refuse)
+    with pytest.raises(PermissionError):
+        trashview.into_recycle_bin(share / "x.jpg")
+    assert (share / "x.jpg").read_bytes() == b"jpg" and not [p for p in recycle.rglob("*") if p.is_file()]
+
+
 def test_without_a_recycle_bin_the_usual_trash_is_used(share, recycle):
     recycle.rmdir()
     (share / "x.jpg").write_bytes(b"jpg")
