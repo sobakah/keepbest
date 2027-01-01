@@ -187,9 +187,16 @@ def groups_folder(groups: list[list[Path]]) -> Path:
     return Path(os.path.commonpath([str(f.parent) for g in groups for f in g]))
 
 
-def renamed_groups(groups: list[list[Path]], renamed: dict[Path, Path]) -> list[list[Path]]:
-    """The groups with the files an earlier stage of a real run renamed under their new names."""
-    return [[renamed.get(f, f) for f in g] for g in groups] if renamed else groups
+def later_groups(groups: list[list[Path]], exact_groups: list[ExactGroup],
+                 renamed: dict[Path, Path]) -> list[list[Path]]:
+    """The groups as the later stages see them: a removed identical copy is replaced by the
+    file kept for it (also in a dry run), and a file a real run renamed has its new name."""
+    now = dict(renamed)
+    for group in exact_groups:
+        if group.status == "done" and group.kind == "exact":
+            kept = group.paths[0]
+            now.update((path, renamed.get(kept, kept)) for path in group.paths[1:])
+    return [list(dict.fromkeys(now.get(f, f) for f in g)) for g in groups] if now else groups
 
 
 def group_files(settings: dict) -> list[Path]:
@@ -1019,6 +1026,10 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
                 info("\n" + tr("Scanning {files} in {target}", files=found, target=target))
             stages = set(settings["stages"].split(","))
             remaining, exact_groups, remux_groups = files, [], []
+
+            def hints() -> list[list[Path]] | None:
+                return later_groups(settings["groups"], exact_groups, ctx.renamed) if grouped else None
+
             if "1" in stages:
                 remaining, exact_groups = find_exact_duplicates(
                     files, config, stats, rel, ctx, settings["groups"] if grouped else None,
@@ -1026,14 +1037,13 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
                 ctx.exact_groups = exact_groups
             if "2" in stages:
                 remaining, remux_groups = find_remuxes(remaining, config, settings["confirm"], stats, rel, ctx,
-                                                       renamed_groups(settings["groups"], ctx.renamed) if grouped else None)
+                                                       hints())
             ctx.exact_groups = exact_groups + remux_groups
             remaining = [f for f in remaining if not is_video(f)]  # visual matching is for images only
             if "3" in stages:
                 if len(remaining) > 1:
-                    hints = renamed_groups(settings["groups"], ctx.renamed) if grouped else None
                     keep_session, groups = find_similar_images(remaining, config, settings["confirm"],
-                                                               stats, rel, ctx, hints)
+                                                               stats, rel, ctx, hints())
                     ctx.groups = groups
                 else:
                     warn("\n" + tr("Not enough images left for a visual comparison."))
@@ -1077,8 +1087,9 @@ def run_scan(target: Path, config: dict, settings: dict, index: FolderIndex,
         raise
 
     journal.end(1 if stats.failed else 0, interrupted=False)
-    if grouped and ctx.renamed:   # the next pass (Back to settings) knows the kept files by their new names
-        settings["groups"] = renamed_groups(settings["groups"], ctx.renamed)
+    if grouped and not dry:   # the next pass (Back to settings) knows the kept files by their new names
+        removed = [g for g in ctx.exact_groups if not any(p.exists() for p in g.paths[1:])]
+        settings["groups"] = later_groups(settings["groups"], removed, ctx.renamed)
         index.fix(target, list(dict.fromkeys(f for g in settings["groups"] for f in g)))
     note = None
     result = None

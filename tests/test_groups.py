@@ -261,6 +261,19 @@ def test_a_renamed_kept_file_is_still_compared_in_stage_3(library, run_cli, tmp_
     assert library.files() == ["IMG.png"]
 
 
+@pytest.mark.parametrize("how", [[], ["--dry-run"]])
+def test_a_removed_copys_other_groups_go_on_with_the_kept_one(library, run_cli, tmp_path, how):
+    """The copy removed in stage 1 is the only one in a group with the smaller picture."""
+    library.photo("IMG.png", 1)
+    library.copy_of("IMG.png", "IMG (1).png")
+    library.variant("IMG.png", "small.jpg", pictures.downscaled)
+    groups = groups_file(tmp_path, [library / "IMG.png", library / "IMG (1).png"],
+                         [library / "IMG (1).png", library / "small.jpg"])
+    result = run_cli("--groups", groups, "--auto", *how)
+    assert summary(result)["exact"] == 1 and summary(result)["visual"] == 1
+    assert library.files() == (["IMG (1).png", "IMG.png", "small.jpg"] if how else ["IMG.png"])
+
+
 def test_back_to_settings_knows_the_renamed_file(library, run_cli, tmp_path):
     library.photo("IMG (1).png", 1)
     library.copy_of("IMG (1).png", "IMG (2).png")
