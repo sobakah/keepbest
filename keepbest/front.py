@@ -48,8 +48,15 @@ class Front:
 
     @property
     def serving(self) -> bool:
-        """Whether the page is a server's (--listen): nothing opens in apps of this computer."""
+        """Whether the page is a server's (--listen): nothing opens in apps of this
+        computer, and keepbest doesn't end but returns to its start screen."""
         return False
+
+    def start_afresh(self) -> None:
+        """A run starts from the start screen: a server's page forgets the one before."""
+
+    def stopped(self) -> None:
+        """The run that was asked to stop has ended (BackToStart): go on."""
 
     @property
     def stopping(self) -> bool:
@@ -59,6 +66,11 @@ class Front:
     def check_stop(self) -> None:
         """Raise a KeyboardInterrupt when the run was asked to stop. Long work calls
         it where it can end safely: never between changing a file and recording that."""
+
+
+class BackToStart(KeyboardInterrupt):
+    """A server's run was stopped on the page: it ends as on Ctrl+C (progress saved,
+    summary), and app.run shows the start screen again."""
 
 
 _front: Front | None = None
@@ -122,6 +134,9 @@ def outcome(symbol: str, label: str, tone: str, name: str) -> None:
 
 
 def exit_script(code: int = 0) -> None:
+    """End the program; a server goes back to its start screen instead."""
+    if serving():
+        raise BackToStart
     show("goodbye")
     sys.exit(code)
 

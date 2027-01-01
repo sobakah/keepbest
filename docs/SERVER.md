@@ -43,7 +43,8 @@ media-optimizer runs as a server too when you start it from keepbest, on a port 
 ## What's different on the page
 
 - Every device sees the same run. Closing the tab stops nothing, and another device can answer the open question.
-- When a run is over, **Start again** or **Quit** ends keepbest. The container starts a new one, and the page loads it by itself.
+- There is no **Quit**: keepbest keeps running, and **Back to settings** after a run leads to the next one.
+- **Stop run**, at the top while a run is going, ends it at the next safe point and leads back to the settings. Groups already found are saved, as with *Quit* on your own computer.
 - There is no **Show in folder**, no setting **Viewer** and no update check: apps would open on the server. Use **Show pictures** to compare.
 
 **Trash**: a NAS's own recycle bin doesn't show what a container moved to the trash. **Trash** on the page lists what keepbest and media-optimizer removed inside `--root`.
@@ -106,8 +107,9 @@ secrets:
 ```
 
 - With podman as a normal user, add `userns_mode: keep-id` to the service, so that it is you in the container too.
-- Let it restart by itself (`restart: unless-stopped`), or **Start again** has nothing to start.
+- Let it restart by itself (`restart: unless-stopped`). If keepbest stops on an error, the page shows it and offers **Start again**, which ends keepbest so that the container starts a new one.
 - `podman stop` and `docker stop` save the progress. In an image of your own, set `STOPSIGNAL SIGINT`.
 - Update keepbest with a new image: `git pull`, then build it again.
 - Keep `/config` on a volume, as above. In an image of your own these are `~/.config/keepbest` and `~/.local/state/keepbest`.
+- keepbest reads the config file only at its start: restart the container after changing it.
 - Don't run keepbest on the same folder on the server and on your computer at the same time. They don't see each other.

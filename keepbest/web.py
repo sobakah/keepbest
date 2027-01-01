@@ -38,8 +38,8 @@ from . import front as front_mod
 from . import selfupdate, servermode, trashview
 from .config import NAME, PROJECT_URL, __version__, expand
 from .core_logic import format_size
-from .front import (AfterDryRunScreen, DecisionScreen, EndScreen, FolderRow, FolderScreen, Front, HandledScreen,
-                    Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
+from .front import (AfterDryRunScreen, BackToStart, DecisionScreen, EndScreen, FolderRow, FolderScreen, Front,
+                    HandledScreen, Note, OverviewScreen, RemuxScreen, SettingRow, StartScreen, typed_path)
 from .image_utils import IMAGE_EXTENSIONS, deciding_criterion, preview_jpeg
 from .video import VIDEO_EXTENSIONS, is_other_file
 
@@ -361,6 +361,7 @@ class WebFront(Front):
         self._cond = threading.Condition()
         self._rev = 0
         self.events: list[dict] = []
+        self.first_event = 0            # the id of events[0]: a server forgets its earlier runs
         self.question: dict | None = None
         self._screen = None
         self._answers: dict[int, object] = {}
@@ -398,7 +399,7 @@ class WebFront(Front):
 
     def _add(self, event: dict) -> dict:
         with self._cond:
-            event["id"] = len(self.events)
+            event["id"] = self.first_event + len(self.events)
             self.events.append(event)
             self._bump(event)
         return event
@@ -478,13 +479,32 @@ class WebFront(Front):
     def serving(self) -> bool:
         return self.mode is not None
 
+    def start_afresh(self) -> None:
+        if not self.serving:
+            return
+        with self._cond:
+            self.first_event += len(self.events)
+            self.events.clear()
+            self._previews.clear()
+            self._file_ids.clear()
+            self._preview_cache.clear()
+            self._bump()
+
     @property
     def stopping(self) -> bool:
         return self._quit
 
+    def stopped(self) -> None:
+        with self._cond:
+            self._quit = False
+            self._bump()
+
+    def _stop(self) -> KeyboardInterrupt:
+        return BackToStart() if self.serving and not self.gone else Cancelled()
+
     def check_stop(self) -> None:
         if self._quit:
-            raise Cancelled()
+            raise self._stop()
 
     # questions
     # a newer keepbest
@@ -545,7 +565,7 @@ class WebFront(Front):
     def _ask(self, kind: str, payload: dict, screen=None) -> object:
         with self._cond:
             if self.gone or self._quit:
-                raise Cancelled()
+                raise self._stop()
             self._next_question += 1
             qid = self._next_question
             self.question = {"id": qid, "kind": kind, **payload}
@@ -556,7 +576,7 @@ class WebFront(Front):
             answer = self._answers.pop(qid)
             self.question = self._screen = None
             self._bump()
-        if isinstance(answer, Cancelled):
+        if isinstance(answer, KeyboardInterrupt):
             raise answer
         return answer
 
@@ -692,16 +712,19 @@ class WebFront(Front):
         with self._cond:
             if self.question is None or self.question["id"] in self._answers:
                 return False
-            self._answers[self.question["id"]] = Cancelled()
+            self._answers[self.question["id"]] = self._stop()
             self._cond.notify_all()
             return True
 
     def quit(self) -> None:
-        """Quit on the page: stop at the open question, or else the running work at
-        its next safe point (check_stop), media-optimizer included."""
+        """Quit on the page (Stop on a server's): stop at the open question, or else the
+        running work at its next safe point (check_stop), media-optimizer included."""
         with self._cond:
             if self.finished is not None:
                 return
+            if self.serving and self.question is not None and (
+                    self.question["kind"] == "path" or self.question.get("screen") == "StartScreen"):
+                return   # nothing runs: there is nothing to go back from
             self._quit = True
             self._bump()
         if not self.cancel():
@@ -726,6 +749,7 @@ class WebFront(Front):
             server = {"logout": self.mode.login == "password",
                       "trash": self._update_ready()} if self.mode is not None else None
             return {"rev": self._rev, "events": [e for e in self.events if e["rev"] > since],
+                    "firstEvent": self.first_event,
                     "question": self.question, "finished": self.finished, "boot": self.boot, "update": update,
                     "server": server, "stopping": self._quit}
 
@@ -1197,9 +1221,10 @@ def serve_network(flow, mode: servermode.ServerMode, optimizer_host: str = "", a
                   echo: bool = True, trash_days: int | None = None) -> int:
     """Server mode: *flow* once, for the home network, from the first visit
     on. A closed page cancels nothing (another device carries on with the
-    open question). After the flow the end stays shown until the page's
-    "Start again" (/api/close): keepbest ends, and a container starts a fresh
-    one (compose's restart: unless-stopped). Ctrl+C (a container's stop) ends
+    open question), and the flow returns to its start screen after every run.
+    It ends only on an error, which stays shown until the page's "Start again"
+    (/api/close): keepbest ends, and a container starts a fresh one (compose's
+    restart: unless-stopped). Ctrl+C (a container's stop) ends
     it at any time. No update check, no D-Bus, no app-menu entry. With
     *trash_days* the trash is cleaned up by itself."""
     web = WebFront(echo=echo)

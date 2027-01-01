@@ -902,6 +902,8 @@ function Overview({ question, answer, sending }) {
 
 // Screens that come back changed after most answers: shown until their next state arrives.
 const FORMS = ['StartScreen', 'FolderScreen'];
+// Where a server's page has nothing to stop: no run is going, and their own buttons lead on.
+const RESTING = [...FORMS, 'EndScreen', 'AfterDryRunScreen'];
 // Screens that are a page of their own; what is left is a short question, in a card.
 const PAGES = [...FORMS, 'DecisionScreen', 'HandledScreen', 'OverviewScreen', 'RemuxScreen'];
 
@@ -1032,7 +1034,7 @@ function App() {
   const [events, setEvents] = useState([]);
   const [question, setQuestion] = useState(null);
   const [finished, setFinished] = useState(null);
-  const [stopping, setStopping] = useState(false);  // Quit was pressed, the running work ends
+  const [stopping, setStopping] = useState(false);  // Quit (Stop on a server) was pressed, the running work ends
   const [error, setError] = useState('');
   const [closed, setClosed] = useState(false);
   const [folder, setFolder] = useState('');
@@ -1048,8 +1050,8 @@ function App() {
   const lastForm = useRef(null);
   const changing = useRef(false);
   const holdLast = useRef(false);
-  // Server mode: keepbest ends after Quit or Start again and is started again; meanwhile the proxy
-  // answers 502, which is the restart, not an error.
+  // Server mode: keepbest ends after Start again (it stopped on an error) and is started again;
+  // meanwhile the proxy answers 502, which is the restart, not an error.
   const leaving = useRef(false);
 
   useEffect(() => {
@@ -1076,18 +1078,20 @@ function App() {
           // automatically, so it can't send the tab back and forth).
           for (const e of state.events) {
             if (e.kind !== 'tool' || !e.handoff || !e.url || !e.running) continue;
-            const key = `keepbest-handoff-${e.id}`;
+            const key = `keepbest-handoff-${boot}-${e.id}`;
             let seen = true;
             try { seen = sessionStorage.getItem(key) === '1'; sessionStorage.setItem(key, '1'); } catch (err) { seen = true; }
             if (!seen) { location.href = e.url; return; }
           }
-          if (state.events.length) {
-            setEvents((list) => {
-              const next = list.slice();
-              for (const e of state.events) next[e.id] = e;
-              return next;
-            });
-          }
+          setEvents((list) => {
+            // A server forgets a run when the next one starts.
+            const old = list.findIndex((e) => e) < state.firstEvent && list.length > 0;
+            if (!state.events.length && !old) return list;
+            const next = list.slice();
+            if (old) next.fill(undefined, 0, state.firstEvent);
+            for (const e of state.events) next[e.id] = e;
+            return next;
+          });
           if (state.question) {
             lastQuestion.current = state.question;
             holdLast.current = false;
@@ -1163,15 +1167,16 @@ function App() {
   };
   // Quitting is the flow's own "q" where the question offers it, so progress
   // is saved as in the terminal; elsewhere keepbest stops at once, or between two files.
+  // A server doesn't end: the run stops, and its page is back at the settings.
   const quit = async () => {
     if (question && question.kind === 'screen' && question.keys.includes('q')) {
-      if (server) leaving.current = true;
       answer(question.id, 'q');
       return;
     }
-    if (!confirm('Stop keepbest here? What it has done stays done, and the summary says whether the run can be resumed.')) return;
-    if (server) leaving.current = true;
-    try { await api('/quit', {}); } catch (err) { leaving.current = false; setError(err.message); }
+    if (!confirm(server
+      ? 'Stop this run and go back to the settings? What it has done stays done, and the summary says whether the run can be resumed.'
+      : 'Stop keepbest here? What it has done stays done, and the summary says whether the run can be resumed.')) return;
+    try { await api('/quit', {}); } catch (err) { setError(err.message); }
   };
   // Links and Details give the focus back after a click, like the view buttons, so Enter goes on
   // answering. Not after Enter itself (detail 0): pressed again, it would answer the question.
@@ -1180,11 +1185,14 @@ function App() {
     addEventListener('click', giveBack);
     return () => removeEventListener('click', giveBack);
   }, []);
+  const shown = question || (holdLast.current && finished === null ? lastQuestion.current : null);
+  const canStop = finished === null
+    && !(server && shown && (shown.kind === 'path' || RESTING.includes(shown.screen)));
   // Its key while keepbest works; a question has its own keys.
   const quitKey = useRef(null);
   quitKey.current = (e) => {
     if (e.key !== 'q' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    if (!question && finished === null && !stopping) { e.preventDefault(); quit(); }
+    if (!question && canStop && !stopping) { e.preventDefault(); quit(); }
   };
   useEffect(() => {
     const handler = (e) => quitKey.current(e);
@@ -1217,7 +1225,6 @@ function App() {
     }
     sections[sections.length - 1].items.push(e);
   }
-  const shown = question || (holdLast.current && finished === null ? lastQuestion.current : null);
   // The yes/no question a change on a form leads to: over the form, which stays, dimmed.
   const under = question && question.kind === 'confirm' && changing.current ? lastForm.current : null;
   const covered = trashing && !!server;
@@ -1244,8 +1251,11 @@ function App() {
       <div class="topbar-end">
         ${server && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title="What went to the trash"
           onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">Trash</span></button>`}
-        ${finished === null && html`<button class="btn" title="Quit (key: q)" disabled=${stopping} onClick=${quit}><${Icon} name="power" />
-          <span class="btn-text">${stopping ? 'Stopping…' : html`<${Label} text="Quit" k="q" />`}</span></button>`}
+        ${canStop && (server
+          ? html`<button class="btn" title="Stop the run and go back to the settings (key: q)" disabled=${stopping} onClick=${quit}>
+              <${Icon} name="stop" /><span class="btn-text">${stopping ? 'Stopping…' : 'Stop run'}</span></button>`
+          : html`<button class="btn" title="Quit (key: q)" disabled=${stopping} onClick=${quit}><${Icon} name="power" />
+              <span class="btn-text">${stopping ? 'Stopping…' : html`<${Label} text="Quit" k="q" />`}</span></button>`)}
         ${server && server.logout && html`<button class="btn" title="Log out of keepbest" onClick=${logout}>
           <${Icon} name="power" /><span class="btn-text">Log Out</span></button>`}
       </div>
@@ -1264,8 +1274,8 @@ function App() {
       ${finished !== null && !question && html`<section class="section status">
         <img class="status-icon" src="/static/icon.svg" alt="" />
         <h1>${finished === 0 ? 'keepbest has finished' : finished === 130 ? 'keepbest was stopped' : `keepbest ended with exit code ${finished}`}</h1>
-        <p class="muted">${finished === 0 ? 'Everything above is done.' : 'Start keepbest on the folder again to go on.'}
-          ${server && ' keepbest starts again in a moment, and this page with it.'}</p>
+        <p class="muted">${server ? 'Start again brings the page back with the settings.'
+          : finished === 0 ? 'Everything above is done.' : 'Start keepbest on the folder again to go on.'}</p>
         <div class="row"><button class="btn btn-primary" onClick=${close}><${Icon} name=${server ? 'refresh' : 'check'} /> ${server ? 'Start again' : 'Close'}</button></div>
       </section>`}
       </div>

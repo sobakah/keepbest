@@ -293,12 +293,72 @@ def visit(share, library, monkeypatch):
         v.thread.join(10)
 
 
-def test_server_mode_offers_no_viewer(visit):
+def test_server_mode_offers_no_viewer_and_no_quit(visit):
     v = visit(confirm="always", delete_mode="dry_run")
     start = v.answer("", "StartScreen")
     assert "Viewer" not in [r.get("label") for r in start["rows"]]
-    assert "5" not in start["keys"] and {"4", "6", "7"} <= set(start["keys"])
-    assert "v" not in v.question("DecisionScreen")["keys"]
+    assert not {"5", "q"} & set(start["keys"]) and {"4", "6", "7"} <= set(start["keys"])
+    group = v.answer("", "DecisionScreen")
+    assert "v" not in group["keys"]
+    assert "Quit" not in json.dumps(group["menu"])
+    v.answer("", "OverviewScreen")
+    assert "q" not in v.answer("b", "AfterDryRunScreen")["keys"]
+    v.question("StartScreen")
+
+
+def test_server_mode_stopping_a_review_returns_to_the_settings(visit):
+    v = visit(confirm="always")
+    v.answer("", "StartScreen")
+    v.question("DecisionScreen")
+    v.stop()
+    back = v.question("StartScreen")
+    assert back["panel"]["open"] == 1 and "Resume" in back["primary"]   # progress is saved
+    assert "summary" in v.kinds() and v.srv.web.finished is None
+    v.answer("", "StartScreen")
+    v.answer("q", "DecisionScreen")                    # its own key asks about the saved progress
+    v.answer(False, "confirm")
+    start = v.question("StartScreen")
+    assert start["panel"] is None
+    v.stop()                                           # nothing runs here: nothing happens
+    assert v.srv.web.question["id"] == start["id"] and not v.srv.web.stopping
+
+
+def test_server_mode_stopping_running_work_returns_to_the_settings(visit, monkeypatch):
+    v = visit()
+    working, go_on = threading.Event(), threading.Event()
+    real = app.find_similar_images
+
+    def slow(*args):
+        working.set()
+        go_on.wait(10)
+        return real(*args)
+    monkeypatch.setattr(app, "find_similar_images", slow)
+    v.answer("", "StartScreen")
+    assert working.wait(20)
+    v.stop()
+    go_on.set()
+    assert v.question("StartScreen")["inScope"] == 2
+    monkeypatch.setattr(app, "find_similar_images", real)
+    v.answer("")                                       # and the next run isn't stopped
+    end = v.answer("", "EndScreen")
+    assert end["primary"] == "Back to settings" and not {"q", "b"} & set(end["keys"])
+    assert v.question("StartScreen")["nothingToScan"]
+
+
+def test_server_mode_forgets_a_run_when_the_next_one_starts(visit):
+    v = visit(delete_mode="dry_run")
+    v.answer("", "StartScreen")
+    v.answer("b", "AfterDryRunScreen")
+    v.answer("n", "StartScreen")
+    v.answer(True, "confirm")
+    first = json.loads(_net(v.srv, "GET", "/api/state")[1])
+    v.answer("", "StartScreen")
+    v.question("AfterDryRunScreen")
+    second = json.loads(_net(v.srv, "GET", "/api/state")[1])
+    assert [e["kind"] for e in second["events"]].count("summary") == 1
+    assert second["firstEvent"] > first["events"][-1]["id"] >= first["firstEvent"]
+    assert [e["id"] for e in second["events"]] == list(range(second["firstEvent"],
+                                                             second["firstEvent"] + len(second["events"])))
 
 
 def test_handoff_starts_media_optimizer_as_a_server(fake_command, monkeypatch, tmp_path):

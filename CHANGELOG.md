@@ -16,6 +16,9 @@ All notable changes to keepbest are documented here. The format follows
 
 ### Changed
 
+- **Server mode: *Stop run* instead of *Quit*.** It ends the run that is going, saves the groups found and
+  leads back to the settings. keepbest itself keeps running, also after a run: it no longer restarts
+  each time.
 - **Server mode:** the setting *Viewer* and *Open images in viewer* are gone. The apps would have opened on
   the server.
 

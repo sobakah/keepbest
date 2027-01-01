@@ -276,8 +276,10 @@ found.
   the login's cookie, then `Origin` on POSTs.
 - Folder answers and `list_folders` stay inside the root. `_DESKTOP_ONLY` is refused, not only
   hidden.
-- One flow per process, from the first visit; no closed page cancels it. After **Start again** the
-  process ends, and the container starts a new one.
+- One flow per process, from the first visit; no closed page cancels it. It never ends by itself:
+  `exit_script` and **Stop run** raise `BackToStart`, which `app.run` turns into the start screen.
+  Only an error ends it, with **Start again** (the container starts a new one).
+- `start_afresh` drops the events and file ids of the run before, or they pile up for weeks.
 - `web.page_url` is the address the browser used, media-optimizer's way back.
 - The hand-over follows only `_SERVER_HANDOFF` lines naming `optimizer_host`. The Trash view changes
   files only where `_update_ready()` holds.

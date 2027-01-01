@@ -16,9 +16,10 @@ from .core_logic import (ExactGroup, Group, RunContext, Stats, UserQuit, stats_f
                         apply_dry_run, find_exact_duplicates, find_remuxes, find_similar_images,
                         dry_run_from_session, planned_changes, remaining_dry_run,
                         resolve_limit, resume_review)
-from .front import (AfterDryRunScreen, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen, Note,
-                    SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
-                    error, exit_script, info, page_address, serving, show, success, transient, typed_path, warn)
+from .front import (AfterDryRunScreen, BackToStart, EndScreen, FolderEntry, FolderHeader, FolderRow, FolderScreen,
+                    Note, SessionPanel, SettingRow, StartScreen, ask, ask_path, banner, blank, check_stop, confirm,
+                    current, error, exit_script, info, page_address, serving, show, success, transient, typed_path,
+                    warn)
 from .image_utils import IMAGE_EXTENSIONS, STRICTNESS_PRESETS
 from .video import VIDEO_EXTENSIONS, is_other_file, is_video
 from .video import tools_available as video_tools_available
@@ -315,14 +316,22 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
     With *allow_cancel* an empty answer returns None instead of quitting.
     *start*: the folder the picker opens (the current one when changing).
     """
-    current = initial
+    folder = initial
     while True:
-        if current is not None:
-            resolved = expand(current).resolve()
+        if folder is not None:
+            resolved = expand(folder).resolve()
             if is_protected(resolved):
                 error("\n" + protected_message(resolved))
             elif resolved.is_dir():
-                if index.images(resolved):
+                try:
+                    found = bool(index.images(resolved))
+                except BackToStart:   # stopped while counting: another folder, or the one before
+                    current().stopped()
+                    if allow_cancel:
+                        return None
+                    folder = None
+                    continue
+                if found:
                     other = running.claim(resolved)
                     if other is None:
                         return resolved
@@ -340,8 +349,10 @@ def resolve_directory(initial: Path | None, index: FolderIndex,
         if not cleaned or cleaned.lower() == "q":
             if allow_cancel:
                 return None
+            if serving():
+                continue
             exit_script()
-        current = Path(cleaned)
+        folder = Path(cleaned)
 
 
 # --- folder picker -----------------------------------------------------------
@@ -758,7 +769,8 @@ def start_screen(target: Path, config: dict, settings: dict, index: FolderIndex,
             if saved_finished and not forced_dry:
                 session_menu.insert(0, ("a", f"Carry it out: {what}"))
             groups_menu.append(("Session", session_menu))
-        groups_menu.append(("Navigate", [("q", "Quit")] if grouped else [("c", "Change directory"), ("q", "Quit")]))
+        groups_menu.append(("Navigate", ([] if grouped else [("c", "Change directory")])
+                            + ([] if serving() else [("q", "Quit")])))
 
         choice = ask(StartScreen(
             prompt="Action: ", primary=primary, menu=groups_menu, target=target, in_scope=in_scope,
@@ -1103,67 +1115,73 @@ def run(initial: Path | None, base_config: dict, base_settings: dict, auto: bool
     config = dict(base_config)
     settings = {**base_settings, "excluded": normalize_excluded(target, exclude)}
     while True:
-        store = SessionStore(target) if use_sessions else None
-        action, saved = start_screen(target, config, settings, index, store)
-        if action == "change":
-            changed = resolve_directory(None, index, allow_cancel=True, start=target)
-            if changed is None:
-                info("Keeping the current folder.")
+        try:
+            store = SessionStore(target) if use_sessions else None
+            action, saved = start_screen(target, config, settings, index, store)
+            if action == "change":
+                changed = resolve_directory(None, index, allow_cancel=True, start=target)
+                if changed is None:
+                    info("Keeping the current folder.")
+                else:
+                    target = changed
+                    settings["excluded"] = set()  # folder choices belong to the old folder
+                    success(f"Switched to {target}.")
+                continue
+
+            current().start_afresh()
+            choice = None
+            freed = 0  # by the real run: shown with media-optimizer's numbers
+            # A saved session continues with the folders it was scanned with.
+            run_settings = session_settings(settings, saved) if action != "start" else settings
+            if action == "apply_saved":
+                run_config = {**config, "rename_numbered": saved_rename(saved, config)}
+                stats = carry_out_dry_run(target, run_config, base_config, run_settings, index, store,
+                                          saved_dry_run(saved, run_config["rename_numbered"]),
+                                          mode=carry_out_mode(config))
+                if stats is None:  # declined
+                    continue
+                real_run = True
+                freed = stats.space_saved
             else:
-                target = changed
-                settings["excluded"] = set()  # folder choices belong to the old folder
-                success(f"Switched to {target}.")
-            continue
+                run_config = config
+                if action == "resume":
+                    run_config = {**config, "delete_mode": resume_mode(saved, config)}
+                elif action == "open_saved":
+                    run_config = {**config, "delete_mode": "dry_run"}
+                if run_config["delete_mode"] == "permanent" and not confirm_permanent():
+                    continue
+                try:
+                    stats, quit_requested, dry_result = run_scan(
+                        target, run_config, run_settings, index, store, open_overview=action == "open_saved",
+                        resume=saved if action in ("resume", "open_saved") else None)
+                finally:
+                    index.clear()  # files were removed or renamed, recount on the next screen
+                if quit_requested:
+                    exit_script(1 if stats.failed else 0)
+                real_run = run_config["delete_mode"] != "dry_run"
+                freed = stats.space_saved if real_run else 0
+                # Started with --dry-run, nothing is carried out in this run; the saved
+                # dry run can be carried out by starting again without it.
+                if dry_result is not None and dry_result.has_changes and not config.get("_cli_dry_run"):
+                    outcome = continue_after_dry_run(target, config, base_config, run_settings, index, store,
+                                                     dry_result)
+                    real_run = isinstance(outcome, Stats)  # it was carried out
+                    choice, freed = (None, outcome.space_saved) if real_run else (outcome, 0)
+                    if real_run:
+                        stats = outcome   # the exit code says whether removing failed
 
-        choice = None
-        freed = 0  # by the real run: shown with media-optimizer's numbers
-        # A saved session continues with the folders it was scanned with.
-        run_settings = session_settings(settings, saved) if action != "start" else settings
-        if action == "apply_saved":
-            run_config = {**config, "rename_numbered": saved_rename(saved, config)}
-            stats = carry_out_dry_run(target, run_config, base_config, run_settings, index, store,
-                                      saved_dry_run(saved, run_config["rename_numbered"]),
-                                      mode=carry_out_mode(config))
-            if stats is None:  # declined
-                continue
-            real_run = True
-            freed = stats.space_saved
-        else:
-            run_config = config
-            if action == "resume":
-                run_config = {**config, "delete_mode": resume_mode(saved, config)}
-            elif action == "open_saved":
-                run_config = {**config, "delete_mode": "dry_run"}
-            if run_config["delete_mode"] == "permanent" and not confirm_permanent():
-                continue
-            stats, quit_requested, dry_result = run_scan(target, run_config, run_settings, index, store,
-                                                         resume=saved if action in ("resume", "open_saved") else None,
-                                                         open_overview=action == "open_saved")
-            index.clear()  # files were removed or renamed, recount on the next screen
-            if quit_requested:
+            if choice is None:
+                choice = end_menu(target, run_settings, index, offer_optimizer=real_run, freed=freed)
+            if choice == "change":
+                changed = resolve_directory(None, index, allow_cancel=True, start=target)
+                if changed is not None:
+                    target = changed
+                    settings["excluded"] = set()
+                    success(f"Switched to {target}.")
+            elif choice != "back":
                 exit_script(1 if stats.failed else 0)
-            real_run = run_config["delete_mode"] != "dry_run"
-            freed = stats.space_saved if real_run else 0
-            # Started with --dry-run, nothing is carried out in this run; the saved
-            # dry run can be carried out by starting again without it.
-            if dry_result is not None and dry_result.has_changes and not config.get("_cli_dry_run"):
-                outcome = continue_after_dry_run(target, config, base_config, run_settings, index, store,
-                                                 dry_result)
-                real_run = isinstance(outcome, Stats)  # it was carried out
-                choice, freed = (None, outcome.space_saved) if real_run else (outcome, 0)
-                if real_run:
-                    stats = outcome   # the exit code says whether removing failed
-
-        if choice is None:
-            choice = end_menu(target, run_settings, index, offer_optimizer=real_run, freed=freed)
-        if choice == "change":
-            changed = resolve_directory(None, index, allow_cancel=True, start=target)
-            if changed is not None:
-                target = changed
-                settings["excluded"] = set()
-                success(f"Switched to {target}.")
-        elif choice != "back":
-            exit_script(1 if stats.failed else 0)
+        except BackToStart:   # a server's page: stopped, or left the review
+            current().stopped()
 
 
 def run_groups(groups: list[list[Path]], sender: str, base_config: dict, base_settings: dict, auto: bool,
@@ -1229,9 +1247,13 @@ def end_menu(target: Path, settings: dict, index: FolderIndex, offer_optimizer: 
         groups = []
         if optimizer:
             groups.append(("Next", [("m", "Optimize this folder with media-optimizer (on its page)")]))
-        groups.append(("Navigate", [("b", "Back to settings (scan again)")]
-                       + ([("c", "Change directory")] if can_change else []) + [("q", "Quit")]))
-        answer = ask(EndScreen(prompt="Action: ", primary="Quit", menu=groups))
+        change = [("c", "Change directory")] if can_change else []
+        if serving():   # it doesn't end: Enter leads back
+            groups.append(("Navigate", change))
+            answer = ask(EndScreen(prompt="Action: ", primary="Back to settings", menu=groups)) or "b"
+        else:
+            groups.append(("Navigate", [("b", "Back to settings (scan again)"), *change, ("q", "Quit")]))
+            answer = ask(EndScreen(prompt="Action: ", primary="Quit", menu=groups))
         if answer == "m" and optimizer:
             run_optimizer(target, settings, freed)
             index.clear()  # media-optimizer converts and renames files
@@ -1270,7 +1292,7 @@ def run_optimizer(target: Path, settings: dict, freed: int = 0) -> None:
             " It is installed outside this container: install it inside it too." if container.container() else ""))
     elif results is None and code == 0:
         info("media-optimizer was closed without a run.")  # a run writes its results
-    success(f"Back in {NAME}. Scan again, change the directory or quit.")
+    success(f"Back in {NAME}. Scan again{'' if serving() else ', quit'} or change the directory.")
 
 
 def confirm_permanent() -> bool:
@@ -1311,8 +1333,10 @@ def carry_out_dry_run(target: Path, config: dict, base_config: dict, settings: d
             info("Nothing changed - the dry run stays saved." if store is not None else "Nothing changed.")
             return None
     real_config = {**config, "delete_mode": real_mode}
-    stats, quit_requested, _ = run_scan(target, real_config, settings, index, store, from_dry=dry)
-    index.clear()
+    try:
+        stats, quit_requested, _ = run_scan(target, real_config, settings, index, store, from_dry=dry)
+    finally:
+        index.clear()
     if quit_requested:
         exit_script(1 if stats.failed else 0)
     return stats
@@ -1356,7 +1380,7 @@ def after_dry_run_menu(dry: DryRun, real_mode: str, can_open: bool = True, can_c
     if dry.to_rename:
         what += f", rename {dry.to_rename}"
     menu = [("Navigate", [("b", "Back to settings")] + ([("c", "Change directory")] if can_change else [])
-             + [("q", "Quit")])]
+             + ([] if serving() else [("q", "Quit")]))]
     if can_open:
         menu.insert(0, ("Dry run", [("o", "Open its groups again (still a dry run, changes nothing)")]))
     answer = ask(AfterDryRunScreen(

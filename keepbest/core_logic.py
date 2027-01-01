@@ -40,6 +40,11 @@ CHUNK = 8             # pictures a worker process gets at once
 STOP_INTERVAL = 0.2   # seconds between two looks at whether the run was asked to stop
 
 
+def quit_entry() -> tuple[str, str]:
+    """The menu entry that leaves a run: a server doesn't end with it."""
+    return ("q", "Stop and go back to settings") if serving() else ("q", "Quit")
+
+
 class UserQuit(Exception):
     """Raised when the user quits mid-run, so the summary is still printed."""
 
@@ -440,7 +445,7 @@ def _remux_decision(group: ExactGroup, number: int, total: int, config: dict, re
             prompt=f"Remux {number}/{total} action: ",
             primary=f"Keep ▶ #0 {truncate(rel(group.paths[0]), 40, keep_end=True)}, " + fate.format(n=count - 1),
             menu=[("Resolve", [(others, "Keep that file instead"), ("s", "Skip, keep all files")]),
-                  ("Navigate", [("q", "Quit")])],
+                  ("Navigate", [quit_entry()])],
             group=group, number=number, total=total, rel=rel))
         if choice == "q":
             raise UserQuit
@@ -1195,7 +1200,7 @@ def _decision_screen(group: Group, position: str, config: dict, stats: Stats, re
                 prompt=f"Group {position} action: ",
                 primary=_keep_description(group, config["delete_mode"], rel),
                 menu=[("Resolve", resolve), *compare,
-                      ("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), ("q", "Quit")])],
+                      ("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), quit_entry()])],
                 group=group, position=position, rel=rel))
 
         if choice == "s":
@@ -1321,7 +1326,7 @@ def _handled_screen(group: Group, position: str, rel, back: bool = False):
                     f"Keep another file, or skip the group, to change it.")
         else:
             note = f"\nAlready handled: kept {kept}, {group.removed} file(s) removed."
-    menu = [("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), ("q", "Quit")])]
+    menu = [("Navigate", [("p", "Previous open group"), ("t", "Groups overview"), quit_entry()])]
     count = len(group.images)
     if can_undo:
         menu.insert(0, ("Change", [(f"0-{count - 1}", "Keep that file instead"), ("s", "Skip instead, keep all files"),
@@ -1356,7 +1361,7 @@ def _overview(groups: list[Group], current: int | None, rel) -> tuple[int | None
         choice = ask(OverviewScreen(
             prompt="Action: ",
             primary=f"Continue with group {current + 1}" if current is not None else "Finish and show summary",
-            menu=[("Navigate", [(f"1-{len(groups)}", "Jump to group"), ("q", "Quit")])],
+            menu=[("Navigate", [(f"1-{len(groups)}", "Jump to group"), quit_entry()])],
             groups=groups, current=current, rel=rel))
         if choice == "":
             return current, False
