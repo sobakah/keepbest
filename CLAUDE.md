@@ -125,7 +125,7 @@ keepbest/           The package; all imports inside are relative
   dbus_service.py   The D-Bus interface (--dbus) and its service file
   selfupdate.py     A newer keepbest: release tags via git, the pipx command, the restart
   running.py        The folder lock: one JSON file per process; does nothing on Windows
-  trashview.py      Server mode's Trash view and the NAS's recycle bin (media-optimizer has a copy without the latter)
+  trashview.py      Server mode's Trash view and the NAS's recycle bin (the same file in media-optimizer)
   container.py, servermode.py   lyrembed's, unchanged
   viewer.py, desktop.py, migrate.py   Comparison apps, app-menu entry, the old name's folders
   static/           The page

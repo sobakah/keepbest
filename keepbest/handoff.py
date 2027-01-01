@@ -19,6 +19,7 @@ import signal
 import subprocess
 from pathlib import Path
 
+from . import trashview
 from .core_logic import format_size
 from .front import stopping
 
@@ -83,6 +84,8 @@ def run(target: Path, output, return_url: str, recursive: bool = True, excluded=
         argv += ["--listen", listen, "--root", root, "--allow-host", host, "--allow-return", return_url]
         if trash_days:   # the same trash: its page says the same about it
             argv += ["--trash-days", str(trash_days)]
+        if trashview.use_recycle_bin:
+            argv.append("--recycle-bin")
     captured = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
     # Ctrl+C and a closed terminal (where keepbest was started) reach
     # media-optimizer directly (same process group); it stops its encoders cleanly. keepbest must neither stop nor kill

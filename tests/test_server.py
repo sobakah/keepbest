@@ -465,7 +465,10 @@ def test_handoff_starts_media_optimizer_as_a_server(fake_command, monkeypatch, t
     monkeypatch.setattr(handoff, "trash_days", 30)
     handoff.run(tmp_path, lines.append, "https://nas.example:8444/")
     call = cmd.calls()[1]
-    assert call[call.index("--trash-days") + 1] == "30"
+    assert call[call.index("--trash-days") + 1] == "30" and "--recycle-bin" not in call
+    monkeypatch.setattr(trashview, "use_recycle_bin", True)
+    handoff.run(tmp_path, lines.append, "https://nas.example:8444/")
+    assert "--recycle-bin" in cmd.calls()[2]
 
 
 def test_server_mode_follows_only_the_optimizer_it_started(share):

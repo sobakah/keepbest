@@ -74,7 +74,7 @@ A UGREEN NAS has a folder `#recycle` at the top of a share. With `--recycle-bin`
 - keepbest says at its start which recycle bins it found. Files without one above them go to the trash folder as usual.
 - **Trash** lists the files keepbest moved there, and **Restore** works for them too. It doesn't list what was deleted in other ways.
 - The NAS empties its recycle bin itself. `--trash-days` doesn't touch it.
-- A media-optimizer started from keepbest keeps using its trash folder.
+- A media-optimizer started from keepbest uses the recycle bin too. That needs a media-optimizer that knows `--recycle-bin`.
 
 ## In a container
 
