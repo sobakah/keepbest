@@ -115,9 +115,14 @@ def _group_heading(group) -> str:
 
 
 # --- messages --------------------------------------------------------------------
+# core_logic's labels: the column is as wide as the longest in the language.
+_LABELS = ("Kept", "Would delete", "Trashed", "Deleted", "Name taken", "Would rename", "Not renamed", "Renamed")
+
+
 def _outcome(symbol: str, label: str, tone: str, name: str) -> None:
     color = getattr(StyleUI, _TONES[tone])
-    print(f"  {color}{symbol} {label:<13}{StyleUI.RESET}{name}")
+    width = max(len(tr(text)) for text in _LABELS) + 1
+    print(f"  {color}{symbol} {label:<{width}}{StyleUI.RESET}{name}")
 
 
 def _summary(stats, delete_mode: str, log_entries: int = 0, log_path=None,

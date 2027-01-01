@@ -162,3 +162,11 @@ def test_the_app_menu_entry_has_every_language(tmp_path):
     for key in ("GenericName", "Comment", "Keywords"):
         assert any(line.startswith(f"{key}=") for line in entry) and any(line.startswith(f"{key}[de]=") for line in entry)
     assert next(line for line in entry if line.startswith("Keywords[de]=")).endswith(";")
+
+
+def test_a_long_label_keeps_its_space_before_the_file_name(library, run_cli):
+    library.photo("a.png", 1)
+    library.copy_of("a.png", "a (1).png")
+    result = run_cli(library.path, "--auto", env={"LANG": "de_DE.UTF-8", "LC_ALL": ""})
+    assert re.search(r"✗ In Papierkorb +a \(1\)\.png", result.stdout), result.stdout
+    assert re.search(r"✓ Behalten +a\.png", result.stdout)
