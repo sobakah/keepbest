@@ -314,6 +314,24 @@ def test_a_name_taken_in_the_recycle_bin_gets_a_number(share, recycle, monkeypat
     assert {p.name: p.read_bytes() for p in (recycle / "Photos").iterdir()} == {"x.jpg": b"theirs", "x (1).jpg": b"ours"}
 
 
+@pytest.mark.parametrize("mounted", [False, True])
+def test_a_share_that_cannot_be_read_hides_no_other(share, recycle, monkeypatch, mounted):
+    """Path.is_dir as it is before Python 3.14, which the container's image has."""
+    root, locked = share.parent.parent.resolve(), share.parent.parent.resolve() / "locked"
+    locked.mkdir()
+
+    def is_dir(path, **kwargs):
+        if locked in path.parents:
+            raise PermissionError(13, "Permission denied")
+        return os.path.isdir(path)
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    monkeypatch.setattr(trashview, "mounts_below", lambda root: [locked] if mounted else [])
+    (share / "x.jpg").write_bytes(b"jpg")
+    assert trashview.into_recycle_bin(share / "x.jpg")
+    assert trashview.recycle_bins(root) == [(recycle.resolve(), share.parent.resolve())]
+    assert [e.original.name for e in trashview.entries(root)] == ["x.jpg"]
+
+
 def test_without_a_recycle_bin_the_usual_trash_is_used(share, recycle):
     recycle.rmdir()
     (share / "x.jpg").write_bytes(b"jpg")

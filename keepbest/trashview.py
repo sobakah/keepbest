@@ -114,7 +114,8 @@ def trash_folders(root: Path) -> list[tuple[Path, Path | None]]:
         found += [(top / ".Trash" / str(uid), top), (top / f".Trash-{uid}", top)]
     seen, result = set(), []
     for trash, base in found:
-        if trash in seen or not (trash / "info").is_dir() or not (trash / "files").is_dir():
+        # os.path.isdir: before Python 3.14, Path.is_dir raises for what may not be looked into.
+        if trash in seen or not os.path.isdir(trash / "info") or not os.path.isdir(trash / "files"):
             continue
         seen.add(trash)
         result.append((trash, base))
@@ -190,7 +191,7 @@ def recycle_bins(root: Path) -> list[tuple[Path, Path]]:
     root = root.resolve()
     folders = [root, *mounts_below(root)]
     with contextlib.suppress(OSError):
-        folders += sorted(d for d in root.iterdir() if (d / RECYCLE).is_dir())
+        folders += sorted(d for d in root.iterdir() if os.path.isdir(d / RECYCLE))
     return list(dict.fromkeys(found for d in folders if (found := recycle_bin(d / "file")) is not None))
 
 
